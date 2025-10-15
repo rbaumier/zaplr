@@ -48,8 +48,25 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func clickElement(_ element: UIElement, keepOpen: Bool) {
         let result = AXUIElementPerformAction(element.axElement, kAXPressAction as CFString)
+
         if result != .success {
             print("Failed to click element: \(result.rawValue)")
+
+            // Show notification
+            let notification = NSUserNotification()
+            notification.title = "Click Failed"
+            notification.informativeText = "Could not click '\(element.title)'. The element may no longer be available."
+            notification.soundName = NSUserNotificationDefaultSoundName
+
+            NSUserNotificationCenter.default.deliver(notification)
+
+            // Retry once after delay
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                let retryResult = AXUIElementPerformAction(element.axElement, kAXPressAction as CFString)
+                if retryResult == .success {
+                    print("Retry successful")
+                }
+            }
         }
     }
 

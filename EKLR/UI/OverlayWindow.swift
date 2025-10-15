@@ -25,11 +25,12 @@ class OverlayWindow: NSPanel {
 
 class OverlayWindowController: NSObject, ObservableObject {
     private var window: OverlayWindow?
-    private var hostingView: NSHostingView<SearchViewWrapper>?
+    private var hostingView: NSHostingView<MainContentView>?
 
     @Published var searchQuery: String = ""
     @Published var results: [SearchResult] = []
     @Published var selectedIndex: Int = 0
+    @Published var currentError: AccessibilityError?
 
     private let extractor = AccessibilityExtractor()
     private let matcher = FuzzyMatcher()
@@ -60,12 +61,7 @@ class OverlayWindowController: NSObject, ObservableObject {
 
     func show() {
         if window == nil {
-            window = OverlayWindow()
-
-            let searchView = SearchViewWrapper(controller: self)
-
-            hostingView = NSHostingView(rootView: searchView)
-            window?.contentView = hostingView
+            createWindow()
         }
 
         // Show window immediately (even if loading)
@@ -82,18 +78,31 @@ class OverlayWindowController: NSObject, ObservableObject {
             switch result {
             case .success(let elements):
                 await MainActor.run {
+                    self.currentError = nil
                     self.allElements = elements
                     print("Extracted \(elements.count) elements")
                     self.updateResults()
                 }
             case .failure(let error):
                 await MainActor.run {
-                    print("Failed to extract elements: \(error)")
-                    // Show error in UI
-                    self.results = []
+                    self.currentError = error
                 }
             }
         }
+    }
+
+    private func createWindow() {
+        window = OverlayWindow()
+
+        let mainView = MainContentView(controller: self)
+
+        hostingView = NSHostingView(rootView: mainView)
+        window?.contentView = hostingView
+    }
+
+    func openAccessibilityPreferences() {
+        let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!
+        NSWorkspace.shared.open(url)
     }
 
     func hide() {
@@ -171,20 +180,34 @@ class OverlayWindowController: NSObject, ObservableObject {
     }
 }
 
-struct SearchViewWrapper: View {
+struct MainContentView: View {
     @ObservedObject var controller: OverlayWindowController
 
     var body: some View {
-        SearchView(
-            searchQuery: $controller.searchQuery,
-            results: $controller.results,
-            selectedIndex: $controller.selectedIndex,
-            onSelect: { result in
-                controller.selectElement(result, keepOpen: false)
-            },
-            onCancel: {
-                controller.hide()
+        Group {
+            if let error = controller.currentError {
+                ErrorView(
+                    error: error,
+                    onOpenPreferences: {
+                        controller.openAccessibilityPreferences()
+                    },
+                    onRetry: {
+                        controller.show()
+                    }
+                )
+            } else {
+                SearchView(
+                    searchQuery: $controller.searchQuery,
+                    results: $controller.results,
+                    selectedIndex: $controller.selectedIndex,
+                    onSelect: { result in
+                        controller.selectElement(result, keepOpen: false)
+                    },
+                    onCancel: {
+                        controller.hide()
+                    }
+                )
             }
-        )
+        }
     }
 }

@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		58F3CDABE9DBD2E292E8D9CF /* MenuBarManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 93F7062AAA652B91E08FE917 /* MenuBarManager.swift */; };
 		5AF3F4252B2EA05E3F5A75F5 /* HotkeyManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EAF8E229388568B2B4519E7 /* HotkeyManager.swift */; };
 		3ED351726FE5A321468BE93C /* HotkeyManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B86BB09B8681C0D32476232F /* HotkeyManagerTests.swift */; };
 		A949F44A4CACCD819C4DDB29 /* AccessibilityExtractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = D59B21768C825F07F918553C /* AccessibilityExtractor.swift */; };
@@ -28,6 +29,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		93F7062AAA652B91E08FE917 /* MenuBarManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarManager.swift; sourceTree = "<group>"; };
 		7EAF8E229388568B2B4519E7 /* HotkeyManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotkeyManager.swift; sourceTree = "<group>"; };
 		B86BB09B8681C0D32476232F /* HotkeyManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotkeyManagerTests.swift; sourceTree = "<group>"; };
 		D59B21768C825F07F918553C /* AccessibilityExtractor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessibilityExtractor.swift; sourceTree = "<group>"; };
@@ -100,6 +102,7 @@
 		E1000021000000000000001 /* Core */ = {
 			isa = PBXGroup;
 			children = (
+				93F7062AAA652B91E08FE917 /* MenuBarManager.swift */,
 				7EAF8E229388568B2B4519E7 /* HotkeyManager.swift */,
 				D59B21768C825F07F918553C /* AccessibilityExtractor.swift */,
 				6DAB9A20FBA6F02CA1690B25 /* UIElement.swift */,
@@ -206,6 +209,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				58F3CDABE9DBD2E292E8D9CF /* MenuBarManager.swift in Sources */,
 				5AF3F4252B2EA05E3F5A75F5 /* HotkeyManager.swift in Sources */,
 				A949F44A4CACCD819C4DDB29 /* AccessibilityExtractor.swift in Sources */,
 				E24B472BA2026CE2CDF4D694 /* UIElement.swift in Sources */,

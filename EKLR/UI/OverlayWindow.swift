@@ -68,18 +68,30 @@ class OverlayWindowController: NSObject, ObservableObject {
             window?.contentView = hostingView
         }
 
-        // Extract elements
+        // Show window immediately (even if loading)
+        window?.makeKeyAndOrderFront(nil)
+
+        // Extract elements (will use cache if available)
         Task {
+            let startTime = Date()
             let result = await extractor.extractElements()
+            let extractionTime = Date().timeIntervalSince(startTime)
+
+            print("Element extraction took: \(extractionTime * 1000)ms")
+
             switch result {
             case .success(let elements):
                 await MainActor.run {
                     self.allElements = elements
+                    print("Extracted \(elements.count) elements")
                     self.updateResults()
-                    self.window?.makeKeyAndOrderFront(nil)
                 }
             case .failure(let error):
-                print("Failed to extract elements: \(error)")
+                await MainActor.run {
+                    print("Failed to extract elements: \(error)")
+                    // Show error in UI
+                    self.results = []
+                }
             }
         }
     }

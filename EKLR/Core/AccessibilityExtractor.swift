@@ -6,11 +6,26 @@ import AppKit
 class AccessibilityExtractor {
     private var cache: [String: CachedElements] = [:]
     private let cacheTimeout: TimeInterval = 5.0
+    private var workspaceObserver: NSObjectProtocol?
 
     struct CachedElements {
         let elements: [UIElement]
         let timestamp: Date
         let windowID: String
+    }
+
+    init() {
+        setupWorkspaceObserver()
+    }
+
+    private func setupWorkspaceObserver() {
+        workspaceObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.invalidateCache()
+        }
     }
 
     func checkAccessibilityPermission() -> Bool {
@@ -27,20 +42,24 @@ class AccessibilityExtractor {
         }
 
         let pid = focusedApp.processIdentifier
-        let appElement = AXUIElementCreateApplication(pid)
+        let windowID = "\(pid)-\(focusedApp.bundleIdentifier ?? "unknown")"
 
-        return await withTaskGroup(of: [UIElement].self) { group in
-            group.addTask {
-                await self.extractElementsRecursive(from: appElement, timeout: timeout)
-            }
-
-            var allElements: [UIElement] = []
-            for await elements in group {
-                allElements.append(contentsOf: elements)
-            }
-
-            return .success(allElements)
+        // Check cache
+        if let cached = cache[windowID],
+           Date().timeIntervalSince(cached.timestamp) < cacheTimeout {
+            print("Cache hit for window: \(windowID)")
+            return .success(cached.elements)
         }
+
+        print("Cache miss - extracting elements for window: \(windowID)")
+
+        let appElement = AXUIElementCreateApplication(pid)
+        let elements = await extractElementsRecursive(from: appElement, timeout: timeout)
+
+        // Update cache
+        cache[windowID] = CachedElements(elements: elements, timestamp: Date(), windowID: windowID)
+
+        return .success(elements)
     }
 
     private func extractElementsRecursive(from element: AXUIElement, timeout: TimeInterval) async -> [UIElement] {
@@ -102,7 +121,14 @@ class AccessibilityExtractor {
     }
 
     func invalidateCache() {
+        print("Cache invalidated")
         cache.removeAll()
+    }
+
+    deinit {
+        if let observer = workspaceObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(observer)
+        }
     }
 }
 

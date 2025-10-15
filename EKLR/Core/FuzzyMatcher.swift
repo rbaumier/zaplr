@@ -7,7 +7,7 @@ struct MatchResult {
 }
 
 class FuzzyMatcher {
-    func match(query: String, candidates: [String]) -> [MatchResult] {
+    func match(query: String, candidates: [String], limit: Int = 50) -> [MatchResult] {
         guard !query.isEmpty else { return [] }
 
         let lowercaseQuery = query.lowercased()
@@ -15,7 +15,20 @@ class FuzzyMatcher {
 
         for candidate in candidates {
             if let (score, indices) = calculateScore(query: lowercaseQuery, candidate: candidate.lowercased(), originalCandidate: candidate) {
+                // Early exit if score too low and we have enough results
+                if results.count >= limit {
+                    if let minScore = results.map({ $0.score }).min(), score < minScore {
+                        continue
+                    }
+                }
+
                 results.append(MatchResult(text: candidate, score: score, matchedIndices: indices))
+
+                // Keep only top N results
+                if results.count > limit {
+                    results.sort { $0.score > $1.score }
+                    results = Array(results.prefix(limit))
+                }
             }
         }
 
@@ -27,17 +40,34 @@ class FuzzyMatcher {
         var queryIndex = query.startIndex
         var matchedIndices: [Int] = []
         var candidateIndex = 0
+        var previousWasMatch = false
 
         for char in candidate {
             if queryIndex < query.endIndex && char == query[queryIndex] {
-                // Bonus for consecutive matches
-                let consecutiveBonus = matchedIndices.last == candidateIndex - 1 ? 5 : 0
-                // Bonus for match at start
-                let startBonus = candidateIndex == 0 ? 10 : 0
+                // Base score
+                score += 10
 
-                score += 10 + consecutiveBonus + startBonus
+                // Bonus for consecutive matches
+                if previousWasMatch {
+                    score += 5
+                }
+
+                // Bonus for match at start
+                if candidateIndex == 0 {
+                    score += 15
+                }
+
+                // Bonus for camelCase match (uppercase in original)
+                let originalIndex = originalCandidate.index(originalCandidate.startIndex, offsetBy: candidateIndex)
+                if originalCandidate[originalIndex].isUppercase {
+                    score += 10
+                }
+
                 matchedIndices.append(candidateIndex)
                 queryIndex = query.index(after: queryIndex)
+                previousWasMatch = true
+            } else {
+                previousWasMatch = false
             }
             candidateIndex += 1
         }

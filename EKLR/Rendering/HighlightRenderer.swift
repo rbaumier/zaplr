@@ -30,21 +30,19 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         var tempPipelineState: MTLRenderPipelineState? = nil
 
         if let device = MTLCreateSystemDefaultDevice(),
-           let commandQueue = device.makeCommandQueue() {
+           let commandQueue = device.makeCommandQueue(),
+           let library = device.makeDefaultLibrary(),
+           let vertexFunction = library.makeFunction(name: "vertex_main"),
+           let fragmentFunction = library.makeFunction(name: "fragment_main") {
+
             tempDevice = device
             tempCommandQueue = commandQueue
 
-            // Create pipeline
+            // Create pipeline with shaders
             let pipelineDescriptor = MTLRenderPipelineDescriptor()
+            pipelineDescriptor.vertexFunction = vertexFunction
+            pipelineDescriptor.fragmentFunction = fragmentFunction
             pipelineDescriptor.colorAttachments[0].pixelFormat = .bgra8Unorm
-
-            // Try to load shaders, but don't fail if they're not available
-            if let library = device.makeDefaultLibrary() {
-                pipelineDescriptor.vertexFunction = library.makeFunction(name: "vertex_main")
-                pipelineDescriptor.fragmentFunction = library.makeFunction(name: "fragment_main")
-            } else {
-                print("Warning: Metal shaders not found - highlights will not be rendered")
-            }
 
             // Enable blending for transparency
             pipelineDescriptor.colorAttachments[0].isBlendingEnabled = true
@@ -58,11 +56,12 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
             do {
                 tempPipelineState = try device.makeRenderPipelineState(descriptor: pipelineDescriptor)
                 self.isEnabled = true
+                print("✅ Metal renderer initialized successfully")
             } catch {
-                print("Failed to create Metal pipeline state: \(error)")
+                print("⚠️ Failed to create Metal pipeline state: \(error)")
             }
         } else {
-            print("Metal not available - highlights will not be rendered")
+            print("⚠️ Metal renderer not available (shaders not compiled) - highlights disabled")
         }
 
         self.device = tempDevice

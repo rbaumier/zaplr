@@ -9,7 +9,7 @@ class HotkeyManager {
 
     private let hotkeyID = EventHotKeyID(signature: OSType(0x48545459), id: 1) // 'HTKY'
 
-    func registerHotkey(keyCode: UInt32 = 49, modifiers: UInt32 = UInt32(cmdKey | shiftKey)) -> Bool {
+    func registerHotkey(keyCode: UInt32 = 3, modifiers: UInt32 = UInt32(cmdKey | shiftKey | optionKey | controlKey)) -> Bool {
         var eventType = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
 
         let handler: EventHandlerUPP = { (nextHandler, event, userData) -> OSStatus in

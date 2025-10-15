@@ -3,9 +3,9 @@ import MetalKit
 import AppKit
 
 class HighlightRenderer: NSObject, MTKViewDelegate {
-    private let device: MTLDevice
-    private let commandQueue: MTLCommandQueue
-    private let pipelineState: MTLRenderPipelineState
+    private let device: MTLDevice?
+    private let commandQueue: MTLCommandQueue?
+    private let pipelineState: MTLRenderPipelineState?
 
     private var highlightWindow: NSWindow?
     private var metalView: MTKView?
@@ -13,6 +13,7 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
     private var highlights: [Highlight] = []
     private var lastFrameTime: CFAbsoluteTime = 0
     private var frameCount = 0
+    private var isEnabled: Bool = false
 
     struct Highlight {
         let frame: CGRect
@@ -23,42 +24,59 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
     }
 
     override init() {
-        // Initialize Metal
-        guard let device = MTLCreateSystemDefaultDevice(),
-              let commandQueue = device.makeCommandQueue(),
-              let library = device.makeDefaultLibrary() else {
-            fatalError("Metal not supported or failed to initialize")
+        // Try to initialize Metal - but don't crash if it fails
+        var tempDevice: MTLDevice? = nil
+        var tempCommandQueue: MTLCommandQueue? = nil
+        var tempPipelineState: MTLRenderPipelineState? = nil
+
+        if let device = MTLCreateSystemDefaultDevice(),
+           let commandQueue = device.makeCommandQueue() {
+            tempDevice = device
+            tempCommandQueue = commandQueue
+
+            // Create pipeline
+            let pipelineDescriptor = MTLRenderPipelineDescriptor()
+            pipelineDescriptor.colorAttachments[0].pixelFormat = .bgra8Unorm
+
+            // Try to load shaders, but don't fail if they're not available
+            if let library = device.makeDefaultLibrary() {
+                pipelineDescriptor.vertexFunction = library.makeFunction(name: "vertex_main")
+                pipelineDescriptor.fragmentFunction = library.makeFunction(name: "fragment_main")
+            } else {
+                print("Warning: Metal shaders not found - highlights will not be rendered")
+            }
+
+            // Enable blending for transparency
+            pipelineDescriptor.colorAttachments[0].isBlendingEnabled = true
+            pipelineDescriptor.colorAttachments[0].rgbBlendOperation = .add
+            pipelineDescriptor.colorAttachments[0].alphaBlendOperation = .add
+            pipelineDescriptor.colorAttachments[0].sourceRGBBlendFactor = .sourceAlpha
+            pipelineDescriptor.colorAttachments[0].sourceAlphaBlendFactor = .sourceAlpha
+            pipelineDescriptor.colorAttachments[0].destinationRGBBlendFactor = .oneMinusSourceAlpha
+            pipelineDescriptor.colorAttachments[0].destinationAlphaBlendFactor = .oneMinusSourceAlpha
+
+            do {
+                tempPipelineState = try device.makeRenderPipelineState(descriptor: pipelineDescriptor)
+                self.isEnabled = true
+            } catch {
+                print("Failed to create Metal pipeline state: \(error)")
+            }
+        } else {
+            print("Metal not available - highlights will not be rendered")
         }
 
-        self.device = device
-        self.commandQueue = commandQueue
-
-        // Create pipeline
-        let pipelineDescriptor = MTLRenderPipelineDescriptor()
-        pipelineDescriptor.vertexFunction = library.makeFunction(name: "vertex_main")
-        pipelineDescriptor.fragmentFunction = library.makeFunction(name: "fragment_main")
-        pipelineDescriptor.colorAttachments[0].pixelFormat = .bgra8Unorm
-
-        // Enable blending for transparency
-        pipelineDescriptor.colorAttachments[0].isBlendingEnabled = true
-        pipelineDescriptor.colorAttachments[0].rgbBlendOperation = .add
-        pipelineDescriptor.colorAttachments[0].alphaBlendOperation = .add
-        pipelineDescriptor.colorAttachments[0].sourceRGBBlendFactor = .sourceAlpha
-        pipelineDescriptor.colorAttachments[0].sourceAlphaBlendFactor = .sourceAlpha
-        pipelineDescriptor.colorAttachments[0].destinationRGBBlendFactor = .oneMinusSourceAlpha
-        pipelineDescriptor.colorAttachments[0].destinationAlphaBlendFactor = .oneMinusSourceAlpha
-
-        do {
-            self.pipelineState = try device.makeRenderPipelineState(descriptor: pipelineDescriptor)
-        } catch {
-            fatalError("Failed to create pipeline state: \(error)")
-        }
+        self.device = tempDevice
+        self.commandQueue = tempCommandQueue
+        self.pipelineState = tempPipelineState
 
         super.init()
-        setupWindow()
+
+        if isEnabled, let device = device {
+            setupWindow(device: device)
+        }
     }
 
-    private func setupWindow() {
+    private func setupWindow(device: MTLDevice) {
         guard let screen = NSScreen.main else { return }
 
         let window = NSWindow(
@@ -87,12 +105,14 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
     }
 
     func show(highlights: [Highlight]) {
+        guard isEnabled else { return }
         self.highlights = highlights
         metalView?.setNeedsDisplay(metalView!.bounds)
         highlightWindow?.orderFront(nil)
     }
 
     func hide() {
+        guard isEnabled else { return }
         highlightWindow?.orderOut(nil)
         highlights = []
     }
@@ -112,6 +132,8 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
 
     private func drawRect(_ rect: CGRect, color: NSColor, lineWidth: CGFloat,
                          in renderEncoder: MTLRenderCommandEncoder, screenSize: CGSize) {
+        guard let device = device else { return }
+
         // Convert rect to normalized device coordinates (-1 to 1)
         let x1 = Float((rect.minX / screenSize.width) * 2 - 1)
         let y1 = Float(1 - (rect.maxY / screenSize.height) * 2)
@@ -153,6 +175,8 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
 
     private func drawLine(from start: CGPoint, to end: CGPoint, color: NSColor, lineWidth: CGFloat,
                          in renderEncoder: MTLRenderCommandEncoder, screenSize: CGSize) {
+        guard let device = device else { return }
+
         // Convert to normalized device coordinates
         let x1 = Float((start.x / screenSize.width) * 2 - 1)
         let y1 = Float(1 - (start.y / screenSize.height) * 2)
@@ -185,6 +209,12 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
 
     func draw(in view: MTKView) {
+        guard isEnabled,
+              let commandQueue = commandQueue,
+              let pipelineState = pipelineState else {
+            return
+        }
+
         let currentTime = CFAbsoluteTimeGetCurrent()
         let deltaTime = currentTime - lastFrameTime
 

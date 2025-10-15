@@ -35,7 +35,9 @@ class OverlayWindowController: NSObject, ObservableObject {
     private let extractor = AccessibilityExtractor()
     private let matcher = FuzzyMatcher()
     private var allElements: [UIElement] = []
-    private let highlightRenderer: HighlightRenderer? = HighlightRenderer()
+    private lazy var highlightRenderer: HighlightRenderer = {
+        return HighlightRenderer()
+    }()
     private var cancellables = Set<AnyCancellable>()
 
     var onElementSelected: ((UIElement, Bool) -> Void)?
@@ -107,7 +109,7 @@ class OverlayWindowController: NSObject, ObservableObject {
 
     func hide() {
         window?.orderOut(nil)
-        highlightRenderer?.hide()
+        highlightRenderer.hide()
         searchQuery = ""
         results = []
         selectedIndex = 0
@@ -134,8 +136,6 @@ class OverlayWindowController: NSObject, ObservableObject {
     }
 
     private func updateHighlights() {
-        guard let renderer = highlightRenderer else { return }
-
         var highlights: [HighlightRenderer.Highlight] = []
 
         for (index, result) in results.enumerated() {
@@ -160,9 +160,9 @@ class OverlayWindowController: NSObject, ObservableObject {
         }
 
         if highlights.isEmpty {
-            renderer.hide()
+            highlightRenderer.hide()
         } else {
-            renderer.show(highlights: highlights)
+            highlightRenderer.show(highlights: highlights)
         }
     }
 

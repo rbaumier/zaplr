@@ -7,6 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A949F44A4CACCD819C4DDB29 /* AccessibilityExtractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = D59B21768C825F07F918553C /* AccessibilityExtractor.swift */; };
+		E24B472BA2026CE2CDF4D694 /* UIElement.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DAB9A20FBA6F02CA1690B25 /* UIElement.swift */; };
+		CD17583768FE054B9F25597D /* AccessibilityExtractorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C7FB3C77ED1B292C09936B6 /* AccessibilityExtractorTests.swift */; };
 		E1000001000000000000001 /* EKLRApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1000002000000000000001 /* EKLRApp.swift */; };
 		E1000013000000000000001 /* FuzzyMatcherTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1000014000000000000001 /* FuzzyMatcherTests.swift */; };
 		E1000015000000000000001 /* FuzzyMatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1000016000000000000001 /* FuzzyMatcher.swift */; };
@@ -23,6 +26,9 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		D59B21768C825F07F918553C /* AccessibilityExtractor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessibilityExtractor.swift; sourceTree = "<group>"; };
+		6DAB9A20FBA6F02CA1690B25 /* UIElement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UIElement.swift; sourceTree = "<group>"; };
+		3C7FB3C77ED1B292C09936B6 /* AccessibilityExtractorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessibilityExtractorTests.swift; sourceTree = "<group>"; };
 		E1000002000000000000001 /* EKLRApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EKLRApp.swift; sourceTree = "<group>"; };
 		E1000003000000000000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		E1000004000000000000001 /* EKLR.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = EKLR.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -80,6 +86,7 @@
 		E1000020000000000000001 /* EKLRTests */ = {
 			isa = PBXGroup;
 			children = (
+				3C7FB3C77ED1B292C09936B6 /* AccessibilityExtractorTests.swift */,
 				E1000014000000000000001 /* FuzzyMatcherTests.swift */,
 			);
 			path = EKLRTests;
@@ -88,6 +95,8 @@
 		E1000021000000000000001 /* Core */ = {
 			isa = PBXGroup;
 			children = (
+				D59B21768C825F07F918553C /* AccessibilityExtractor.swift */,
+				6DAB9A20FBA6F02CA1690B25 /* UIElement.swift */,
 				E1000016000000000000001 /* FuzzyMatcher.swift */,
 			);
 			path = Core;
@@ -191,6 +200,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A949F44A4CACCD819C4DDB29 /* AccessibilityExtractor.swift in Sources */,
+				E24B472BA2026CE2CDF4D694 /* UIElement.swift in Sources */,
 				E1000001000000000000001 /* EKLRApp.swift in Sources */,
 				E1000015000000000000001 /* FuzzyMatcher.swift in Sources */,
 			);
@@ -200,6 +211,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				CD17583768FE054B9F25597D /* AccessibilityExtractorTests.swift in Sources */,
 				E1000013000000000000001 /* FuzzyMatcherTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

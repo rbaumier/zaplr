@@ -11,6 +11,8 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
     private var metalView: MTKView?
 
     private var highlights: [Highlight] = []
+    private var lastFrameTime: CFAbsoluteTime = 0
+    private var frameCount = 0
 
     struct Highlight {
         let frame: CGRect
@@ -183,6 +185,21 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
 
     func draw(in view: MTKView) {
+        let currentTime = CFAbsoluteTimeGetCurrent()
+        let deltaTime = currentTime - lastFrameTime
+
+        if deltaTime > 0 {
+            frameCount += 1
+            if frameCount % 60 == 0 {
+                let fps = 1.0 / deltaTime
+                if fps < 55 {
+                    print("⚠️ Rendering FPS: \(fps) (target: 60)")
+                }
+            }
+        }
+
+        lastFrameTime = currentTime
+
         guard let drawable = view.currentDrawable,
               let renderPassDescriptor = view.currentRenderPassDescriptor,
               let commandBuffer = commandQueue.makeCommandBuffer(),

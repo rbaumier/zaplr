@@ -8,6 +8,8 @@ struct MatchResult {
 
 class FuzzyMatcher {
     func match(query: String, candidates: [String], limit: Int = 50) -> [MatchResult] {
+        let startTime = CFAbsoluteTimeGetCurrent()
+
         guard !query.isEmpty else { return [] }
 
         let lowercaseQuery = query.lowercased()
@@ -32,7 +34,14 @@ class FuzzyMatcher {
             }
         }
 
-        return results.sorted { $0.score > $1.score }
+        let sortedResults = results.sorted { $0.score > $1.score }
+
+        let timeElapsed = (CFAbsoluteTimeGetCurrent() - startTime) * 1000
+        if timeElapsed > 16 {
+            print("⚠️ Fuzzy match took \(timeElapsed)ms (target: <16ms) for \(candidates.count) candidates")
+        }
+
+        return sortedResults
     }
 
     private func calculateScore(query: String, candidate: String, originalCandidate: String) -> (Int, [Int])? {

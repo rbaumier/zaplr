@@ -5,6 +5,8 @@ struct SearchView: View {
     @Binding var results: [SearchResult]
     @Binding var selectedIndex: Int
 
+    @FocusState private var isTextFieldFocused: Bool
+
     var onSelect: (SearchResult) -> Void
     var onCancel: () -> Void
 
@@ -18,34 +20,45 @@ struct SearchView: View {
                 .background(Color.black.opacity(0.3))
                 .cornerRadius(8)
                 .padding(12)
+                .focused($isTextFieldFocused)
                 .onSubmit {
                     if !results.isEmpty {
                         onSelect(results[selectedIndex])
                     }
                 }
 
-            // Results list
-            ScrollViewReader { proxy in
-                ScrollView {
-                    VStack(spacing: 4) {
-                        ForEach(Array(results.enumerated()), id: \.element.id) { index, result in
-                            ResultRow(
-                                result: result,
-                                isSelected: index == selectedIndex,
-                                index: index
-                            )
-                            .onTapGesture {
-                                onSelect(result)
+            // Results list with loading state
+            if results.isEmpty && !searchQuery.isEmpty {
+                Text("No matches found")
+                    .foregroundColor(.gray)
+                    .frame(maxHeight: .infinity)
+            } else if results.isEmpty {
+                Text("Type to search UI elements...")
+                    .foregroundColor(.gray)
+                    .frame(maxHeight: .infinity)
+            } else {
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        VStack(spacing: 4) {
+                            ForEach(Array(results.prefix(10).enumerated()), id: \.element.id) { index, result in
+                                ResultRow(
+                                    result: result,
+                                    isSelected: index == selectedIndex,
+                                    index: index
+                                )
+                                .onTapGesture {
+                                    onSelect(result)
+                                }
+                                .id(result.id)
                             }
-                            .id(result.id)
                         }
+                        .padding(8)
                     }
-                    .padding(8)
-                }
-                .frame(height: 400)
-                .onChange(of: selectedIndex) { newIndex in
-                    if !results.isEmpty {
-                        proxy.scrollTo(results[newIndex].id, anchor: .center)
+                    .frame(height: 400)
+                    .onChange(of: selectedIndex) { newIndex in
+                        if !results.isEmpty && newIndex < results.count {
+                            proxy.scrollTo(results[newIndex].id, anchor: .center)
+                        }
                     }
                 }
             }
@@ -57,10 +70,7 @@ struct SearchView: View {
         .cornerRadius(16)
         .shadow(radius: 20)
         .onAppear {
-            // Focus text field
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                NSApp.keyWindow?.makeFirstResponder(nil)
-            }
+            isTextFieldFocused = true
         }
     }
 }

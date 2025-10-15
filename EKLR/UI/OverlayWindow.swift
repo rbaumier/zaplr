@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import Combine
 
 class OverlayWindow: NSPanel {
     init() {
@@ -34,8 +35,28 @@ class OverlayWindowController: NSObject, ObservableObject {
     private let matcher = FuzzyMatcher()
     private var allElements: [UIElement] = []
     private let highlightRenderer: HighlightRenderer? = HighlightRenderer()
+    private var cancellables = Set<AnyCancellable>()
 
     var onElementSelected: ((UIElement, Bool) -> Void)?
+
+    override init() {
+        super.init()
+
+        // React to search query changes
+        $searchQuery
+            .debounce(for: .milliseconds(10), scheduler: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.updateResults()
+            }
+            .store(in: &cancellables)
+
+        // React to selected index changes
+        $selectedIndex
+            .sink { [weak self] _ in
+                self?.updateHighlights()
+            }
+            .store(in: &cancellables)
+    }
 
     func show() {
         if window == nil {

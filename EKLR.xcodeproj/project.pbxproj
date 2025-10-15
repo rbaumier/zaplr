@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		5AF3F4252B2EA05E3F5A75F5 /* HotkeyManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EAF8E229388568B2B4519E7 /* HotkeyManager.swift */; };
+		3ED351726FE5A321468BE93C /* HotkeyManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B86BB09B8681C0D32476232F /* HotkeyManagerTests.swift */; };
 		A949F44A4CACCD819C4DDB29 /* AccessibilityExtractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = D59B21768C825F07F918553C /* AccessibilityExtractor.swift */; };
 		E24B472BA2026CE2CDF4D694 /* UIElement.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DAB9A20FBA6F02CA1690B25 /* UIElement.swift */; };
 		CD17583768FE054B9F25597D /* AccessibilityExtractorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C7FB3C77ED1B292C09936B6 /* AccessibilityExtractorTests.swift */; };
@@ -26,6 +28,8 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		7EAF8E229388568B2B4519E7 /* HotkeyManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotkeyManager.swift; sourceTree = "<group>"; };
+		B86BB09B8681C0D32476232F /* HotkeyManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotkeyManagerTests.swift; sourceTree = "<group>"; };
 		D59B21768C825F07F918553C /* AccessibilityExtractor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessibilityExtractor.swift; sourceTree = "<group>"; };
 		6DAB9A20FBA6F02CA1690B25 /* UIElement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UIElement.swift; sourceTree = "<group>"; };
 		3C7FB3C77ED1B292C09936B6 /* AccessibilityExtractorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessibilityExtractorTests.swift; sourceTree = "<group>"; };
@@ -86,6 +90,7 @@
 		E1000020000000000000001 /* EKLRTests */ = {
 			isa = PBXGroup;
 			children = (
+				B86BB09B8681C0D32476232F /* HotkeyManagerTests.swift */,
 				3C7FB3C77ED1B292C09936B6 /* AccessibilityExtractorTests.swift */,
 				E1000014000000000000001 /* FuzzyMatcherTests.swift */,
 			);
@@ -95,6 +100,7 @@
 		E1000021000000000000001 /* Core */ = {
 			isa = PBXGroup;
 			children = (
+				7EAF8E229388568B2B4519E7 /* HotkeyManager.swift */,
 				D59B21768C825F07F918553C /* AccessibilityExtractor.swift */,
 				6DAB9A20FBA6F02CA1690B25 /* UIElement.swift */,
 				E1000016000000000000001 /* FuzzyMatcher.swift */,
@@ -200,6 +206,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				5AF3F4252B2EA05E3F5A75F5 /* HotkeyManager.swift in Sources */,
 				A949F44A4CACCD819C4DDB29 /* AccessibilityExtractor.swift in Sources */,
 				E24B472BA2026CE2CDF4D694 /* UIElement.swift in Sources */,
 				E1000001000000000000001 /* EKLRApp.swift in Sources */,
@@ -211,6 +218,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				3ED351726FE5A321468BE93C /* HotkeyManagerTests.swift in Sources */,
 				CD17583768FE054B9F25597D /* AccessibilityExtractorTests.swift in Sources */,
 				E1000013000000000000001 /* FuzzyMatcherTests.swift in Sources */,
 			);

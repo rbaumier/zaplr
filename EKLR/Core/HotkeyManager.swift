@@ -1,0 +1,74 @@
+import Foundation
+import Carbon
+import AppKit
+
+class HotkeyManager {
+    private var hotKeyRef: EventHotKeyRef?
+    private var eventHandler: EventHandlerRef?
+    var onHotkeyPressed: (() -> Void)?
+
+    private let hotkeyID = EventHotKeyID(signature: OSType(0x48545459), id: 1) // 'HTKY'
+
+    func registerHotkey(keyCode: UInt32 = 49, modifiers: UInt32 = UInt32(cmdKey | shiftKey)) -> Bool {
+        var eventType = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+
+        let handler: EventHandlerUPP = { (nextHandler, event, userData) -> OSStatus in
+            guard let userData = userData else { return OSStatus(eventNotHandledErr) }
+            let manager = Unmanaged<HotkeyManager>.fromOpaque(userData).takeUnretainedValue()
+
+            DispatchQueue.main.async {
+                manager.onHotkeyPressed?()
+            }
+
+            return noErr
+        }
+
+        let selfPointer = UnsafeMutableRawPointer(Unmanaged.passUnretained(self).toOpaque())
+
+        let installStatus = InstallEventHandler(
+            GetApplicationEventTarget(),
+            handler,
+            1,
+            &eventType,
+            selfPointer,
+            &eventHandler
+        )
+
+        guard installStatus == noErr else {
+            print("Failed to install event handler: \(installStatus)")
+            return false
+        }
+
+        let registerStatus = RegisterEventHotKey(
+            keyCode,
+            modifiers,
+            hotkeyID,
+            GetApplicationEventTarget(),
+            0,
+            &hotKeyRef
+        )
+
+        guard registerStatus == noErr else {
+            print("Failed to register hotkey: \(registerStatus)")
+            return false
+        }
+
+        return true
+    }
+
+    func unregisterHotkey() {
+        if let hotKeyRef = hotKeyRef {
+            UnregisterEventHotKey(hotKeyRef)
+            self.hotKeyRef = nil
+        }
+
+        if let eventHandler = eventHandler {
+            RemoveEventHandler(eventHandler)
+            self.eventHandler = nil
+        }
+    }
+
+    deinit {
+        unregisterHotkey()
+    }
+}

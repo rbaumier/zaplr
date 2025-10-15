@@ -33,6 +33,7 @@ class OverlayWindowController: NSObject, ObservableObject {
     private let extractor = AccessibilityExtractor()
     private let matcher = FuzzyMatcher()
     private var allElements: [UIElement] = []
+    private let highlightRenderer: HighlightRenderer? = HighlightRenderer()
 
     var onElementSelected: ((UIElement, Bool) -> Void)?
 
@@ -64,6 +65,7 @@ class OverlayWindowController: NSObject, ObservableObject {
 
     func hide() {
         window?.orderOut(nil)
+        highlightRenderer?.hide()
         searchQuery = ""
         results = []
         selectedIndex = 0
@@ -84,6 +86,42 @@ class OverlayWindowController: NSObject, ObservableObject {
         if selectedIndex >= results.count {
             selectedIndex = max(0, results.count - 1)
         }
+
+        // Update highlights
+        updateHighlights()
+    }
+
+    private func updateHighlights() {
+        guard let renderer = highlightRenderer else { return }
+
+        var highlights: [HighlightRenderer.Highlight] = []
+
+        for (index, result) in results.enumerated() {
+            let isSelected = index == selectedIndex
+            let color: NSColor = isSelected ? .systemBlue : .gray
+            let lineWidth: CGFloat = isSelected ? 3.0 : 1.0
+
+            // Calculate connection point from overlay window to element
+            let overlayCenter = window?.frame.midPoint ?? CGPoint.zero
+            let elementCenter = CGPoint(
+                x: result.element.frame.midX,
+                y: result.element.frame.midY
+            )
+
+            highlights.append(HighlightRenderer.Highlight(
+                frame: result.element.frame,
+                color: color,
+                lineWidth: lineWidth,
+                connectionStart: overlayCenter,
+                connectionEnd: elementCenter
+            ))
+        }
+
+        if highlights.isEmpty {
+            renderer.hide()
+        } else {
+            renderer.show(highlights: highlights)
+        }
     }
 
     func selectElement(_ result: SearchResult, keepOpen: Bool) {
@@ -96,6 +134,7 @@ class OverlayWindowController: NSObject, ObservableObject {
     func moveSelection(by offset: Int) {
         guard !results.isEmpty else { return }
         selectedIndex = (selectedIndex + offset + results.count) % results.count
+        updateHighlights()
     }
 }
 

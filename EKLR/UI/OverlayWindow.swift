@@ -6,7 +6,7 @@ class OverlayWindow: NSPanel {
     init() {
         super.init(
             contentRect: NSRect(x: 0, y: 0, width: 600, height: 500),
-            styleMask: [.nonactivatingPanel, .borderless],
+            styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
         )
@@ -20,6 +20,15 @@ class OverlayWindow: NSPanel {
 
         // Center on screen
         self.center()
+    }
+
+    // Override to allow the panel to become key window and receive keyboard input
+    override var canBecomeKey: Bool {
+        return true
+    }
+
+    override var canBecomeMain: Bool {
+        return false
     }
 }
 
@@ -68,6 +77,14 @@ class OverlayWindowController: NSObject, ObservableObject {
 
         // Show window immediately (even if loading)
         window?.makeKeyAndOrderFront(nil)
+
+        // Force the window to become key and activate the app
+        NSApp.activate(ignoringOtherApps: true)
+
+        // Give focus to the text field after a short delay
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
+            self?.window?.makeFirstResponder(self?.window?.contentView)
+        }
 
         // Extract elements (will use cache if available)
         Task {

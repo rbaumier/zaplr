@@ -225,8 +225,16 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
 
         var existingLabelRects: [CGRect] = []
 
+        // Also track highlight frames to avoid placing labels on other highlights
+        let highlightFrames = highlights.map { $0.frame }
+
         for highlight in highlights where highlight.label != nil {
-            let labelLayer = createLabelLayer(for: highlight, in: metalView, existingLabels: existingLabelRects)
+            let labelLayer = createLabelLayer(
+                for: highlight,
+                in: metalView,
+                existingLabels: existingLabelRects,
+                allHighlights: highlightFrames
+            )
             metalView.layer?.addSublayer(labelLayer)
             labelLayers.append(labelLayer)
 
@@ -258,11 +266,18 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         for highlight: Highlight,
         labelSize: CGSize,
         screenHeight: CGFloat,
-        existingLabels: [CGRect]
+        existingLabels: [CGRect],
+        allHighlights: [CGRect]
     ) -> (position: CGPoint, isOutside: Bool) {
+
+        debugLog("🔍 Finding position for label '\(highlight.label ?? "?")'")
+        debugLog("   Highlight frame: \(highlight.frame)")
+        debugLog("   Label size: \(labelSize)")
+        debugLog("   Existing labels: \(existingLabels.count)")
 
         // Check if label fits inside highlight (prefer inside when possible)
         let labelFitsInside = labelSize.width <= (highlight.frame.width - 8)
+        debugLog("   Fits inside: \(labelFitsInside)")
 
         if labelFitsInside {
             // Position inside, right-aligned
@@ -272,10 +287,18 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
             )
             let insideRect = CGRect(origin: insidePosition, size: labelSize)
 
-            // Check collision with existing labels
-            let hasCollision = existingLabels.contains { $0.intersects(insideRect) }
+            debugLog("   Trying inside position: \(insidePosition)")
+            debugLog("   Inside rect: \(insideRect)")
+
+            // Check collision with existing labels AND other highlights
+            let hasCollision = existingLabels.contains { $0.intersects(insideRect) } ||
+                               allHighlights.contains { otherHighlight in
+                                   otherHighlight != highlight.frame && otherHighlight.intersects(insideRect)
+                               }
+            debugLog("   Inside collision: \(hasCollision)")
 
             if !hasCollision {
+                debugLog("   ✅ Using inside position")
                 return (insidePosition, false)
             }
         }
@@ -310,20 +333,30 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         // Find first position without collision
         for (position, direction) in positions {
             let testRect = CGRect(origin: position, size: labelSize)
-            let hasCollision = existingLabels.contains { $0.intersects(testRect) }
+            let hasCollision = existingLabels.contains { $0.intersects(testRect) } ||
+                               allHighlights.contains { otherHighlight in
+                                   otherHighlight != highlight.frame && otherHighlight.intersects(testRect)
+                               }
+
+            debugLog("   Trying \(direction): \(position), collision: \(hasCollision)")
 
             if !hasCollision {
-                debugLog("📍 Label positioned \(direction) of target to avoid collision")
+                debugLog("   ✅ Using \(direction) position")
                 return (position, true)
             }
         }
 
         // Fallback: use right position even if collision
-        debugLog("⚠️ No collision-free position found, using default right")
+        debugLog("   ⚠️ No collision-free position, using right anyway")
         return (positions[0].0, true)
     }
 
-    private func createLabelLayer(for highlight: Highlight, in metalView: MTKView, existingLabels: [CGRect]) -> CATextLayer {
+    private func createLabelLayer(
+        for highlight: Highlight,
+        in metalView: MTKView,
+        existingLabels: [CGRect],
+        allHighlights: [CGRect]
+    ) -> CATextLayer {
         guard let label = highlight.label else {
             fatalError("createLabelLayer called without label")
         }
@@ -342,12 +375,13 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
             height: textSize.height + 4
         )
 
-        // Find best position avoiding collisions
+        // Find best position avoiding collisions with BOTH labels and highlights
         let (labelOrigin, isOutside) = findBestLabelPosition(
             for: highlight,
             labelSize: labelSize,
             screenHeight: screenHeight,
-            existingLabels: existingLabels
+            existingLabels: existingLabels,
+            allHighlights: allHighlights
         )
 
         // Create text layer

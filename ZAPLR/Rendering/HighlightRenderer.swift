@@ -225,15 +225,26 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
 
         var existingLabelRects: [CGRect] = []
 
-        // Also track highlight frames to avoid placing labels on other highlights
-        let highlightFrames = highlights.map { $0.frame }
+        // Convert highlight frames to CALayer coordinates for collision detection
+        let screenHeight = NSScreen.main?.frame.height ?? 0
+        let highlightFramesInLayerCoords = highlights.map { highlight -> CGRect in
+            // Convert from screen coords (bottom-left origin) to CALayer coords (top-left origin)
+            return CGRect(
+                x: highlight.frame.minX,
+                y: screenHeight - highlight.frame.maxY,  // Flip Y-axis
+                width: highlight.frame.width,
+                height: highlight.frame.height
+            )
+        }
+
+        debugLog("🔄 Converted \(highlights.count) highlights from screen to CALayer coordinates")
 
         for highlight in highlights where highlight.label != nil {
             let labelLayer = createLabelLayer(
                 for: highlight,
                 in: metalView,
                 existingLabels: existingLabelRects,
-                allHighlights: highlightFrames
+                allHighlights: highlightFramesInLayerCoords  // Pass converted frames
             )
             metalView.layer?.addSublayer(labelLayer)
             labelLayers.append(labelLayer)
@@ -271,7 +282,23 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
     ) -> (position: CGPoint, isOutside: Bool) {
 
         debugLog("🔍 Finding position for label '\(highlight.label ?? "?")'")
-        debugLog("   Highlight frame: \(highlight.frame)")
+        debugLog("   Highlight frame (screen coords): \(highlight.frame)")
+        debugLog("   Screen height: \(screenHeight)")
+
+        // Calculate what this highlight looks like in CALayer coords
+        let thisHighlightInLayerCoords = CGRect(
+            x: highlight.frame.minX,
+            y: screenHeight - highlight.frame.maxY,
+            width: highlight.frame.width,
+            height: highlight.frame.height
+        )
+        debugLog("   This highlight (CALayer coords): \(thisHighlightInLayerCoords)")
+
+        // Log first allHighlight to verify they're now in CALayer coords
+        if let first = allHighlights.first {
+            debugLog("   AllHighlights[0] (should be CALayer coords): \(first)")
+        }
+
         debugLog("   Label size: \(labelSize)")
         debugLog("   Existing labels: \(existingLabels.count)")
 

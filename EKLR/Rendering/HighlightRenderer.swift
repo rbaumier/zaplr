@@ -254,9 +254,19 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
             fatalError("createLabelLayer called without label")
         }
 
-        // Position label INSIDE highlight at right edge
-        let labelSize = CGSize(width: 70, height: 30)
         let screenHeight = NSScreen.main?.frame.height ?? 0
+        let fontSize: CGFloat = 14
+        let font = NSFont.boldSystemFont(ofSize: fontSize)
+
+        // Calculate actual text size
+        let attributes: [NSAttributedString.Key: Any] = [.font: font]
+        let textSize = (label as NSString).size(withAttributes: attributes)
+
+        // Add small padding around text (4px horizontal, 3px vertical)
+        let labelSize = CGSize(
+            width: textSize.width + 8,
+            height: textSize.height + 6
+        )
 
         // Position: Inside highlight, right-aligned with 4px padding from edge
         // Vertically centered
@@ -269,13 +279,13 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         let textLayer = CATextLayer()
         textLayer.frame = CGRect(origin: labelOrigin, size: labelSize)
         textLayer.string = label
-        textLayer.fontSize = 16
-        textLayer.font = NSFont.boldSystemFont(ofSize: 16)
+        textLayer.fontSize = fontSize
+        textLayer.font = font
         textLayer.alignmentMode = .center
         // Black text on yellow background
         textLayer.foregroundColor = CGColor(red: 0, green: 0, blue: 0, alpha: 1)  // Black text
         textLayer.backgroundColor = CGColor(red: 1, green: 0.8, blue: 0, alpha: 0.95)  // Yellow background
-        textLayer.cornerRadius = 6
+        textLayer.cornerRadius = 4
         textLayer.contentsScale = NSScreen.main?.backingScaleFactor ?? 2.0
 
         return textLayer

@@ -2,7 +2,7 @@
 
 **Date:** October 16, 2025
 **Task:** Investigate empty results issue with real-world testing
-**Goal:** Identify patterns causing ZAPLR to return empty results with certain applications
+**Goal:** Identify patterns causing Zaplr to return empty results with certain applications
 
 ## Investigation Methodology
 
@@ -29,7 +29,7 @@ The following diagnostic logging has been added to `AccessibilityExtractor.swift
 
 ### Testing Procedure
 
-To test ZAPLR with different applications:
+To test Zaplr with different applications:
 
 1. **Clear the log file**:
    ```bash
@@ -43,10 +43,10 @@ To test ZAPLR with different applications:
 
    Or test manually:
    - Focus the target application
-   - Press `Cmd+Alt+Ctrl+Shift+F` to open ZAPLR
+   - Press `Cmd+Alt+Ctrl+Shift+F` to open Zaplr
    - Type a search query (or press Enter to see all elements)
    - Note whether results appear
-   - Press ESC to close ZAPLR
+   - Press ESC to close Zaplr
 
 3. **Analyze logs**:
    ```bash

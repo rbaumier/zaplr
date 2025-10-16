@@ -1,10 +1,10 @@
-# Final Fixes and Rebrand to ZAPLR Implementation Plan
+# Final Fixes and Rebrand to Zaplr Implementation Plan
 
 > **For Claude:** Use `${SUPERPOWERS_SKILLS_ROOT}/skills/collaboration/executing-plans/SKILL.md` to implement this plan task-by-task.
 
-**Goal:** Fix remaining UX issues and rebrand the application from EKLR to ZAPLR with proper list orientation and centering.
+**Goal:** Fix remaining UX issues and rebrand the application from EKLR to Zaplr with proper list orientation and centering.
 
-**Architecture:** Fix 6 distinct issues: (1) investigate empty results bug with real-world testing, (2) make yellow label badges auto-sized to text content, (3) fix duplicate element highlighting to show correct individual elements, (4) rename entire app from EKLR to ZAPLR, (5) ensure click outside closes overlay (already implemented but verify), (6) reverse list back to normal order and center overlay window on screen.
+**Architecture:** Fix 6 distinct issues: (1) investigate empty results bug with real-world testing, (2) make yellow label badges auto-sized to text content, (3) fix duplicate element highlighting to show correct individual elements, (4) rename entire app from EKLR to Zaplr, (5) ensure click outside closes overlay (already implemented but verify), (6) reverse list back to normal order and center overlay window on screen.
 
 **Tech Stack:** Swift, SwiftUI, AppKit, Metal rendering, Accessibility API
 
@@ -299,14 +299,14 @@ git commit -m "feat: reverse list to normal order and center overlay window on s
 
 ---
 
-## Task 4: Rename Application from EKLR to ZAPLR
+## Task 4: Rename Application from EKLR to Zaplr
 
 **Files:**
 - Rename: Project in Xcode
 - Modify: `EKLR.xcodeproj/project.pbxproj`
 - Modify: All Swift files with "EKLR" references
 - Modify: `build.sh`
-- Rename: Directory from `EKLR/` to `ZAPLR/`
+- Rename: Directory from `EKLR/` to `Zaplr/`
 
 **Step 1: List all files containing EKLR**
 
@@ -315,34 +315,34 @@ Run: `grep -r "EKLR" --include="*.swift" --include="*.sh" --include="*.pbxproj" 
 **Step 2: Rename project directory**
 
 ```bash
-git mv EKLR ZAPLR
+git mv EKLR Zaplr
 ```
 
 **Step 3: Update all Swift files**
 
-Replace "EKLR" with "ZAPLR" in all Swift files:
+Replace "EKLR" with "Zaplr" in all Swift files:
 ```bash
 # Find and replace in all Swift files
-find ZAPLR -name "*.swift" -type f -exec sed -i '' 's/EKLR/ZAPLR/g' {} +
+find Zaplr -name "*.swift" -type f -exec sed -i '' 's/EKLR/Zaplr/g' {} +
 ```
 
 **Step 4: Update build script**
 
 In `build.sh`, replace all EKLR references:
 ```bash
-sed -i '' 's/EKLR/ZAPLR/g' build.sh
+sed -i '' 's/EKLR/Zaplr/g' build.sh
 ```
 
 **Step 5: Rename Xcode project file**
 
 ```bash
-git mv EKLR.xcodeproj ZAPLR.xcodeproj
+git mv EKLR.xcodeproj Zaplr.xcodeproj
 ```
 
 **Step 6: Update project.pbxproj**
 
 ```bash
-sed -i '' 's/EKLR/ZAPLR/g' ZAPLR.xcodeproj/project.pbxproj
+sed -i '' 's/EKLR/Zaplr/g' Zaplr.xcodeproj/project.pbxproj
 ```
 
 **Step 7: Update workspace and scheme files**
@@ -350,16 +350,16 @@ sed -i '' 's/EKLR/ZAPLR/g' ZAPLR.xcodeproj/project.pbxproj
 ```bash
 # Rename workspace if it exists
 if [ -d "EKLR.xcworkspace" ]; then
-    git mv EKLR.xcworkspace ZAPLR.xcworkspace
-    find ZAPLR.xcworkspace -type f -exec sed -i '' 's/EKLR/ZAPLR/g' {} +
+    git mv EKLR.xcworkspace Zaplr.xcworkspace
+    find Zaplr.xcworkspace -type f -exec sed -i '' 's/EKLR/Zaplr/g' {} +
 fi
 
 # Update schemes
-if [ -d "ZAPLR.xcodeproj/xcshareddata/xcschemes" ]; then
-    find ZAPLR.xcodeproj/xcshareddata/xcschemes -type f -name "*.xcscheme" -exec sed -i '' 's/EKLR/ZAPLR/g' {} +
-    for file in ZAPLR.xcodeproj/xcshareddata/xcschemes/EKLR*.xcscheme; do
+if [ -d "Zaplr.xcodeproj/xcshareddata/xcschemes" ]; then
+    find Zaplr.xcodeproj/xcshareddata/xcschemes -type f -name "*.xcscheme" -exec sed -i '' 's/EKLR/Zaplr/g' {} +
+    for file in Zaplr.xcodeproj/xcshareddata/xcschemes/EKLR*.xcscheme; do
         if [ -f "$file" ]; then
-            newname=$(echo "$file" | sed 's/EKLR/ZAPLR/')
+            newname=$(echo "$file" | sed 's/EKLR/Zaplr/')
             git mv "$file" "$newname"
         fi
     done
@@ -376,20 +376,20 @@ grep -r "EKLR" --include="*.swift" --include="*.sh" --include="*.pbxproj" --incl
 **Step 9: Build with new name**
 
 Run: `./build.sh`
-Expected: Project builds and creates `/Applications/ZAPLR.app`
+Expected: Project builds and creates `/Applications/Zaplr.app`
 
 **Step 10: Update log messages**
 
 Find and replace in log messages:
 ```bash
-find ZAPLR -name "*.swift" -type f -exec sed -i '' 's/eklr-debug\.log/zaplr-debug.log/g' {} +
+find Zaplr -name "*.swift" -type f -exec sed -i '' 's/eklr-debug\.log/zaplr-debug.log/g' {} +
 ```
 
 **Step 11: Commit**
 
 ```bash
 git add -A
-git commit -m "refactor: rename application from EKLR to ZAPLR"
+git commit -m "refactor: rename application from EKLR to Zaplr"
 ```
 
 ---
@@ -397,8 +397,8 @@ git commit -m "refactor: rename application from EKLR to ZAPLR"
 ## Task 5: Verify Click Outside Closes Overlay
 
 **Files:**
-- Verify: `ZAPLR/UI/OverlayWindow.swift:186-204` (click monitor)
-- Verify: `ZAPLR/UI/OverlayWindow.swift:216-231` (hide function)
+- Verify: `Zaplr/UI/OverlayWindow.swift:186-204` (click monitor)
+- Verify: `Zaplr/UI/OverlayWindow.swift:216-231` (hide function)
 
 **Step 1: Review existing implementation**
 
@@ -432,7 +432,7 @@ git commit --allow-empty -m "verify: click outside to close overlay working corr
 ## Task 6: Investigate Empty Results with Real-World Testing
 
 **Files:**
-- Review: `ZAPLR/Core/AccessibilityExtractor.swift` (all extraction logic)
+- Review: `Zaplr/Core/AccessibilityExtractor.swift` (all extraction logic)
 - Add: More diagnostic logging if needed
 
 **Step 1: Reproduce empty results issue**
@@ -491,7 +491,7 @@ echo "- Finder: Works / Fails" >> docs/empty-results-findings.md
 **Step 6: Commit investigation results**
 
 ```bash
-git add ZAPLR/Core/AccessibilityExtractor.swift docs/empty-results-findings.md
+git add Zaplr/Core/AccessibilityExtractor.swift docs/empty-results-findings.md
 git commit -m "debug: investigate empty results with real-world app testing"
 ```
 
@@ -501,7 +501,7 @@ git commit -m "debug: investigate empty results with real-world app testing"
 
 **Test all features together:**
 
-1. **Launch ZAPLR**: Verify app is named ZAPLR (not EKLR)
+1. **Launch Zaplr**: Verify app is named Zaplr (not EKLR)
 2. **Open overlay**: Press Cmd+Alt+Ctrl+Shift+F
 3. **Verify centered**: Overlay should be centered on screen
 4. **Verify layout**: Search box at top, results below
@@ -517,13 +517,13 @@ git commit -m "debug: investigate empty results with real-world app testing"
 
 ```bash
 git add -A
-git commit -m "feat: complete ZAPLR rebrand and final UX fixes
+git commit -m "feat: complete Zaplr rebrand and final UX fixes
 
 - Auto-size yellow labels to text content
 - Fix duplicate element highlighting for individual elements
 - Reverse list to normal order (search at top, results below)
 - Center overlay window on screen
-- Rename application from EKLR to ZAPLR
+- Rename application from EKLR to Zaplr
 - Verify click-outside-to-close working
 - Investigate empty results with comprehensive logging"
 ```

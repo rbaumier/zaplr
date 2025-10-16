@@ -62,7 +62,7 @@ class AccessibilityExtractor {
         let pid = focusedApp.processIdentifier
         let windowID = "\(pid)-\(focusedApp.bundleIdentifier ?? "unknown")"
 
-        // Debug: write to custom log file (imported from ZAPLRApp.swift)
+        // Debug: write to custom log file (imported from ZaplrApp.swift)
         let logPath = "/tmp/zaplr-debug.log"
         let timestamp = DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium)
         let logMessage = "[\(timestamp)] 📦 Extracting elements from: \(focusedApp.localizedName ?? "Unknown") (Bundle: \(focusedApp.bundleIdentifier ?? "unknown"), PID: \(pid))\n"

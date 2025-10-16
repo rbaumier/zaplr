@@ -67,7 +67,7 @@ struct ErrorView: View {
     private var errorMessage: String {
         switch error {
         case .permissionDenied:
-            return "ZAPLR needs accessibility access to detect UI elements. Please grant permission in System Preferences > Privacy & Security > Accessibility."
+            return "Zaplr needs accessibility access to detect UI elements. Please grant permission in System Preferences > Privacy & Security > Accessibility."
         case .noFocusedApp:
             return "No application window is currently focused. Please focus an application window and try again."
         case .extractionTimeout:

@@ -19,18 +19,18 @@ for i in $(seq 1 $MAX_ITERATIONS); do
     sleep 0.5
 
     # Start ZAPLR
-    echo "▶  Starting ZAPLR..."
+    echo "▶  Starting Zaplr..."
     open -a ZAPLR
     sleep 2
 
     # Check if started
     if ! pgrep -q ZAPLR; then
-        echo "❌ Failed to start ZAPLR"
+        echo "❌ Failed to start Zaplr"
         break
     fi
 
     APP_PID=$(pgrep ZAPLR)
-    echo "✅ ZAPLR running (PID: $APP_PID)"
+    echo "✅ Zaplr running (PID: $APP_PID)"
 
     # Note crash count before
     CRASH_COUNT_BEFORE=$(ls ~/Library/Logs/DiagnosticReports/ZAPLR-*.ips 2>/dev/null | wc -l | tr -d ' ')
@@ -63,7 +63,7 @@ EOF
 
     # Check if still running
     if pgrep -q ZAPLR; then
-        echo "✅ ZAPLR still running after typing"
+        echo "✅ Zaplr still running after typing"
         SUCCESS_COUNT=$((SUCCESS_COUNT + 1))
 
         # Check for new crashes
@@ -75,7 +75,7 @@ EOF
             echo "   Latest: $LATEST_CRASH"
         fi
     else
-        echo "❌ ZAPLR crashed!"
+        echo "❌ Zaplr crashed!"
         CRASH_COUNT=$((CRASH_COUNT + 1))
 
         sleep 1

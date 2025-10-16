@@ -99,6 +99,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 }
             }
         }
+
+        // Close overlay unless keepOpen is true
+        if !keepOpen {
+            overlayController.hide()
+        }
     }
 
     private func handleKeyEvent(_ event: NSEvent) -> NSEvent? {

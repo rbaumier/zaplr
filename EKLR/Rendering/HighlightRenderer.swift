@@ -178,8 +178,9 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
 
         window.isOpaque = false
         window.backgroundColor = NSColor(red: 0, green: 0, blue: 0, alpha: 0)  // .clear can be autoreleased
-        // Set to .floating + 1 to appear above overlay window but below other floaters
-        window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.floatingWindow)) + 1)
+        // Set to .floating - 1 to appear BELOW overlay window
+        // Overlay is at .floating (level 3), highlights at level 2
+        window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.floatingWindow)) - 1)
         window.ignoresMouseEvents = true
         window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
 
@@ -195,6 +196,7 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         self.metalView = metalView
 
         print("✅ HighlightRenderer window created at level \(window.level.rawValue)")
+        debugLog("🪟 Highlight window level: \(window.level.rawValue)")
     }
 
     func show(highlights: [Highlight]) {

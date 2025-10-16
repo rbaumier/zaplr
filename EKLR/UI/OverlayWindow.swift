@@ -12,7 +12,7 @@ class OverlayWindow: NSPanel {
         )
 
         self.isFloatingPanel = true
-        self.level = .floating
+        self.level = .floating  // Level 3 - above highlights
         self.backgroundColor = .clear
         self.isOpaque = false
         self.hasShadow = true
@@ -20,6 +20,7 @@ class OverlayWindow: NSPanel {
 
         // Center on screen
         self.center()
+        debugLog("🪟 Overlay window level: \(self.level.rawValue)")
     }
 
     // Override to allow the panel to become key window and receive keyboard input

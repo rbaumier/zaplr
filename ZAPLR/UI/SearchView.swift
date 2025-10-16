@@ -175,13 +175,66 @@ struct VisualEffectBlur: NSViewRepresentable {
     func updateNSView(_ nsView: NSVisualEffectView, context: Context) {}
 }
 
+// Custom NSTextFieldCell with horizontal text inset/padding
+class InsetTextFieldCell: NSTextFieldCell {
+    var textInset: CGFloat = 12
+
+    override func drawingRect(forBounds rect: NSRect) -> NSRect {
+        return rect.insetBy(dx: textInset, dy: 0)
+    }
+
+    override func titleRect(forBounds rect: NSRect) -> NSRect {
+        return rect.insetBy(dx: textInset, dy: 0)
+    }
+
+    override func select(withFrame rect: NSRect, in controlView: NSView, editor textObj: NSText, delegate: Any?, start selStart: Int, length selLength: Int) {
+        let insetRect = rect.insetBy(dx: textInset, dy: 0)
+        super.select(withFrame: insetRect, in: controlView, editor: textObj, delegate: delegate, start: selStart, length: selLength)
+    }
+
+    override func edit(withFrame rect: NSRect, in controlView: NSView, editor textObj: NSText, delegate: Any?, event: NSEvent?) {
+        let insetRect = rect.insetBy(dx: textInset, dy: 0)
+        super.edit(withFrame: insetRect, in: controlView, editor: textObj, delegate: delegate, event: event)
+    }
+}
+
+// Custom NSTextField that uses InsetTextFieldCell
+class InsetTextField: NSTextField {
+    var textInset: CGFloat = 12 {
+        didSet {
+            if let cell = self.cell as? InsetTextFieldCell {
+                cell.textInset = textInset
+            }
+        }
+    }
+
+    override class var cellClass: AnyClass? {
+        get { return InsetTextFieldCell.self }
+        set {}
+    }
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        if let cell = self.cell as? InsetTextFieldCell {
+            cell.textInset = textInset
+        }
+    }
+
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+        if let cell = self.cell as? InsetTextFieldCell {
+            cell.textInset = textInset
+        }
+    }
+}
+
 // Focusable TextField with NSTextField for better focus control
 struct FocusableTextField: NSViewRepresentable {
     @Binding var text: String
     var onSubmit: () -> Void
 
-    func makeNSView(context: Context) -> NSTextField {
-        let textField = NSTextField()
+    func makeNSView(context: Context) -> InsetTextField {
+        let textField = InsetTextField()
         textField.placeholderString = "Search elements..."
         textField.isBordered = false
         textField.backgroundColor = .clear
@@ -191,6 +244,7 @@ struct FocusableTextField: NSViewRepresentable {
 
         textField.focusRingType = .none
         textField.delegate = context.coordinator
+        textField.textInset = 12  // Set the inset amount
 
         // Auto-focus when created
         DispatchQueue.main.async {
@@ -200,7 +254,7 @@ struct FocusableTextField: NSViewRepresentable {
         return textField
     }
 
-    func updateNSView(_ nsView: NSTextField, context: Context) {
+    func updateNSView(_ nsView: InsetTextField, context: Context) {
         nsView.stringValue = text
     }
 

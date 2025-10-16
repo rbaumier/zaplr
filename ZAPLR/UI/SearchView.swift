@@ -86,6 +86,13 @@ struct SearchView: View {
                         }
                     }
                 }
+            } else if mode == .icon && searchQuery.isEmpty {
+                // Show "No icons found" message in Icon Mode when no results and no search
+                Text("No icons found on this page")
+                    .foregroundColor(.white.opacity(0.6))
+                    .font(.system(size: 14))
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .padding(.top, 40)
             }
 
             Spacer()

@@ -75,17 +75,27 @@ class OverlayWindowController: NSObject, ObservableObject {
     }
 
     func show(targetApp: NSRunningApplication? = nil) {
+        debugLog("📂 OverlayWindow.show() called")
+        debugLog("   targetApp param: \(targetApp?.bundleIdentifier ?? "nil")")
+        debugLog("   currentTargetApp: \(currentTargetApp?.bundleIdentifier ?? "nil")")
+        debugLog("   isVisible: \(isVisible)")
+
         // If already visible, clear search and rescan
         if isVisible {
+            debugLog("   → Rescan path (already visible)")
             searchQuery = ""
 
             // Force a fresh extraction (bypass cache)
             extractor.invalidateCache()
 
-            // Reuse the stored target app (don't lose focus)
+            // Use stored target app - DON'T recapture frontmost (that's Zaplr now!)
             let targetForRescan = currentTargetApp ?? targetApp
 
-            debugLog("🎯 Rescanning app: \(targetForRescan?.bundleIdentifier ?? "unknown")")
+            if targetForRescan == nil {
+                debugLog("⚠️ No target app available for rescan!")
+            } else {
+                debugLog("🎯 Rescanning app: \(targetForRescan?.bundleIdentifier ?? "unknown")")
+            }
 
             // Extract elements again
             Task {

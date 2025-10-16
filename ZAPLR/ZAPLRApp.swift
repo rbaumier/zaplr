@@ -63,10 +63,15 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func showOverlay(targetApp: NSRunningApplication?) {
         // Debug: write to custom log file
+        debugLog("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
+        debugLog("🚀 showOverlay() called")
+        debugLog("   Provided targetApp: \(targetApp?.bundleIdentifier ?? "nil")")
+        debugLog("   Frontmost app now: \(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "nil")")
+
         if let bundleId = targetApp?.bundleIdentifier, let pid = targetApp?.processIdentifier {
-            debugLog("🎯 Frontmost app at hotkey press: \(bundleId) (PID: \(pid))")
+            debugLog("🎯 Target app: \(bundleId) (PID: \(pid))")
         } else {
-            debugLog("⚠️ Could not detect frontmost app")
+            debugLog("⚠️ No target app provided!")
         }
 
         overlayController.show(targetApp: targetApp)

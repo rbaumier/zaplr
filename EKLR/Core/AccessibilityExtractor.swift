@@ -133,6 +133,15 @@ class AccessibilityExtractor {
         let sourceElement = focusedWindowElement ?? appElement
         let rawElements = await extractElementsRecursive(from: sourceElement, timeout: timeout)
 
+        debugLog("🔍 Raw extraction: \(rawElements.count) elements from \(focusedApp.bundleIdentifier ?? "unknown")")
+        if rawElements.isEmpty {
+            debugLog("⚠️ No elements extracted - possible causes:")
+            debugLog("   - App has no accessibility elements")
+            debugLog("   - Timeout too short (\(timeout)s)")
+            debugLog("   - Focused window not found")
+            debugLog("   - WebArea extraction failed")
+        }
+
         // Deduplicate elements with same title AND frame
         // Multiple AX elements can point to the same visual element
         let elements = deduplicateElements(rawElements)
@@ -203,6 +212,11 @@ class AccessibilityExtractor {
         // Get role
         guard let role = getAttribute(element: element, attribute: kAXRoleAttribute) as? String else {
             return []
+        }
+
+        // Log every element type we encounter (first 50 only to avoid spam)
+        if elements.count < 50 {
+            debugLog("🔎 Checking element: role=\(role)")
         }
 
         // Debug: log when we find a WebArea

@@ -192,8 +192,12 @@ class OverlayWindowController: NSObject, ObservableObject {
             // Get click location in screen coordinates
             let clickLocation = NSEvent.mouseLocation
 
-            // Check if click is outside our window
-            if !window.frame.contains(clickLocation) {
+            // Convert to window coordinates
+            let windowFrame = window.frame
+
+            // Check if click is outside window bounds
+            if !windowFrame.contains(clickLocation) {
+                debugLog("👆 Click outside overlay detected, closing")
                 self.hide()
             }
         }
@@ -217,16 +221,17 @@ class OverlayWindowController: NSObject, ObservableObject {
         isVisible = false
         window?.orderOut(nil)
         highlightRenderer.hide()
-        searchQuery = ""
-        results = []
-        selectedIndex = 0
-        allElements = []
 
-        // Remove click outside monitor
+        // Remove click monitor
         if let monitor = clickOutsideMonitor {
             NSEvent.removeMonitor(monitor)
             clickOutsideMonitor = nil
         }
+
+        // Clear search and results
+        searchQuery = ""
+        results = []
+        allElements = []
     }
 
     func updateResults() {

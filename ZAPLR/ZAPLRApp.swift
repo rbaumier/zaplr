@@ -78,6 +78,15 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func clickElement(_ element: UIElement, keepOpen: Bool) {
+        debugLog("🖱️ clickElement() called")
+        debugLog("   Element: '\(element.title)'")
+        debugLog("   keepOpen: \(keepOpen)")
+        debugLog("   currentTargetApp before click: \(overlayController.currentTargetApp?.bundleIdentifier ?? "nil")")
+
+        // Capture current target app BEFORE clicking (clicking might change focus)
+        let targetBeforeClick = overlayController.currentTargetApp
+        debugLog("   Target before click: \(targetBeforeClick?.bundleIdentifier ?? "nil")")
+
         let result = AXUIElementPerformAction(element.axElement, kAXPressAction as CFString)
 
         if result != .success {
@@ -99,6 +108,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 }
             }
         }
+
+        // Re-store the target app in case it got lost during click
+        overlayController.currentTargetApp = targetBeforeClick
+        debugLog("   Target restored after click: \(overlayController.currentTargetApp?.bundleIdentifier ?? "nil")")
 
         // Close overlay unless keepOpen is true
         if !keepOpen {

@@ -51,7 +51,8 @@ class OverlayWindowController: NSObject, ObservableObject {
         return HighlightRenderer()
     }()
     private var cancellables = Set<AnyCancellable>()
-    private var currentTargetApp: NSRunningApplication?
+    // Changed from private to internal so ZAPLRApp can access it for logging and preservation
+    internal var currentTargetApp: NSRunningApplication?
 
     var onElementSelected: ((UIElement, Bool) -> Void)?
 

@@ -74,11 +74,32 @@ class OverlayWindowController: NSObject, ObservableObject {
     }
 
     func show(targetApp: NSRunningApplication? = nil) {
-        // If already visible, just clear the search input and return
+        // If already visible, clear search and rescan
         if isVisible {
             searchQuery = ""
-            // Reset to show all elements
-            updateResults()
+
+            // Force a fresh extraction (bypass cache)
+            extractor.invalidateCache()
+
+            // Extract elements again
+            Task {
+                let result = await extractor.extractElements(targetApp: targetApp)
+
+                switch result {
+                case .success(let elements):
+                    await MainActor.run {
+                        self.currentError = nil
+                        self.allElements = elements
+                        debugLog("🔄 Rescanned: \(elements.count) elements found")
+                        self.updateResults()
+                    }
+                case .failure(let error):
+                    await MainActor.run {
+                        self.currentError = error
+                    }
+                }
+            }
+
             return
         }
 

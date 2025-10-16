@@ -2,6 +2,11 @@ import SwiftUI
 import AppKit
 import Combine
 
+enum OverlayMode {
+    case normal
+    case icon
+}
+
 class OverlayWindow: NSPanel {
     init() {
         super.init(
@@ -53,6 +58,7 @@ class OverlayWindowController: NSObject, ObservableObject {
     private var cancellables = Set<AnyCancellable>()
     // Changed from private to internal so ZAPLRApp can access it for logging and preservation
     internal var currentTargetApp: NSRunningApplication?
+    private var currentMode: OverlayMode = .normal  // Track current overlay mode
 
     var onElementSelected: ((UIElement, Bool) -> Void)?
 
@@ -232,6 +238,9 @@ class OverlayWindowController: NSObject, ObservableObject {
         searchQuery = ""
         results = []
         allElements = []
+
+        // Reset mode to normal
+        currentMode = .normal
 
         // DON'T clear currentTargetApp - preserve it for next hotkey press
     }

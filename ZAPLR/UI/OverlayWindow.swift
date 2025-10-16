@@ -58,7 +58,7 @@ class OverlayWindowController: NSObject, ObservableObject {
     private var cancellables = Set<AnyCancellable>()
     // Changed from private to internal so ZAPLRApp can access it for logging and preservation
     internal var currentTargetApp: NSRunningApplication?
-    private var currentMode: OverlayMode = .normal  // Track current overlay mode
+    internal var currentMode: OverlayMode = .normal  // Track current overlay mode (internal so SearchView can access)
 
     var onElementSelected: ((UIElement, Bool) -> Void)?
 
@@ -373,6 +373,7 @@ struct MainContentView: View {
                     searchQuery: $controller.searchQuery,
                     results: $controller.results,
                     selectedIndex: $controller.selectedIndex,
+                    mode: controller.currentMode,  // Pass current mode
                     onSelect: { result in
                         controller.selectElement(result, keepOpen: false)
                     },

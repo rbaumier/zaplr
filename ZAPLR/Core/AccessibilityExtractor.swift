@@ -78,6 +78,9 @@ class AccessibilityExtractor {
             }
         }
 
+        // Enhanced logging: Track target app for investigation
+        debugLog("🎯 Target app: \(focusedApp.bundleIdentifier ?? "unknown") (\(focusedApp.localizedName ?? "Unknown"))")
+
         // Check cache
         if let cached = cache[windowID],
            Date().timeIntervalSince(cached.timestamp) < cacheTimeout {
@@ -131,6 +134,16 @@ class AccessibilityExtractor {
 
         // Extract from focused window if available, otherwise from entire app
         let sourceElement = focusedWindowElement ?? appElement
+
+        // Check the role of the source element to see which path will be taken
+        if let role = getAttribute(element: sourceElement, attribute: kAXRoleAttribute) as? String {
+            if role == "AXWebArea" {
+                debugLog("📍 Source element is WebArea - will use WebArea extraction")
+            } else {
+                debugLog("📍 Source element is \(role) - will use recursive extraction")
+            }
+        }
+
         let rawElements = await extractElementsRecursive(from: sourceElement, timeout: timeout)
 
         debugLog("🔍 Raw extraction: \(rawElements.count) elements from \(focusedApp.bundleIdentifier ?? "unknown")")
@@ -237,6 +250,7 @@ class AccessibilityExtractor {
                     }
                 }
             }
+            debugLog("📍 Using WebArea extraction path")
         }
 
         // Special handling for WebArea - use search predicates for web content

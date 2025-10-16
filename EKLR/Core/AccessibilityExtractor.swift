@@ -18,6 +18,23 @@ class AccessibilityExtractor {
         setupWorkspaceObserver()
     }
 
+    private func debugLog(_ message: String) {
+        let logPath = "/tmp/eklr-debug.log"
+        let timestamp = DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium)
+        let logMessage = "[\(timestamp)] \(message)\n"
+        if let data = logMessage.data(using: .utf8) {
+            if FileManager.default.fileExists(atPath: logPath) {
+                if let fileHandle = FileHandle(forWritingAtPath: logPath) {
+                    fileHandle.seekToEndOfFile()
+                    fileHandle.write(data)
+                    fileHandle.closeFile()
+                }
+            } else {
+                try? data.write(to: URL(fileURLWithPath: logPath))
+            }
+        }
+    }
+
     private func setupWorkspaceObserver() {
         workspaceObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didActivateApplicationNotification,
@@ -114,10 +131,14 @@ class AccessibilityExtractor {
 
         // Extract from focused window if available, otherwise from entire app
         let sourceElement = focusedWindowElement ?? appElement
-        let elements = await extractElementsRecursive(from: sourceElement, timeout: timeout)
+        let rawElements = await extractElementsRecursive(from: sourceElement, timeout: timeout)
+
+        // Deduplicate elements with same title AND frame
+        // Multiple AX elements can point to the same visual element
+        let elements = deduplicateElements(rawElements)
 
         // Debug: log what was extracted
-        let countLogMessage = "[\(DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium))] 📊 Extracted \(elements.count) elements\n"
+        let countLogMessage = "[\(DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium))] 📊 Extracted \(rawElements.count) raw elements -> \(elements.count) after deduplication\n"
         if let data = countLogMessage.data(using: .utf8) {
             if FileManager.default.fileExists(atPath: "/tmp/eklr-debug.log") {
                 if let fileHandle = FileHandle(forWritingAtPath: "/tmp/eklr-debug.log") {
@@ -146,6 +167,33 @@ class AccessibilityExtractor {
         cache[windowID] = CachedElements(elements: elements, timestamp: Date(), windowID: windowID)
 
         return .success(elements)
+    }
+
+    private func deduplicateElements(_ elements: [UIElement]) -> [UIElement] {
+        // Remove duplicates where multiple AX elements have the same title, role AND frame
+        var seen = Set<String>()
+        var uniqueElements: [UIElement] = []
+        var duplicateCount = 0
+
+        for element in elements {
+            // Create unique key from title, role and frame
+            // Include role to distinguish between different element types at the same position
+            let key = "\(element.title)|\(element.role)|\(element.frame.origin.x)|\(element.frame.origin.y)|\(element.frame.width)|\(element.frame.height)"
+
+            if !seen.contains(key) {
+                seen.insert(key)
+                uniqueElements.append(element)
+            } else {
+                duplicateCount += 1
+                debugLog("🔄 Duplicate found: '\(element.title)' [\(element.role)] at \(element.frame)")
+            }
+        }
+
+        if duplicateCount > 0 {
+            debugLog("📊 Deduplication: \(elements.count) -> \(uniqueElements.count) (removed \(duplicateCount) duplicates)")
+        }
+
+        return uniqueElements
     }
 
     private func extractElementsRecursive(from element: AXUIElement, timeout: TimeInterval) async -> [UIElement] {

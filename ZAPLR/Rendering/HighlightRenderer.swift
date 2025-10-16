@@ -262,18 +262,33 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         let attributes: [NSAttributedString.Key: Any] = [.font: font]
         let textSize = (label as NSString).size(withAttributes: attributes)
 
-        // Add small padding around text (4px horizontal, 3px vertical)
+        // Add small padding around text (6px horizontal, 2px vertical)
         let labelSize = CGSize(
-            width: textSize.width + 8,
-            height: textSize.height + 6
+            width: textSize.width + 12,  // 6px on each side
+            height: textSize.height + 4  // 2px top and bottom (reduced from 6px)
         )
 
-        // Position: Inside highlight, right-aligned with 4px padding from edge
-        // Vertically centered
-        let labelOrigin = CGPoint(
-            x: highlight.frame.maxX - labelSize.width - 4,  // 4px from right edge, INSIDE
-            y: screenHeight - highlight.frame.midY - labelSize.height / 2  // Centered vertically
-        )
+        // Check if label fits inside highlight
+        let labelFitsInside = labelSize.width <= (highlight.frame.width - 8)
+
+        let labelOrigin: CGPoint
+        if labelFitsInside {
+            // Position INSIDE highlight, right-aligned with 4px padding from edge
+            labelOrigin = CGPoint(
+                x: highlight.frame.maxX - labelSize.width - 4,
+                y: screenHeight - highlight.frame.midY - labelSize.height / 2
+            )
+        } else {
+            // Position OUTSIDE highlight (to the right), with 4px gap
+            labelOrigin = CGPoint(
+                x: highlight.frame.maxX + 4,
+                y: screenHeight - highlight.frame.midY - labelSize.height / 2
+            )
+        }
+
+        if !labelFitsInside {
+            debugLog("📏 Label '\(label)' too wide (\(labelSize.width)px) for target (\(highlight.frame.width)px), positioning outside")
+        }
 
         // Create text layer
         let textLayer = CATextLayer()

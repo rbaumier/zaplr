@@ -11,15 +11,23 @@ struct SearchView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Spacer()
+            // Search input - at TOP now (normal order)
+            FocusableTextField(text: $searchQuery, onSubmit: {
+                if !results.isEmpty {
+                    onSelect(results[selectedIndex])
+                }
+            })
+            .frame(height: 44)
+            .background(
+                VisualEffectBlur(material: .hudWindow, blendingMode: .behindWindow)
+            )
+            .cornerRadius(8)
+            .padding(12)
 
-            // Results list - only show if there are matches
-            // Display ABOVE the input (fzf style), anchored to bottom
-            // REVERSED so Cmd+1 (first match) appears at bottom, closest to input
+            // Results list - BELOW search input (normal order)
             if !results.isEmpty {
                 let limitedResults = Array(results.prefix(30))
-                // Reverse array so index 0 (best match, Cmd+1) appears at bottom
-                let displayResults = limitedResults.reversed()
+                // Normal order - index 0 (best match) at top
                 let rowHeight: CGFloat = 36
                 let padding: CGFloat = 8
                 let maxVisibleRows: CGFloat = 10
@@ -29,16 +37,11 @@ struct SearchView: View {
                 ScrollViewReader { proxy in
                     ScrollView {
                         VStack(spacing: 4) {
-                            ForEach(Array(displayResults.enumerated()), id: \.element.id) { displayIndex, result in
-                                // Calculate original index in non-reversed array
-                                // If we have 5 items [0,1,2,3,4], reversed shows [4,3,2,1,0]
-                                // displayIndex 0 -> originalIndex 4
-                                // displayIndex 4 -> originalIndex 0
-                                let originalIndex = limitedResults.count - 1 - displayIndex
+                            ForEach(Array(limitedResults.enumerated()), id: \.element.id) { index, result in
                                 ResultRow(
                                     result: result,
-                                    isSelected: originalIndex == selectedIndex,
-                                    index: originalIndex
+                                    isSelected: index == selectedIndex,
+                                    index: index
                                 )
                                 .frame(height: rowHeight)
                                 .onTapGesture {
@@ -57,9 +60,9 @@ struct SearchView: View {
                     .padding(.horizontal, 12)
                     .padding(.bottom, 8)
                     .onAppear {
-                        // Scroll to selected item (bottom position) when overlay opens
+                        // Scroll to selected item when overlay opens
                         if !results.isEmpty && selectedIndex < results.count {
-                            proxy.scrollTo(results[selectedIndex].id, anchor: .bottom)
+                            proxy.scrollTo(results[selectedIndex].id, anchor: .top)
                         }
                     }
                     .onChange(of: selectedIndex) { newIndex in
@@ -70,18 +73,7 @@ struct SearchView: View {
                 }
             }
 
-            // Search input - FIXED at bottom
-            FocusableTextField(text: $searchQuery, onSubmit: {
-                if !results.isEmpty {
-                    onSelect(results[selectedIndex])
-                }
-            })
-            .frame(height: 44)
-            .background(
-                VisualEffectBlur(material: .hudWindow, blendingMode: .behindWindow)
-            )
-            .cornerRadius(8)
-            .padding(12)
+            Spacer()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -192,7 +184,10 @@ struct FocusableTextField: NSViewRepresentable {
         textField.placeholderString = "Search elements..."
         textField.isBordered = false
         textField.backgroundColor = .clear
-        textField.font = .systemFont(ofSize: 18)
+
+        // Use systemFont directly (it's not autoreleased)
+        textField.font = NSFont.systemFont(ofSize: 18)
+
         textField.focusRingType = .none
         textField.delegate = context.coordinator
 

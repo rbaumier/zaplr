@@ -51,7 +51,6 @@ class OverlayWindowController: NSObject, ObservableObject {
         return HighlightRenderer()
     }()
     private var cancellables = Set<AnyCancellable>()
-    private var targetWindowFrame: CGRect?
 
     var onElementSelected: ((UIElement, Bool) -> Void)?
 
@@ -89,8 +88,8 @@ class OverlayWindowController: NSObject, ObservableObject {
             createWindow()
         }
 
-        // Position window at bottom of focused window (fzf style)
-        positionWindowAtBottom(targetApp: targetApp)
+        // Center window on screen
+        centerWindow()
 
         // Show window immediately (even if loading)
         window?.makeKeyAndOrderFront(nil)
@@ -125,56 +124,16 @@ class OverlayWindowController: NSObject, ObservableObject {
         }
     }
 
-    private func positionWindowAtBottom(targetApp: NSRunningApplication?) {
-        guard let window = window else { return }
+    private func centerWindow() {
+        guard let window = window, let screen = NSScreen.main else { return }
 
-        // Get the focused window's frame using Accessibility API
-        if let app = targetApp {
-            let pid = app.processIdentifier
-            let appElement = AXUIElementCreateApplication(pid)
+        // Fixed overlay size - centered on screen
+        let overlayWidth: CGFloat = 600
+        let overlayHeight: CGFloat = 500
 
-            // Get focused window
-            var focusedWindowValue: AnyObject?
-            let result = AXUIElementCopyAttributeValue(appElement, kAXFocusedWindowAttribute as CFString, &focusedWindowValue)
-
-            if result == .success, let focusedWindow = focusedWindowValue {
-                // Get window position
-                var positionValue: AnyObject?
-                AXUIElementCopyAttributeValue(focusedWindow as! AXUIElement, kAXPositionAttribute as CFString, &positionValue)
-
-                // Get window size
-                var sizeValue: AnyObject?
-                AXUIElementCopyAttributeValue(focusedWindow as! AXUIElement, kAXSizeAttribute as CFString, &sizeValue)
-
-                if let positionValue = positionValue, let sizeValue = sizeValue {
-                    var point = CGPoint.zero
-                    var size = CGSize.zero
-
-                    AXValueGetValue(positionValue as! AXValue, .cgPoint, &point)
-                    AXValueGetValue(sizeValue as! AXValue, .cgSize, &size)
-
-                    targetWindowFrame = CGRect(origin: point, size: size)
-                }
-            }
-        }
-
-        // Use target window frame or default to screen
-        let frame: CGRect
-        if let targetFrame = targetWindowFrame {
-            frame = targetFrame
-        } else if let screen = NSScreen.main {
-            frame = screen.visibleFrame
-        } else {
-            return
-        }
-
-        // Fixed overlay height - takes full window height
-        let overlayHeight = frame.height
-        let overlayWidth = frame.width
-
-        // Position at bottom of target window
-        let x = frame.minX
-        let y = frame.minY
+        let screenFrame = screen.visibleFrame
+        let x = screenFrame.midX - overlayWidth / 2
+        let y = screenFrame.midY - overlayHeight / 2
 
         window.setFrame(NSRect(x: x, y: y, width: overlayWidth, height: overlayHeight), display: true)
     }
@@ -247,8 +206,6 @@ class OverlayWindowController: NSObject, ObservableObject {
         }
 
         // Best match is at index 0 and should be selected by default
-        // Visually it appears at bottom (closest to input) because list is reversed
-
         // Always reset selection to 0 (best match) when results change
         if !results.isEmpty {
             selectedIndex = 0

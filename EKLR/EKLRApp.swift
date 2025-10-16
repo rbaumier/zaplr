@@ -106,14 +106,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // Only handle other keys if overlay has results
         guard overlayController.results.count > 0 else { return event }
 
-        // Arrow keys - inverted because list display is reversed
-        // Down arrow goes up in the index (visually down since list is reversed)
-        // Up arrow goes down in the index (visually up since list is reversed)
+        // Arrow keys - normal navigation
         if event.keyCode == 125 { // Down arrow key
-            overlayController.moveSelection(by: -1)  // Decrease index = move down visually
+            overlayController.moveSelection(by: 1)  // Move down in list
             return nil
         } else if event.keyCode == 126 { // Up arrow key
-            overlayController.moveSelection(by: 1)  // Increase index = move up visually
+            overlayController.moveSelection(by: -1)  // Move up in list
             return nil
         }
 

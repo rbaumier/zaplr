@@ -117,11 +117,31 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         print("✅ fragment_main loaded")
         logToFile("✅ fragment_main loaded")
 
-        // Step 6: Create pipeline
+        // Step 6: Create pipeline with vertex descriptor
         let pipelineDescriptor = MTLRenderPipelineDescriptor()
         pipelineDescriptor.vertexFunction = vertexFunction
         pipelineDescriptor.fragmentFunction = fragmentFunction
         pipelineDescriptor.colorAttachments[0].pixelFormat = .bgra8Unorm
+
+        // Configure vertex descriptor to match Shaders.metal VertexIn struct
+        let vertexDescriptor = MTLVertexDescriptor()
+
+        // Attribute 0: position (float2) at offset 0
+        vertexDescriptor.attributes[0].format = .float2
+        vertexDescriptor.attributes[0].offset = 0
+        vertexDescriptor.attributes[0].bufferIndex = 0
+
+        // Attribute 1: color (float4) at offset 8 (2 floats * 4 bytes)
+        vertexDescriptor.attributes[1].format = .float4
+        vertexDescriptor.attributes[1].offset = 8
+        vertexDescriptor.attributes[1].bufferIndex = 0
+
+        // Layout: interleaved position and color (stride = 24 bytes = 6 floats)
+        vertexDescriptor.layouts[0].stride = 24  // sizeof(float) * 6
+        vertexDescriptor.layouts[0].stepRate = 1
+        vertexDescriptor.layouts[0].stepFunction = .perVertex
+
+        pipelineDescriptor.vertexDescriptor = vertexDescriptor
 
         // Enable blending for transparency
         pipelineDescriptor.colorAttachments[0].isBlendingEnabled = true

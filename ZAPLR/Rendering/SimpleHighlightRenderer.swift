@@ -6,7 +6,10 @@ class SimpleHighlightRenderer {
 
     struct Highlight {
         let frame: CGRect
-        let color: NSColor
+        let red: CGFloat
+        let green: CGFloat
+        let blue: CGFloat
+        let alpha: CGFloat
         let lineWidth: CGFloat
         let label: String?  // Optional keyboard shortcut label
     }
@@ -57,7 +60,7 @@ class SimpleHighlightRenderer {
 
         // Create border view
         let borderView = BorderView(frame: NSRect(origin: .zero, size: highlight.frame.size))
-        borderView.borderColor = highlight.color
+        borderView.borderColor = NSColor(red: highlight.red, green: highlight.green, blue: highlight.blue, alpha: highlight.alpha)
         borderView.borderWidth = highlight.lineWidth
         window.contentView = borderView
 
@@ -92,7 +95,8 @@ class SimpleHighlightRenderer {
         labelView.stringValue = label
         labelView.alignment = .center
         labelView.textColor = .white
-        labelView.backgroundColor = NSColor.black.withAlphaComponent(0.8)
+        // Use NSColor(red:green:blue:alpha:) directly to avoid autoreleased object
+        labelView.backgroundColor = NSColor(red: 0, green: 0, blue: 0, alpha: 0.8)
         labelView.font = .systemFont(ofSize: 12, weight: .bold)
         labelView.isBordered = false
         labelView.isEditable = false

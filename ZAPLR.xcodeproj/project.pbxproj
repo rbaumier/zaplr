@@ -17,7 +17,7 @@
 		8B9F3C4A1E5B4D89A3E7F209 /* ErrorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C2D8F7B9A6E4F18B1C5A3E2 /* ErrorView.swift */; };
 		A949F44A4CACCD819C4DDB29 /* AccessibilityExtractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = D59B21768C825F07F918553C /* AccessibilityExtractor.swift */; };
 		CD17583768FE054B9F25597D /* AccessibilityExtractorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C7FB3C77ED1B292C09936B6 /* AccessibilityExtractorTests.swift */; };
-		E1000001000000000000001 /* EKLRApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1000002000000000000001 /* EKLRApp.swift */; };
+		E1000001000000000000001 /* ZAPLRApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1000002000000000000001 /* ZAPLRApp.swift */; };
 		E1000013000000000000001 /* FuzzyMatcherTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1000014000000000000001 /* FuzzyMatcherTests.swift */; };
 		E1000015000000000000001 /* FuzzyMatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1000016000000000000001 /* FuzzyMatcher.swift */; };
 		E24B472BA2026CE2CDF4D694 /* UIElement.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DAB9A20FBA6F02CA1690B25 /* UIElement.swift */; };
@@ -30,7 +30,7 @@
 			containerPortal = E100000D000000000000001 /* Project object */;
 			proxyType = 1;
 			remoteGlobalIDString = E1000009000000000000001;
-			remoteInfo = EKLR;
+			remoteInfo = ZAPLR;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -47,12 +47,12 @@
 		93F7062AAA652B91E08FE917 /* MenuBarManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarManager.swift; sourceTree = "<group>"; };
 		B86BB09B8681C0D32476232F /* HotkeyManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotkeyManagerTests.swift; sourceTree = "<group>"; };
 		D59B21768C825F07F918553C /* AccessibilityExtractor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessibilityExtractor.swift; sourceTree = "<group>"; };
-		E1000002000000000000001 /* EKLRApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EKLRApp.swift; sourceTree = "<group>"; };
+		E1000002000000000000001 /* ZAPLRApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZAPLRApp.swift; sourceTree = "<group>"; };
 		E1000003000000000000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
-		E1000004000000000000001 /* EKLR.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = EKLR.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		E1000004000000000000001 /* ZAPLR.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ZAPLR.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		E1000014000000000000001 /* FuzzyMatcherTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FuzzyMatcherTests.swift; sourceTree = "<group>"; };
 		E1000016000000000000001 /* FuzzyMatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FuzzyMatcher.swift; sourceTree = "<group>"; };
-		E1000018000000000000001 /* EKLRTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = EKLRTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		E1000018000000000000001 /* ZAPLRTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ZAPLRTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -76,41 +76,41 @@
 		E1000006000000000000001 = {
 			isa = PBXGroup;
 			children = (
-				E1000007000000000000001 /* EKLR */,
-				E1000020000000000000001 /* EKLRTests */,
+				E1000007000000000000001 /* ZAPLR */,
+				E1000020000000000000001 /* ZAPLRTests */,
 				E1000008000000000000001 /* Products */,
 			);
 			sourceTree = "<group>";
 		};
-		E1000007000000000000001 /* EKLR */ = {
+		E1000007000000000000001 /* ZAPLR */ = {
 			isa = PBXGroup;
 			children = (
 				E1000021000000000000001 /* Core */,
 				E1000029000000000000001 /* UI */,
 				E1000030000000000000001 /* Rendering */,
-				E1000002000000000000001 /* EKLRApp.swift */,
+				E1000002000000000000001 /* ZAPLRApp.swift */,
 				E1000003000000000000001 /* Info.plist */,
 			);
-			path = EKLR;
+			path = ZAPLR;
 			sourceTree = "<group>";
 		};
 		E1000008000000000000001 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				E1000004000000000000001 /* EKLR.app */,
-				E1000018000000000000001 /* EKLRTests.xctest */,
+				E1000004000000000000001 /* ZAPLR.app */,
+				E1000018000000000000001 /* ZAPLRTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
 		};
-		E1000020000000000000001 /* EKLRTests */ = {
+		E1000020000000000000001 /* ZAPLRTests */ = {
 			isa = PBXGroup;
 			children = (
 				B86BB09B8681C0D32476232F /* HotkeyManagerTests.swift */,
 				3C7FB3C77ED1B292C09936B6 /* AccessibilityExtractorTests.swift */,
 				E1000014000000000000001 /* FuzzyMatcherTests.swift */,
 			);
-			path = EKLRTests;
+			path = ZAPLRTests;
 			sourceTree = "<group>";
 		};
 		E1000021000000000000001 /* Core */ = {
@@ -148,9 +148,9 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		E1000009000000000000001 /* EKLR */ = {
+		E1000009000000000000001 /* ZAPLR */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = E100000A000000000000001 /* Build configuration list for PBXNativeTarget "EKLR" */;
+			buildConfigurationList = E100000A000000000000001 /* Build configuration list for PBXNativeTarget "ZAPLR" */;
 			buildPhases = (
 				E100000B000000000000001 /* Sources */,
 				E1000005000000000000001 /* Frameworks */,
@@ -160,14 +160,14 @@
 			);
 			dependencies = (
 			);
-			name = EKLR;
-			productName = EKLR;
-			productReference = E1000004000000000000001 /* EKLR.app */;
+			name = ZAPLR;
+			productName = ZAPLR;
+			productReference = E1000004000000000000001 /* ZAPLR.app */;
 			productType = "com.apple.product-type.application";
 		};
-		E1000022000000000000001 /* EKLRTests */ = {
+		E1000022000000000000001 /* ZAPLRTests */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = E1000023000000000000001 /* Build configuration list for PBXNativeTarget "EKLRTests" */;
+			buildConfigurationList = E1000023000000000000001 /* Build configuration list for PBXNativeTarget "ZAPLRTests" */;
 			buildPhases = (
 				E1000024000000000000001 /* Sources */,
 				E1000019000000000000001 /* Frameworks */,
@@ -178,9 +178,9 @@
 			dependencies = (
 				E1000026000000000000001 /* PBXTargetDependency */,
 			);
-			name = EKLRTests;
-			productName = EKLRTests;
-			productReference = E1000018000000000000001 /* EKLRTests.xctest */;
+			name = ZAPLRTests;
+			productName = ZAPLRTests;
+			productReference = E1000018000000000000001 /* ZAPLRTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
 /* End PBXNativeTarget section */
@@ -202,7 +202,7 @@
 					};
 				};
 			};
-			buildConfigurationList = E100000E000000000000001 /* Build configuration list for PBXProject "EKLR" */;
+			buildConfigurationList = E100000E000000000000001 /* Build configuration list for PBXProject "ZAPLR" */;
 			compatibilityVersion = "Xcode 14.0";
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
@@ -215,8 +215,8 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				E1000009000000000000001 /* EKLR */,
-				E1000022000000000000001 /* EKLRTests */,
+				E1000009000000000000001 /* ZAPLR */,
+				E1000022000000000000001 /* ZAPLRTests */,
 			);
 		};
 /* End PBXProject section */
@@ -247,7 +247,7 @@
 				5AF3F4252B2EA05E3F5A75F5 /* HotkeyManager.swift in Sources */,
 				A949F44A4CACCD819C4DDB29 /* AccessibilityExtractor.swift in Sources */,
 				E24B472BA2026CE2CDF4D694 /* UIElement.swift in Sources */,
-				E1000001000000000000001 /* EKLRApp.swift in Sources */,
+				E1000001000000000000001 /* ZAPLRApp.swift in Sources */,
 				E1000015000000000000001 /* FuzzyMatcher.swift in Sources */,
 				640CD93741B84E69A9FDC78A /* SearchView.swift in Sources */,
 				3082C7BC77EE4F53AC5413AE /* OverlayWindow.swift in Sources */,
@@ -273,7 +273,7 @@
 /* Begin PBXTargetDependency section */
 		E1000026000000000000001 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = E1000009000000000000001 /* EKLR */;
+			target = E1000009000000000000001 /* ZAPLR */;
 			targetProxy = E1000017000000000000001 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
@@ -402,7 +402,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				CODE_SIGN_ENTITLEMENTS = EKLR/EKLR.entitlements;
+				CODE_SIGN_ENTITLEMENTS = ZAPLR/ZAPLR.entitlements;
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
@@ -410,7 +410,7 @@
 				DEVELOPMENT_TEAM = NZLG76C8AD;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
-				INFOPLIST_FILE = EKLR/Info.plist;
+				INFOPLIST_FILE = ZAPLR/Info.plist;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				INFOPLIST_KEY_NSMainStoryboardFile = "";
 				INFOPLIST_KEY_NSPrincipalClass = NSApplication;
@@ -419,7 +419,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.rbaumier.EKLR;
+				PRODUCT_BUNDLE_IDENTIFIER = com.rbaumier.ZAPLR;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
@@ -431,7 +431,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				CODE_SIGN_ENTITLEMENTS = EKLR/EKLR.entitlements;
+				CODE_SIGN_ENTITLEMENTS = ZAPLR/ZAPLR.entitlements;
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
@@ -439,7 +439,7 @@
 				DEVELOPMENT_TEAM = NZLG76C8AD;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
-				INFOPLIST_FILE = EKLR/Info.plist;
+				INFOPLIST_FILE = ZAPLR/Info.plist;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				INFOPLIST_KEY_NSMainStoryboardFile = "";
 				INFOPLIST_KEY_NSPrincipalClass = NSApplication;
@@ -448,7 +448,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.rbaumier.EKLR;
+				PRODUCT_BUNDLE_IDENTIFIER = com.rbaumier.ZAPLR;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
@@ -465,11 +465,11 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.rbaumier.EKLRTests;
+				PRODUCT_BUNDLE_IDENTIFIER = com.rbaumier.ZAPLRTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 5.0;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/EKLR.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/EKLR";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ZAPLR.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/ZAPLR";
 			};
 			name = Debug;
 		};
@@ -483,18 +483,18 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.rbaumier.EKLRTests;
+				PRODUCT_BUNDLE_IDENTIFIER = com.rbaumier.ZAPLRTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 5.0;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/EKLR.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/EKLR";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ZAPLR.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/ZAPLR";
 			};
 			name = Release;
 		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		E100000A000000000000001 /* Build configuration list for PBXNativeTarget "EKLR" */ = {
+		E100000A000000000000001 /* Build configuration list for PBXNativeTarget "ZAPLR" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				E1000011000000000000001 /* Debug */,
@@ -503,7 +503,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		E100000E000000000000001 /* Build configuration list for PBXProject "EKLR" */ = {
+		E100000E000000000000001 /* Build configuration list for PBXProject "ZAPLR" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				E100000F000000000000001 /* Debug */,
@@ -512,7 +512,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		E1000023000000000000001 /* Build configuration list for PBXNativeTarget "EKLRTests" */ = {
+		E1000023000000000000001 /* Build configuration list for PBXNativeTarget "ZAPLRTests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				E1000027000000000000001 /* Debug */,

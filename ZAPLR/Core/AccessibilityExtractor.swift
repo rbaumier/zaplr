@@ -19,7 +19,7 @@ class AccessibilityExtractor {
     }
 
     private func debugLog(_ message: String) {
-        let logPath = "/tmp/eklr-debug.log"
+        let logPath = "/tmp/zaplr-debug.log"
         let timestamp = DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium)
         let logMessage = "[\(timestamp)] \(message)\n"
         if let data = logMessage.data(using: .utf8) {
@@ -62,8 +62,8 @@ class AccessibilityExtractor {
         let pid = focusedApp.processIdentifier
         let windowID = "\(pid)-\(focusedApp.bundleIdentifier ?? "unknown")"
 
-        // Debug: write to custom log file (imported from EKLRApp.swift)
-        let logPath = "/tmp/eklr-debug.log"
+        // Debug: write to custom log file (imported from ZAPLRApp.swift)
+        let logPath = "/tmp/zaplr-debug.log"
         let timestamp = DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium)
         let logMessage = "[\(timestamp)] 📦 Extracting elements from: \(focusedApp.localizedName ?? "Unknown") (Bundle: \(focusedApp.bundleIdentifier ?? "unknown"), PID: \(pid))\n"
         if let data = logMessage.data(using: .utf8) {
@@ -108,8 +108,8 @@ class AccessibilityExtractor {
 
             let logMessage = "[\(DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium))] ✅ Found focused window for PID \(pid) at \(windowFrame!)\n"
             if let data = logMessage.data(using: .utf8) {
-                if FileManager.default.fileExists(atPath: "/tmp/eklr-debug.log") {
-                    if let fileHandle = FileHandle(forWritingAtPath: "/tmp/eklr-debug.log") {
+                if FileManager.default.fileExists(atPath: "/tmp/zaplr-debug.log") {
+                    if let fileHandle = FileHandle(forWritingAtPath: "/tmp/zaplr-debug.log") {
                         fileHandle.seekToEndOfFile()
                         fileHandle.write(data)
                         fileHandle.closeFile()
@@ -119,8 +119,8 @@ class AccessibilityExtractor {
         } else {
             let logMessage = "[\(DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium))] ⚠️ No focused window found for PID \(pid), extracting from entire app\n"
             if let data = logMessage.data(using: .utf8) {
-                if FileManager.default.fileExists(atPath: "/tmp/eklr-debug.log") {
-                    if let fileHandle = FileHandle(forWritingAtPath: "/tmp/eklr-debug.log") {
+                if FileManager.default.fileExists(atPath: "/tmp/zaplr-debug.log") {
+                    if let fileHandle = FileHandle(forWritingAtPath: "/tmp/zaplr-debug.log") {
                         fileHandle.seekToEndOfFile()
                         fileHandle.write(data)
                         fileHandle.closeFile()
@@ -149,8 +149,8 @@ class AccessibilityExtractor {
         // Debug: log what was extracted
         let countLogMessage = "[\(DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium))] 📊 Extracted \(rawElements.count) raw elements -> \(elements.count) after deduplication\n"
         if let data = countLogMessage.data(using: .utf8) {
-            if FileManager.default.fileExists(atPath: "/tmp/eklr-debug.log") {
-                if let fileHandle = FileHandle(forWritingAtPath: "/tmp/eklr-debug.log") {
+            if FileManager.default.fileExists(atPath: "/tmp/zaplr-debug.log") {
+                if let fileHandle = FileHandle(forWritingAtPath: "/tmp/zaplr-debug.log") {
                     fileHandle.seekToEndOfFile()
                     fileHandle.write(data)
                     fileHandle.closeFile()
@@ -162,8 +162,8 @@ class AccessibilityExtractor {
         for (index, element) in elements.prefix(10).enumerated() {
             let elementLogMessage = "[\(DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium))]   Element \(index + 1): \(element.title) (role: \(element.role))\n"
             if let data = elementLogMessage.data(using: .utf8) {
-                if FileManager.default.fileExists(atPath: "/tmp/eklr-debug.log") {
-                    if let fileHandle = FileHandle(forWritingAtPath: "/tmp/eklr-debug.log") {
+                if FileManager.default.fileExists(atPath: "/tmp/zaplr-debug.log") {
+                    if let fileHandle = FileHandle(forWritingAtPath: "/tmp/zaplr-debug.log") {
                         fileHandle.seekToEndOfFile()
                         fileHandle.write(data)
                         fileHandle.closeFile()
@@ -229,8 +229,8 @@ class AccessibilityExtractor {
         if role == "AXWebArea" {
             let logMessage = "[\(DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium))] 🌐 Found AXWebArea, extracting web elements...\n"
             if let data = logMessage.data(using: .utf8) {
-                if FileManager.default.fileExists(atPath: "/tmp/eklr-debug.log") {
-                    if let fileHandle = FileHandle(forWritingAtPath: "/tmp/eklr-debug.log") {
+                if FileManager.default.fileExists(atPath: "/tmp/zaplr-debug.log") {
+                    if let fileHandle = FileHandle(forWritingAtPath: "/tmp/zaplr-debug.log") {
                         fileHandle.seekToEndOfFile()
                         fileHandle.write(data)
                         fileHandle.closeFile()
@@ -244,8 +244,8 @@ class AccessibilityExtractor {
             if let webElements = extractWebAreaElements(from: element) {
                 let countMsg = "[\(DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium))] ✨ Extracted \(webElements.count) web elements\n"
                 if let data = countMsg.data(using: .utf8) {
-                    if FileManager.default.fileExists(atPath: "/tmp/eklr-debug.log") {
-                        if let fileHandle = FileHandle(forWritingAtPath: "/tmp/eklr-debug.log") {
+                    if FileManager.default.fileExists(atPath: "/tmp/zaplr-debug.log") {
+                        if let fileHandle = FileHandle(forWritingAtPath: "/tmp/zaplr-debug.log") {
                             fileHandle.seekToEndOfFile()
                             fileHandle.write(data)
                             fileHandle.closeFile()
@@ -256,8 +256,8 @@ class AccessibilityExtractor {
             } else {
                 let failMsg = "[\(DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium))] ⚠️ WebArea extraction returned nil\n"
                 if let data = failMsg.data(using: .utf8) {
-                    if FileManager.default.fileExists(atPath: "/tmp/eklr-debug.log") {
-                        if let fileHandle = FileHandle(forWritingAtPath: "/tmp/eklr-debug.log") {
+                    if FileManager.default.fileExists(atPath: "/tmp/zaplr-debug.log") {
+                        if let fileHandle = FileHandle(forWritingAtPath: "/tmp/zaplr-debug.log") {
                             fileHandle.seekToEndOfFile()
                             fileHandle.write(data)
                             fileHandle.closeFile()
@@ -344,8 +344,8 @@ class AccessibilityExtractor {
             // Debug log
             let debugMsg = "[\(DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium))] 🔍 Multi-key: \(rawElements.count) raw -> \(filteredElements.count) filtered\n"
             if let data = debugMsg.data(using: .utf8) {
-                if FileManager.default.fileExists(atPath: "/tmp/eklr-debug.log") {
-                    if let fileHandle = FileHandle(forWritingAtPath: "/tmp/eklr-debug.log") {
+                if FileManager.default.fileExists(atPath: "/tmp/zaplr-debug.log") {
+                    if let fileHandle = FileHandle(forWritingAtPath: "/tmp/zaplr-debug.log") {
                         fileHandle.seekToEndOfFile()
                         fileHandle.write(data)
                         fileHandle.closeFile()
@@ -396,8 +396,8 @@ class AccessibilityExtractor {
             // Debug: log why element was filtered
             let debugMsg = "[\(DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium))] ❌ Filtered [\(role)] - no text found\n"
             if let data = debugMsg.data(using: .utf8) {
-                if FileManager.default.fileExists(atPath: "/tmp/eklr-debug.log") {
-                    if let fileHandle = FileHandle(forWritingAtPath: "/tmp/eklr-debug.log") {
+                if FileManager.default.fileExists(atPath: "/tmp/zaplr-debug.log") {
+                    if let fileHandle = FileHandle(forWritingAtPath: "/tmp/zaplr-debug.log") {
                         fileHandle.seekToEndOfFile()
                         fileHandle.write(data)
                         fileHandle.closeFile()

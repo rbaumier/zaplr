@@ -2,7 +2,7 @@ import SwiftUI
 
 // Custom logger that writes to file
 func debugLog(_ message: String) {
-    let logPath = "/tmp/eklr-debug.log"
+    let logPath = "/tmp/zaplr-debug.log"
     let timestamp = DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium)
     let logMessage = "[\(timestamp)] \(message)\n"
 
@@ -20,7 +20,7 @@ func debugLog(_ message: String) {
 }
 
 @main
-struct EKLRApp: App {
+struct ZAPLRApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
 
     var body: some Scene {

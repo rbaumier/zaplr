@@ -11,7 +11,7 @@ class MenuBarManager {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
 
         if let button = statusItem?.button {
-            button.image = NSImage(systemSymbolName: "keyboard", accessibilityDescription: "EKLR")
+            button.image = NSImage(systemSymbolName: "keyboard", accessibilityDescription: "ZAPLR")
             button.image?.isTemplate = true
         }
 
@@ -19,7 +19,7 @@ class MenuBarManager {
 
         menu.addItem(NSMenuItem(title: "Preferences...", action: #selector(preferencesClicked), keyEquivalent: ","))
         menu.addItem(NSMenuItem.separator())
-        menu.addItem(NSMenuItem(title: "Quit EKLR", action: #selector(quitClicked), keyEquivalent: "q"))
+        menu.addItem(NSMenuItem(title: "Quit ZAPLR", action: #selector(quitClicked), keyEquivalent: "q"))
 
         statusItem?.menu = menu
 

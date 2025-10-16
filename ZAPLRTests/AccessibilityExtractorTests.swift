@@ -1,5 +1,5 @@
 import XCTest
-@testable import EKLR
+@testable import ZAPLR
 
 final class AccessibilityExtractorTests: XCTestCase {
     func testPermissionCheck() {

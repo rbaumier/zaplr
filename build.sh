@@ -1,19 +1,19 @@
 #!/bin/bash
 set -e
 
-echo "🔨 Building EKLR..."
-xcodebuild -scheme EKLR -configuration Debug -derivedDataPath build clean build 2>&1 | tail -10
+echo "🔨 Building ZAPLR..."
+xcodebuild -scheme ZAPLR -configuration Debug -derivedDataPath build clean build 2>&1 | tail -10
 
 echo "📦 Deploying to /Applications (preserving permissions)..."
 # Use rsync to preserve app signature and permissions
-rsync -a --delete build/Build/Products/Debug/EKLR.app/ /Applications/EKLR.app/
+rsync -a --delete build/Build/Products/Debug/ZAPLR.app/ /Applications/ZAPLR.app/
 
-echo "🔄 Restarting EKLR..."
-osascript -e 'tell application "EKLR" to quit' 2>/dev/null || true
+echo "🔄 Restarting ZAPLR..."
+osascript -e 'tell application "ZAPLR" to quit' 2>/dev/null || true
 sleep 1
-open -a EKLR
+open -a ZAPLR
 sleep 2
 
-echo "✅ Build complete! EKLR is running."
+echo "✅ Build complete! ZAPLR is running."
 echo "   - Accessibility permissions preserved via rsync"
 echo "   - Use Cmd+Alt+Ctrl+Shift+F to test"

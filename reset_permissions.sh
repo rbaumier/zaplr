@@ -1,15 +1,15 @@
 #!/bin/bash
 
-# Script to reset accessibility permissions for EKLR after a new build
+# Script to reset accessibility permissions for ZAPLR after a new build
 # This is needed because ad-hoc code signing changes the app signature each time
 
-APP_PATH="${1:-build/Build/Products/Debug/EKLR.app}"
-BUNDLE_ID="com.rbaumier.EKLR"
+APP_PATH="${1:-build/Build/Products/Debug/ZAPLR.app}"
+BUNDLE_ID="com.rbaumier.ZAPLR"
 
-echo "🔄 Resetting accessibility permissions for EKLR..."
+echo "🔄 Resetting accessibility permissions for ZAPLR..."
 
 # Kill the app if running
-pkill -x EKLR 2>/dev/null
+pkill -x ZAPLR 2>/dev/null
 
 # Remove old TCC database entries for this bundle ID
 echo "📝 Removing old accessibility permissions..."
@@ -24,7 +24,7 @@ echo "✅ Adding new accessibility permission..."
 echo ""
 echo "⚠️  You need to:"
 echo "   1. Open System Settings > Privacy & Security > Accessibility"
-echo "   2. Remove old EKLR entries if any"
+echo "   2. Remove old ZAPLR entries if any"
 echo "   3. Click '+' and add: $APP_PATH"
 echo "   4. Or just run the app and grant permission when prompted"
 echo ""
@@ -32,7 +32,7 @@ echo "💡 Alternative: Use a stable code signing identity to avoid this"
 
 # Open the app
 if [ -d "$APP_PATH" ]; then
-    echo "🚀 Launching EKLR..."
+    echo "🚀 Launching ZAPLR..."
     open "$APP_PATH"
 else
     echo "❌ App not found at: $APP_PATH"

@@ -4,7 +4,7 @@ import AppKit
 
 // Global logging function for HighlightRenderer
 fileprivate func logToFile(_ message: String) {
-    let logPath = "/tmp/eklr-debug.log"
+    let logPath = "/tmp/zaplr-debug.log"
     let timestamp = DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium)
     let logMessage = "[\(timestamp)] \(message)\n"
     if let data = logMessage.data(using: .utf8) {

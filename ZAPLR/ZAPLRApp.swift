@@ -68,13 +68,20 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         debugLog("   Provided targetApp: \(targetApp?.bundleIdentifier ?? "nil")")
         debugLog("   Frontmost app now: \(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "nil")")
 
-        if let bundleId = targetApp?.bundleIdentifier, let pid = targetApp?.processIdentifier {
-            debugLog("🎯 Target app: \(bundleId) (PID: \(pid))")
-        } else {
-            debugLog("⚠️ No target app provided!")
+        // If the captured app is Zaplr itself, use the stored currentTargetApp instead
+        var actualTargetApp = targetApp
+        if targetApp?.bundleIdentifier == "com.rbaumier.ZAPLR" {
+            actualTargetApp = overlayController.currentTargetApp
+            debugLog("⚠️ Captured app is Zaplr itself, using stored target: \(actualTargetApp?.bundleIdentifier ?? "nil")")
         }
 
-        overlayController.show(targetApp: targetApp)
+        if let bundleId = actualTargetApp?.bundleIdentifier, let pid = actualTargetApp?.processIdentifier {
+            debugLog("🎯 Target app: \(bundleId) (PID: \(pid))")
+        } else {
+            debugLog("⚠️ No target app available!")
+        }
+
+        overlayController.show(targetApp: actualTargetApp)
     }
 
     private func clickElement(_ element: UIElement, keepOpen: Bool) {

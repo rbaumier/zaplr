@@ -51,6 +51,7 @@ class OverlayWindowController: NSObject, ObservableObject {
         return HighlightRenderer()
     }()
     private var cancellables = Set<AnyCancellable>()
+    private var currentTargetApp: NSRunningApplication?
 
     var onElementSelected: ((UIElement, Bool) -> Void)?
 
@@ -81,16 +82,21 @@ class OverlayWindowController: NSObject, ObservableObject {
             // Force a fresh extraction (bypass cache)
             extractor.invalidateCache()
 
+            // Reuse the stored target app (don't lose focus)
+            let targetForRescan = currentTargetApp ?? targetApp
+
+            debugLog("🎯 Rescanning app: \(targetForRescan?.bundleIdentifier ?? "unknown")")
+
             // Extract elements again
             Task {
-                let result = await extractor.extractElements(targetApp: targetApp)
+                let result = await extractor.extractElements(targetApp: targetForRescan)
 
                 switch result {
                 case .success(let elements):
                     await MainActor.run {
                         self.currentError = nil
                         self.allElements = elements
-                        debugLog("🔄 Rescanned: \(elements.count) elements found")
+                        debugLog("🔄 Rescanned: \(elements.count) elements found from \(targetForRescan?.bundleIdentifier ?? "unknown")")
                         self.updateResults()
                     }
                 case .failure(let error):
@@ -104,6 +110,9 @@ class OverlayWindowController: NSObject, ObservableObject {
         }
 
         isVisible = true
+
+        // Store the target app for future rescans
+        currentTargetApp = targetApp
 
         if window == nil {
             createWindow()
@@ -212,6 +221,8 @@ class OverlayWindowController: NSObject, ObservableObject {
         searchQuery = ""
         results = []
         allElements = []
+
+        // DON'T clear currentTargetApp - preserve it for next hotkey press
     }
 
     func updateResults() {

@@ -238,8 +238,8 @@ class OverlayWindowController: NSObject, ObservableObject {
 
     func updateResults() {
         let candidates = allElements.map { $0.searchableText }
-        // Limit to 30 results for display
-        let matches = matcher.match(query: searchQuery, candidates: candidates, limit: 30)
+        // No limit - show all matches
+        let matches = matcher.match(query: searchQuery, candidates: candidates, limit: allElements.count)
 
         debugLog("🔍 updateResults() - \(matches.count) matches from \(allElements.count) elements")
 
@@ -285,16 +285,29 @@ class OverlayWindowController: NSObject, ObservableObject {
             debugLog("  Result[\(index)]: '\(result.element.title)' at frame \(result.element.frame)")
 
             // Generate keyboard shortcut label
+            // Cmd+1-9 (indices 0-8)
+            // Cmd+A-Z (indices 9-34)
+            // Cmd+AA, Cmd+AB, ... Cmd+AZ (indices 35-60)
+            // Cmd+BA, Cmd+BB, ... Cmd+BZ (indices 61-86)
+            // etc.
             let label: String?
             if index < 9 {
+                // Cmd+1 through Cmd+9
                 label = "⌘\(index + 1)"
             } else if index < 35 {
+                // Cmd+A through Cmd+Z
                 let letters = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M",
                                "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z"]
                 let letterIndex = index - 9
-                label = letterIndex < letters.count ? "⌘\(letters[letterIndex])" : nil
+                label = "⌘\(letters[letterIndex])"
             } else {
-                label = nil
+                // Cmd+AA, Cmd+AB, ... (double letters)
+                let letters = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M",
+                               "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z"]
+                let doubleLetterIndex = index - 35
+                let firstLetter = letters[doubleLetterIndex / 26]
+                let secondLetter = letters[doubleLetterIndex % 26]
+                label = "⌘\(firstLetter)\(secondLetter)"
             }
 
             print("  Highlight \(index): frame=\(result.element.frame), selected=\(isSelected)")

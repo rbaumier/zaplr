@@ -22,7 +22,8 @@ struct SearchView: View {
                 VisualEffectBlur(material: .hudWindow, blendingMode: .behindWindow)
             )
             .cornerRadius(8)
-            .padding(12)
+            .padding(.horizontal, 20)  // Increased from 12 to 20
+            .padding(.vertical, 12)
 
             // Results list - BELOW search input (normal order)
             if !results.isEmpty {

@@ -1,60 +1,67 @@
 import SwiftUI
+import AppKit
 
 struct SearchView: View {
     @Binding var searchQuery: String
     @Binding var results: [SearchResult]
     @Binding var selectedIndex: Int
 
-    @FocusState private var isTextFieldFocused: Bool
-
     var onSelect: (SearchResult) -> Void
     var onCancel: () -> Void
 
     var body: some View {
         VStack(spacing: 0) {
-            // Search input
-            TextField("Search elements...", text: $searchQuery)
-                .textFieldStyle(.plain)
-                .font(.system(size: 18))
-                .padding(12)
-                .background(Color.black.opacity(0.3))
-                .cornerRadius(8)
-                .padding(12)
-                .focused($isTextFieldFocused)
-                .onSubmit {
-                    if !results.isEmpty {
-                        onSelect(results[selectedIndex])
-                    }
-                }
+            Spacer()
 
-            // Results list with loading state
-            if results.isEmpty && !searchQuery.isEmpty {
-                Text("No matches found")
-                    .foregroundColor(.gray)
-                    .frame(maxHeight: .infinity)
-            } else if results.isEmpty {
-                Text("Type to search UI elements...")
-                    .foregroundColor(.gray)
-                    .frame(maxHeight: .infinity)
-            } else {
+            // Results list - only show if there are matches
+            // Display ABOVE the input (fzf style), anchored to bottom
+            // REVERSED so Cmd+1 (first match) appears at bottom, closest to input
+            if !results.isEmpty {
+                let limitedResults = Array(results.prefix(30))
+                // Reverse array so index 0 (best match, Cmd+1) appears at bottom
+                let displayResults = limitedResults.reversed()
+                let rowHeight: CGFloat = 36
+                let padding: CGFloat = 8
+                let maxVisibleRows: CGFloat = 10
+                let actualRows = min(CGFloat(limitedResults.count), maxVisibleRows)
+                let listHeight = actualRows * rowHeight + padding * 2
+
                 ScrollViewReader { proxy in
                     ScrollView {
                         VStack(spacing: 4) {
-                            ForEach(Array(results.prefix(10).enumerated()), id: \.element.id) { index, result in
+                            ForEach(Array(displayResults.enumerated()), id: \.element.id) { displayIndex, result in
+                                // Calculate original index in non-reversed array
+                                // If we have 5 items [0,1,2,3,4], reversed shows [4,3,2,1,0]
+                                // displayIndex 0 -> originalIndex 4
+                                // displayIndex 4 -> originalIndex 0
+                                let originalIndex = limitedResults.count - 1 - displayIndex
                                 ResultRow(
                                     result: result,
-                                    isSelected: index == selectedIndex,
-                                    index: index
+                                    isSelected: originalIndex == selectedIndex,
+                                    index: originalIndex
                                 )
+                                .frame(height: rowHeight)
                                 .onTapGesture {
                                     onSelect(result)
                                 }
                                 .id(result.id)
                             }
                         }
-                        .padding(8)
+                        .padding(padding)
                     }
-                    .frame(height: 400)
+                    .frame(height: listHeight)
+                    .background(
+                        VisualEffectBlur(material: .hudWindow, blendingMode: .behindWindow)
+                    )
+                    .cornerRadius(8)
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 8)
+                    .onAppear {
+                        // Scroll to selected item (bottom position) when overlay opens
+                        if !results.isEmpty && selectedIndex < results.count {
+                            proxy.scrollTo(results[selectedIndex].id, anchor: .bottom)
+                        }
+                    }
                     .onChange(of: selectedIndex) { newIndex in
                         if !results.isEmpty && newIndex < results.count {
                             proxy.scrollTo(results[newIndex].id, anchor: .center)
@@ -62,16 +69,21 @@ struct SearchView: View {
                     }
                 }
             }
+
+            // Search input - FIXED at bottom
+            FocusableTextField(text: $searchQuery, onSubmit: {
+                if !results.isEmpty {
+                    onSelect(results[selectedIndex])
+                }
+            })
+            .frame(height: 44)
+            .background(
+                VisualEffectBlur(material: .hudWindow, blendingMode: .behindWindow)
+            )
+            .cornerRadius(8)
+            .padding(12)
         }
-        .frame(width: 600)
-        .background(
-            VisualEffectBlur(material: .hudWindow, blendingMode: .behindWindow)
-        )
-        .cornerRadius(16)
-        .shadow(radius: 20)
-        .onAppear {
-            isTextFieldFocused = true
-        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -86,23 +98,53 @@ struct ResultRow: View {
                 .frame(width: 20)
                 .foregroundColor(isSelected ? .white : .gray)
 
-            Text(result.element.title)
+            // Highlight matched characters
+            highlightedText()
                 .font(.system(size: 14))
-                .foregroundColor(isSelected ? .white : .primary)
                 .lineLimit(1)
 
             Spacer()
 
-            if index < 10 {
-                Text("⌘\(index == 9 ? 0 : index + 1)")
-                    .font(.system(size: 12))
+            if index < 9 {
+                Text("⌘\(index + 1)")
+                    .font(.system(size: 12, design: .monospaced))
                     .foregroundColor(.gray)
+            } else if index < 35 {
+                let letters = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z"]
+                let letterIndex = index - 9
+                if letterIndex < letters.count {
+                    Text("⌘\(letters[letterIndex])")
+                        .font(.system(size: 12, design: .monospaced))
+                        .foregroundColor(.gray)
+                }
             }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
         .background(isSelected ? Color.accentColor : Color.clear)
         .cornerRadius(6)
+    }
+
+    private func highlightedText() -> Text {
+        let title = result.element.title
+        let matchedIndices = Set(result.matchedIndices)
+        var resultText = Text("")
+
+        for (index, char) in title.enumerated() {
+            let charText = Text(String(char))
+            if matchedIndices.contains(index) {
+                // Matched character - dark yellow highlight
+                resultText = resultText + charText
+                    .foregroundColor(Color(red: 0.9, green: 0.7, blue: 0.0))
+                    .bold()
+            } else {
+                // Normal character
+                resultText = resultText + charText
+                    .foregroundColor(isSelected ? .white : .primary)
+            }
+        }
+
+        return resultText
     }
 
     private func iconForRole(_ role: String) -> String {
@@ -138,4 +180,56 @@ struct VisualEffectBlur: NSViewRepresentable {
     }
 
     func updateNSView(_ nsView: NSVisualEffectView, context: Context) {}
+}
+
+// Focusable TextField with NSTextField for better focus control
+struct FocusableTextField: NSViewRepresentable {
+    @Binding var text: String
+    var onSubmit: () -> Void
+
+    func makeNSView(context: Context) -> NSTextField {
+        let textField = NSTextField()
+        textField.placeholderString = "Search elements..."
+        textField.isBordered = false
+        textField.backgroundColor = .clear
+        textField.font = .systemFont(ofSize: 18)
+        textField.focusRingType = .none
+        textField.delegate = context.coordinator
+
+        // Auto-focus when created
+        DispatchQueue.main.async {
+            textField.window?.makeFirstResponder(textField)
+        }
+
+        return textField
+    }
+
+    func updateNSView(_ nsView: NSTextField, context: Context) {
+        nsView.stringValue = text
+    }
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(self)
+    }
+
+    class Coordinator: NSObject, NSTextFieldDelegate {
+        var parent: FocusableTextField
+
+        init(_ parent: FocusableTextField) {
+            self.parent = parent
+        }
+
+        func controlTextDidChange(_ obj: Notification) {
+            guard let textField = obj.object as? NSTextField else { return }
+            parent.text = textField.stringValue
+        }
+
+        func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
+            if commandSelector == #selector(NSResponder.insertNewline(_:)) {
+                parent.onSubmit()
+                return true
+            }
+            return false
+        }
+    }
 }

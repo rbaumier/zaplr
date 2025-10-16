@@ -330,21 +330,11 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
             }
         }
 
-        // Try positions around the element (right, left, top, bottom)
+        // Try positions around the element
+        // PRIORITY: top/bottom (vertical) > right/left (horizontal)
+        // Vertical positions work better for dense horizontal layouts
         let positions: [(CGPoint, String)] = [
-            // Right (preferred for outside)
-            (CGPoint(
-                x: highlight.frame.maxX + 4,
-                y: screenHeight - highlight.frame.midY - labelSize.height / 2
-            ), "right"),
-
-            // Left
-            (CGPoint(
-                x: highlight.frame.minX - labelSize.width - 4,
-                y: screenHeight - highlight.frame.midY - labelSize.height / 2
-            ), "left"),
-
-            // Top
+            // Top (preferred for outside - works best for horizontal layouts)
             (CGPoint(
                 x: highlight.frame.midX - labelSize.width / 2,
                 y: screenHeight - highlight.frame.minY - labelSize.height - 4
@@ -355,6 +345,18 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
                 x: highlight.frame.midX - labelSize.width / 2,
                 y: screenHeight - highlight.frame.maxY + 4
             ), "bottom"),
+
+            // Right (horizontal fallback)
+            (CGPoint(
+                x: highlight.frame.maxX + 4,
+                y: screenHeight - highlight.frame.midY - labelSize.height / 2
+            ), "right"),
+
+            // Left
+            (CGPoint(
+                x: highlight.frame.minX - labelSize.width - 4,
+                y: screenHeight - highlight.frame.midY - labelSize.height / 2
+            ), "left"),
         ]
 
         // Find first position without collision
@@ -373,9 +375,14 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
             }
         }
 
-        // Fallback: use right position even if collision
-        debugLog("   ⚠️ No collision-free position, using right anyway")
-        return (positions[0].0, true)
+        // Fallback: place at center of highlight (even if collision)
+        // This is better than overlapping - at least it's centered on its target
+        let centerPosition = CGPoint(
+            x: highlight.frame.midX - labelSize.width / 2,
+            y: screenHeight - highlight.frame.midY - labelSize.height / 2
+        )
+        debugLog("   ⚠️ No collision-free position, using center as last resort")
+        return (centerPosition, false)
     }
 
     private func createLabelLayer(

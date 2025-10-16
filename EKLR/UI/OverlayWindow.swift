@@ -35,6 +35,7 @@ class OverlayWindow: NSPanel {
 class OverlayWindowController: NSObject, ObservableObject {
     private var window: OverlayWindow?
     private var hostingView: NSHostingView<MainContentView>?
+    private var clickOutsideMonitor: Any?
 
     @Published var searchQuery: String = ""
     @Published var results: [SearchResult] = []
@@ -48,6 +49,7 @@ class OverlayWindowController: NSObject, ObservableObject {
         return HighlightRenderer()
     }()
     private var cancellables = Set<AnyCancellable>()
+    private var targetWindowFrame: CGRect?
 
     var onElementSelected: ((UIElement, Bool) -> Void)?
 
@@ -70,10 +72,13 @@ class OverlayWindowController: NSObject, ObservableObject {
             .store(in: &cancellables)
     }
 
-    func show() {
+    func show(targetApp: NSRunningApplication? = nil) {
         if window == nil {
             createWindow()
         }
+
+        // Position window at bottom of focused window (fzf style)
+        positionWindowAtBottom(targetApp: targetApp)
 
         // Show window immediately (even if loading)
         window?.makeKeyAndOrderFront(nil)
@@ -81,15 +86,13 @@ class OverlayWindowController: NSObject, ObservableObject {
         // Force the window to become key and activate the app
         NSApp.activate(ignoringOtherApps: true)
 
-        // Give focus to the text field after a short delay
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
-            self?.window?.makeFirstResponder(self?.window?.contentView)
-        }
+        // Install click outside monitor to close overlay
+        installClickOutsideMonitor()
 
         // Extract elements (will use cache if available)
         Task {
             let startTime = Date()
-            let result = await extractor.extractElements()
+            let result = await extractor.extractElements(targetApp: targetApp)
             let extractionTime = Date().timeIntervalSince(startTime)
 
             print("Element extraction took: \(extractionTime * 1000)ms")
@@ -106,6 +109,80 @@ class OverlayWindowController: NSObject, ObservableObject {
                 await MainActor.run {
                     self.currentError = error
                 }
+            }
+        }
+    }
+
+    private func positionWindowAtBottom(targetApp: NSRunningApplication?) {
+        guard let window = window else { return }
+
+        // Get the focused window's frame using Accessibility API
+        if let app = targetApp {
+            let pid = app.processIdentifier
+            let appElement = AXUIElementCreateApplication(pid)
+
+            // Get focused window
+            var focusedWindowValue: AnyObject?
+            let result = AXUIElementCopyAttributeValue(appElement, kAXFocusedWindowAttribute as CFString, &focusedWindowValue)
+
+            if result == .success, let focusedWindow = focusedWindowValue {
+                // Get window position
+                var positionValue: AnyObject?
+                AXUIElementCopyAttributeValue(focusedWindow as! AXUIElement, kAXPositionAttribute as CFString, &positionValue)
+
+                // Get window size
+                var sizeValue: AnyObject?
+                AXUIElementCopyAttributeValue(focusedWindow as! AXUIElement, kAXSizeAttribute as CFString, &sizeValue)
+
+                if let positionValue = positionValue, let sizeValue = sizeValue {
+                    var point = CGPoint.zero
+                    var size = CGSize.zero
+
+                    AXValueGetValue(positionValue as! AXValue, .cgPoint, &point)
+                    AXValueGetValue(sizeValue as! AXValue, .cgSize, &size)
+
+                    targetWindowFrame = CGRect(origin: point, size: size)
+                }
+            }
+        }
+
+        // Use target window frame or default to screen
+        let frame: CGRect
+        if let targetFrame = targetWindowFrame {
+            frame = targetFrame
+        } else if let screen = NSScreen.main {
+            frame = screen.visibleFrame
+        } else {
+            return
+        }
+
+        // Fixed overlay height - takes full window height
+        let overlayHeight = frame.height
+        let overlayWidth = frame.width
+
+        // Position at bottom of target window
+        let x = frame.minX
+        let y = frame.minY
+
+        window.setFrame(NSRect(x: x, y: y, width: overlayWidth, height: overlayHeight), display: true)
+    }
+
+    private func installClickOutsideMonitor() {
+        // Remove existing monitor if any
+        if let monitor = clickOutsideMonitor {
+            NSEvent.removeMonitor(monitor)
+        }
+
+        // Monitor for mouse clicks outside the overlay window
+        clickOutsideMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
+            guard let self = self, let window = self.window else { return }
+
+            // Get click location in screen coordinates
+            let clickLocation = NSEvent.mouseLocation
+
+            // Check if click is outside our window
+            if !window.frame.contains(clickLocation) {
+                self.hide()
             }
         }
     }
@@ -131,11 +208,18 @@ class OverlayWindowController: NSObject, ObservableObject {
         results = []
         selectedIndex = 0
         allElements = []
+
+        // Remove click outside monitor
+        if let monitor = clickOutsideMonitor {
+            NSEvent.removeMonitor(monitor)
+            clickOutsideMonitor = nil
+        }
     }
 
     func updateResults() {
         let candidates = allElements.map { $0.searchableText }
-        let matches = matcher.match(query: searchQuery, candidates: candidates, limit: 10)
+        // Limit to 30 results for display
+        let matches = matcher.match(query: searchQuery, candidates: candidates, limit: 30)
 
         results = matches.compactMap { matchResult in
             if let element = allElements.first(where: { $0.searchableText == matchResult.text }) {
@@ -144,8 +228,14 @@ class OverlayWindowController: NSObject, ObservableObject {
             return nil
         }
 
-        if selectedIndex >= results.count {
-            selectedIndex = max(0, results.count - 1)
+        // Best match is at index 0 and should be selected by default
+        // Visually it appears at bottom (closest to input) because list is reversed
+
+        // Always reset selection to 0 (best match) when results change
+        if !results.isEmpty {
+            selectedIndex = 0
+        } else {
+            selectedIndex = 0
         }
 
         // Update highlights
@@ -153,32 +243,32 @@ class OverlayWindowController: NSObject, ObservableObject {
     }
 
     private func updateHighlights() {
+        print("🎨 updateHighlights() called - \(results.count) results, selectedIndex: \(selectedIndex)")
         var highlights: [HighlightRenderer.Highlight] = []
 
         for (index, result) in results.enumerated() {
             let isSelected = index == selectedIndex
-            let color: NSColor = isSelected ? .systemBlue : .gray
-            let lineWidth: CGFloat = isSelected ? 3.0 : 1.0
+            // All highlights are yellow, selected one has thicker border
+            let color: NSColor = .systemYellow.withAlphaComponent(0.9)
+            let lineWidth: CGFloat = isSelected ? 3.0 : 2.0
 
-            // Calculate connection point from overlay window to element
-            let overlayCenter = window?.frame.midPoint ?? CGPoint.zero
-            let elementCenter = CGPoint(
-                x: result.element.frame.midX,
-                y: result.element.frame.midY
-            )
+            print("  Highlight \(index): frame=\(result.element.frame), selected=\(isSelected)")
 
             highlights.append(HighlightRenderer.Highlight(
                 frame: result.element.frame,
                 color: color,
                 lineWidth: lineWidth,
-                connectionStart: overlayCenter,
-                connectionEnd: elementCenter
+                connectionStart: .zero,  // Not used anymore
+                connectionEnd: .zero     // Not used anymore
             ))
         }
 
+        print("  Total highlights: \(highlights.count)")
         if highlights.isEmpty {
+            print("  -> Hiding highlights (empty)")
             highlightRenderer.hide()
         } else {
+            print("  -> Showing \(highlights.count) highlights")
             highlightRenderer.show(highlights: highlights)
         }
     }

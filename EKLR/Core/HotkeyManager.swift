@@ -5,7 +5,7 @@ import AppKit
 class HotkeyManager {
     private var hotKeyRef: EventHotKeyRef?
     private var eventHandler: EventHandlerRef?
-    var onHotkeyPressed: (() -> Void)?
+    var onHotkeyPressed: ((NSRunningApplication?) -> Void)?
 
     private let hotkeyID = EventHotKeyID(signature: OSType(0x48545459), id: 1) // 'HTKY'
 
@@ -16,8 +16,12 @@ class HotkeyManager {
             guard let userData = userData else { return OSStatus(eventNotHandledErr) }
             let manager = Unmanaged<HotkeyManager>.fromOpaque(userData).takeUnretainedValue()
 
+            // CRITICAL: Capture frontmost app IMMEDIATELY, before any async dispatch
+            // This happens in the event handler thread, before macOS changes focus
+            let capturedApp = NSWorkspace.shared.frontmostApplication
+
             DispatchQueue.main.async {
-                manager.onHotkeyPressed?()
+                manager.onHotkeyPressed?(capturedApp)
             }
 
             return noErr

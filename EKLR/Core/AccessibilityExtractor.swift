@@ -32,17 +32,34 @@ class AccessibilityExtractor {
         return AXIsProcessTrusted()
     }
 
-    func extractElements(timeout: TimeInterval = 0.2) async -> Result<[UIElement], AccessibilityError> {
+    func extractElements(targetApp: NSRunningApplication? = nil, timeout: TimeInterval = 0.5) async -> Result<[UIElement], AccessibilityError> {
         guard checkAccessibilityPermission() else {
             return .failure(.permissionDenied)
         }
 
-        guard let focusedApp = NSWorkspace.shared.frontmostApplication else {
+        // Use provided target app, or fall back to frontmost app
+        guard let focusedApp = targetApp ?? NSWorkspace.shared.frontmostApplication else {
             return .failure(.noFocusedApp)
         }
 
         let pid = focusedApp.processIdentifier
         let windowID = "\(pid)-\(focusedApp.bundleIdentifier ?? "unknown")"
+
+        // Debug: write to custom log file (imported from EKLRApp.swift)
+        let logPath = "/tmp/eklr-debug.log"
+        let timestamp = DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium)
+        let logMessage = "[\(timestamp)] 📦 Extracting elements from: \(focusedApp.localizedName ?? "Unknown") (Bundle: \(focusedApp.bundleIdentifier ?? "unknown"), PID: \(pid))\n"
+        if let data = logMessage.data(using: .utf8) {
+            if FileManager.default.fileExists(atPath: logPath) {
+                if let fileHandle = FileHandle(forWritingAtPath: logPath) {
+                    fileHandle.seekToEndOfFile()
+                    fileHandle.write(data)
+                    fileHandle.closeFile()
+                }
+            } else {
+                try? data.write(to: URL(fileURLWithPath: logPath))
+            }
+        }
 
         // Check cache
         if let cached = cache[windowID],
@@ -54,7 +71,76 @@ class AccessibilityExtractor {
         print("Cache miss - extracting elements for window: \(windowID)")
 
         let appElement = AXUIElementCreateApplication(pid)
-        let elements = await extractElementsRecursive(from: appElement, timeout: timeout)
+
+        // Get the focused window first, to only extract from it
+        var focusedWindowElement: AXUIElement?
+        var windowFrame: CGRect?
+        if let focusedWindowValue = getAttribute(element: appElement, attribute: kAXFocusedWindowAttribute) {
+            focusedWindowElement = (focusedWindowValue as! AXUIElement)
+
+            // Get window frame for visibility filtering
+            var point = CGPoint.zero
+            var rectSize = CGSize.zero
+            if let position = getAttribute(element: focusedWindowElement!, attribute: kAXPositionAttribute) {
+                AXValueGetValue(position as! AXValue, .cgPoint, &point)
+            }
+            if let size = getAttribute(element: focusedWindowElement!, attribute: kAXSizeAttribute) {
+                AXValueGetValue(size as! AXValue, .cgSize, &rectSize)
+            }
+            windowFrame = CGRect(origin: point, size: rectSize)
+
+            let logMessage = "[\(DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium))] ✅ Found focused window for PID \(pid) at \(windowFrame!)\n"
+            if let data = logMessage.data(using: .utf8) {
+                if FileManager.default.fileExists(atPath: "/tmp/eklr-debug.log") {
+                    if let fileHandle = FileHandle(forWritingAtPath: "/tmp/eklr-debug.log") {
+                        fileHandle.seekToEndOfFile()
+                        fileHandle.write(data)
+                        fileHandle.closeFile()
+                    }
+                }
+            }
+        } else {
+            let logMessage = "[\(DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium))] ⚠️ No focused window found for PID \(pid), extracting from entire app\n"
+            if let data = logMessage.data(using: .utf8) {
+                if FileManager.default.fileExists(atPath: "/tmp/eklr-debug.log") {
+                    if let fileHandle = FileHandle(forWritingAtPath: "/tmp/eklr-debug.log") {
+                        fileHandle.seekToEndOfFile()
+                        fileHandle.write(data)
+                        fileHandle.closeFile()
+                    }
+                }
+            }
+        }
+
+        // Extract from focused window if available, otherwise from entire app
+        let sourceElement = focusedWindowElement ?? appElement
+        let elements = await extractElementsRecursive(from: sourceElement, timeout: timeout)
+
+        // Debug: log what was extracted
+        let countLogMessage = "[\(DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium))] 📊 Extracted \(elements.count) elements\n"
+        if let data = countLogMessage.data(using: .utf8) {
+            if FileManager.default.fileExists(atPath: "/tmp/eklr-debug.log") {
+                if let fileHandle = FileHandle(forWritingAtPath: "/tmp/eklr-debug.log") {
+                    fileHandle.seekToEndOfFile()
+                    fileHandle.write(data)
+                    fileHandle.closeFile()
+                }
+            }
+        }
+
+        // Debug: log first 10 element titles
+        for (index, element) in elements.prefix(10).enumerated() {
+            let elementLogMessage = "[\(DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium))]   Element \(index + 1): \(element.title) (role: \(element.role))\n"
+            if let data = elementLogMessage.data(using: .utf8) {
+                if FileManager.default.fileExists(atPath: "/tmp/eklr-debug.log") {
+                    if let fileHandle = FileHandle(forWritingAtPath: "/tmp/eklr-debug.log") {
+                        fileHandle.seekToEndOfFile()
+                        fileHandle.write(data)
+                        fileHandle.closeFile()
+                    }
+                }
+            }
+        }
 
         // Update cache
         cache[windowID] = CachedElements(elements: elements, timestamp: Date(), windowID: windowID)
@@ -69,6 +155,49 @@ class AccessibilityExtractor {
         // Get role
         guard let role = getAttribute(element: element, attribute: kAXRoleAttribute) as? String else {
             return []
+        }
+
+        // Debug: log when we find a WebArea
+        if role == "AXWebArea" {
+            let logMessage = "[\(DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium))] 🌐 Found AXWebArea, extracting web elements...\n"
+            if let data = logMessage.data(using: .utf8) {
+                if FileManager.default.fileExists(atPath: "/tmp/eklr-debug.log") {
+                    if let fileHandle = FileHandle(forWritingAtPath: "/tmp/eklr-debug.log") {
+                        fileHandle.seekToEndOfFile()
+                        fileHandle.write(data)
+                        fileHandle.closeFile()
+                    }
+                }
+            }
+        }
+
+        // Special handling for WebArea - use search predicates for web content
+        if role == "AXWebArea" {
+            if let webElements = extractWebAreaElements(from: element) {
+                let countMsg = "[\(DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium))] ✨ Extracted \(webElements.count) web elements\n"
+                if let data = countMsg.data(using: .utf8) {
+                    if FileManager.default.fileExists(atPath: "/tmp/eklr-debug.log") {
+                        if let fileHandle = FileHandle(forWritingAtPath: "/tmp/eklr-debug.log") {
+                            fileHandle.seekToEndOfFile()
+                            fileHandle.write(data)
+                            fileHandle.closeFile()
+                        }
+                    }
+                }
+                elements.append(contentsOf: webElements)
+            } else {
+                let failMsg = "[\(DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium))] ⚠️ WebArea extraction returned nil\n"
+                if let data = failMsg.data(using: .utf8) {
+                    if FileManager.default.fileExists(atPath: "/tmp/eklr-debug.log") {
+                        if let fileHandle = FileHandle(forWritingAtPath: "/tmp/eklr-debug.log") {
+                            fileHandle.seekToEndOfFile()
+                            fileHandle.write(data)
+                            fileHandle.closeFile()
+                        }
+                    }
+                }
+            }
+            return elements
         }
 
         // Check if element is clickable
@@ -90,7 +219,8 @@ class AccessibilityExtractor {
 
                 let frame = CGRect(origin: point, size: rectSize)
 
-                if !title.isEmpty {
+                // Only add elements that are visible (have non-zero size and non-empty title)
+                if !title.isEmpty && frame.width > 0 && frame.height > 0 {
                     elements.append(UIElement(title: title, role: role, frame: frame, axElement: element))
                 }
             }
@@ -112,6 +242,123 @@ class AccessibilityExtractor {
         }
 
         return elements
+    }
+
+    private func extractWebAreaElements(from webArea: AXUIElement) -> [UIElement]? {
+        // Use AXSearchPredicate to query for web elements
+        // This is the key to extracting elements from web content!
+        let query: [String: Any] = [
+            "AXDirection": "AXDirectionNext",
+            "AXImmediateDescendantsOnly": false,
+            "AXResultsLimit": -1,
+            "AXVisibleOnly": true
+        ]
+
+        let searchKeys = [
+            "AXButtonSearchKey",
+            "AXCheckBoxSearchKey",
+            "AXControlSearchKey",
+            "AXGraphicSearchKey",
+            "AXLinkSearchKey",
+            "AXRadioGroupSearchKey",
+            "AXTextFieldSearchKey"
+        ]
+
+        var elements: [UIElement] = []
+
+        // Try multi-key search first (WebKit style)
+        var multiSearchQuery = query
+        multiSearchQuery["AXSearchKey"] = searchKeys
+
+        if let rawElements = getParameterizedAttribute(element: webArea, attribute: "AXUIElementsForSearchPredicate", parameter: multiSearchQuery as CFTypeRef) as? [AXUIElement] {
+            let filteredElements = rawElements.compactMap { createUIElement(from: $0) }
+
+            // Debug log
+            let debugMsg = "[\(DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium))] 🔍 Multi-key: \(rawElements.count) raw -> \(filteredElements.count) filtered\n"
+            if let data = debugMsg.data(using: .utf8) {
+                if FileManager.default.fileExists(atPath: "/tmp/eklr-debug.log") {
+                    if let fileHandle = FileHandle(forWritingAtPath: "/tmp/eklr-debug.log") {
+                        fileHandle.seekToEndOfFile()
+                        fileHandle.write(data)
+                        fileHandle.closeFile()
+                    }
+                }
+            }
+
+            elements = filteredElements
+            if !elements.isEmpty {
+                return elements
+            }
+        }
+
+        // Fallback: single-key searches (Chromium style)
+        for searchKey in searchKeys {
+            var singleSearchQuery = query
+            singleSearchQuery["AXSearchKey"] = searchKey
+
+            if let rawElements = getParameterizedAttribute(element: webArea, attribute: "AXUIElementsForSearchPredicate", parameter: singleSearchQuery as CFTypeRef) as? [AXUIElement] {
+                elements.append(contentsOf: rawElements.compactMap { createUIElement(from: $0) })
+            }
+        }
+
+        return elements.isEmpty ? nil : elements
+    }
+
+    private func createUIElement(from axElement: AXUIElement) -> UIElement? {
+        guard let role = getAttribute(element: axElement, attribute: kAXRoleAttribute) as? String else {
+            return nil
+        }
+
+        // Try to get title, description, or value
+        var title = ""
+        var foundAttribute = ""
+
+        if let titleStr = getAttribute(element: axElement, attribute: kAXTitleAttribute) as? String, !titleStr.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            title = titleStr.trimmingCharacters(in: .whitespacesAndNewlines)
+            foundAttribute = "title"
+        } else if let descStr = getAttribute(element: axElement, attribute: kAXDescriptionAttribute) as? String, !descStr.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            title = descStr.trimmingCharacters(in: .whitespacesAndNewlines)
+            foundAttribute = "desc"
+        } else if let valueStr = getAttribute(element: axElement, attribute: kAXValueAttribute) as? String, !valueStr.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            title = valueStr.trimmingCharacters(in: .whitespacesAndNewlines)
+            foundAttribute = "value"
+        }
+
+        if title.isEmpty {
+            // Debug: log why element was filtered
+            let debugMsg = "[\(DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium))] ❌ Filtered [\(role)] - no text found\n"
+            if let data = debugMsg.data(using: .utf8) {
+                if FileManager.default.fileExists(atPath: "/tmp/eklr-debug.log") {
+                    if let fileHandle = FileHandle(forWritingAtPath: "/tmp/eklr-debug.log") {
+                        fileHandle.seekToEndOfFile()
+                        fileHandle.write(data)
+                        fileHandle.closeFile()
+                    }
+                }
+            }
+            return nil
+        }
+
+        var point = CGPoint.zero
+        var rectSize = CGSize.zero
+
+        if let position = getAttribute(element: axElement, attribute: kAXPositionAttribute) {
+            AXValueGetValue(position as! AXValue, .cgPoint, &point)
+        }
+
+        if let size = getAttribute(element: axElement, attribute: kAXSizeAttribute) {
+            AXValueGetValue(size as! AXValue, .cgSize, &rectSize)
+        }
+
+        let frame = CGRect(origin: point, size: rectSize)
+
+        return UIElement(title: title, role: role, frame: frame, axElement: axElement)
+    }
+
+    private func getParameterizedAttribute(element: AXUIElement, attribute: String, parameter: CFTypeRef) -> AnyObject? {
+        var value: AnyObject?
+        let result = AXUIElementCopyParameterizedAttributeValue(element, attribute as CFString, parameter, &value)
+        return result == .success ? value : nil
     }
 
     private func getAttribute(element: AXUIElement, attribute: String) -> AnyObject? {

@@ -235,19 +235,15 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
 
     private func drawHighlights(in renderEncoder: MTLRenderCommandEncoder, screenSize: CGSize) {
         for highlight in highlights {
-            // Draw border
+            // Draw border only (no connection lines)
             drawRect(highlight.frame, color: highlight.color, lineWidth: highlight.lineWidth,
-                    in: renderEncoder, screenSize: screenSize)
-
-            // Draw connection line
-            drawLine(from: highlight.connectionStart, to: highlight.connectionEnd,
-                    color: highlight.color, lineWidth: highlight.lineWidth,
+                    filled: highlight.lineWidth >= 3.0, // Fill if thick border (selected)
                     in: renderEncoder, screenSize: screenSize)
         }
     }
 
     private func drawRect(_ rect: CGRect, color: NSColor, lineWidth: CGFloat,
-                         in renderEncoder: MTLRenderCommandEncoder, screenSize: CGSize) {
+                         filled: Bool, in renderEncoder: MTLRenderCommandEncoder, screenSize: CGSize) {
         guard let device = device else { return }
 
         // Convert rect to normalized device coordinates (-1 to 1)
@@ -265,7 +261,30 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         let b = Float(colorComponents[2])
         let a = Float(colorComponents.count > 3 ? colorComponents[3] : 1.0)
 
-        // Draw four lines for rectangle border
+        if filled {
+            // Draw filled rectangle (selected item)
+            let fillAlpha = a * 0.3  // Semi-transparent fill
+            var vertices: [Float] = [
+                // Two triangles to fill the rectangle
+                // Triangle 1
+                x1, y1, r, g, b, fillAlpha,
+                x2, y1, r, g, b, fillAlpha,
+                x1, y2, r, g, b, fillAlpha,
+                // Triangle 2
+                x2, y1, r, g, b, fillAlpha,
+                x2, y2, r, g, b, fillAlpha,
+                x1, y2, r, g, b, fillAlpha,
+            ]
+
+            let vertexBuffer = device.makeBuffer(bytes: &vertices,
+                                                length: vertices.count * MemoryLayout<Float>.size,
+                                                options: [])
+
+            renderEncoder.setVertexBuffer(vertexBuffer, offset: 0, index: 0)
+            renderEncoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 6)
+        }
+
+        // Always draw border on top
         var vertices: [Float] = [
             // Bottom
             x1, y2, r, g, b, a,

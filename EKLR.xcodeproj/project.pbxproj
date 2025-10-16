@@ -11,6 +11,7 @@
 		3ED351726FE5A321468BE93C /* HotkeyManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B86BB09B8681C0D32476232F /* HotkeyManagerTests.swift */; };
 		58F3CDABE9DBD2E292E8D9CF /* MenuBarManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 93F7062AAA652B91E08FE917 /* MenuBarManager.swift */; };
 		5AC83641B3EA404FA610C0DD /* HighlightRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75ED8A21439E4091A241241F /* HighlightRenderer.swift */; };
+2B3C4D5E6F7A8B9C0D1E2F3A /* SimpleHighlightRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F7A8B9C0D1E2F /* SimpleHighlightRenderer.swift */; };
 		5AF3F4252B2EA05E3F5A75F5 /* HotkeyManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EAF8E229388568B2B4519E7 /* HotkeyManager.swift */; };
 		640CD93741B84E69A9FDC78A /* SearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F11741D7DCB47FD911E1B00 /* SearchView.swift */; };
 		8B9F3C4A1E5B4D89A3E7F209 /* ErrorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C2D8F7B9A6E4F18B1C5A3E2 /* ErrorView.swift */; };
@@ -41,6 +42,7 @@
 		6CBD95948DF6494FA66A4806 /* Shaders.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = Shaders.metal; sourceTree = "<group>"; };
 		6DAB9A20FBA6F02CA1690B25 /* UIElement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UIElement.swift; sourceTree = "<group>"; };
 		75ED8A21439E4091A241241F /* HighlightRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HighlightRenderer.swift; sourceTree = "<group>"; };
+1A2B3C4D5E6F7A8B9C0D1E2F /* SimpleHighlightRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SimpleHighlightRenderer.swift; sourceTree = "<group>"; };
 		7EAF8E229388568B2B4519E7 /* HotkeyManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotkeyManager.swift; sourceTree = "<group>"; };
 		93F7062AAA652B91E08FE917 /* MenuBarManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarManager.swift; sourceTree = "<group>"; };
 		B86BB09B8681C0D32476232F /* HotkeyManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotkeyManagerTests.swift; sourceTree = "<group>"; };
@@ -137,6 +139,7 @@
 			isa = PBXGroup;
 			children = (
 				75ED8A21439E4091A241241F /* HighlightRenderer.swift */,
+				1A2B3C4D5E6F7A8B9C0D1E2F /* SimpleHighlightRenderer.swift */,
 				6CBD95948DF6494FA66A4806 /* Shaders.metal */,
 			);
 			path = Rendering;
@@ -249,6 +252,7 @@
 				640CD93741B84E69A9FDC78A /* SearchView.swift in Sources */,
 				3082C7BC77EE4F53AC5413AE /* OverlayWindow.swift in Sources */,
 				5AC83641B3EA404FA610C0DD /* HighlightRenderer.swift in Sources */,
+				2B3C4D5E6F7A8B9C0D1E2F3A /* SimpleHighlightRenderer.swift in Sources */,
 				8B9F3C4A1E5B4D89A3E7F209 /* ErrorView.swift in Sources */,
 			
 				B428ACCBC9FA40E1B70A1524 /* Shaders.metal in Sources */,);

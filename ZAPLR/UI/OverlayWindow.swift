@@ -230,10 +230,21 @@ class OverlayWindowController: NSObject, ObservableObject {
         // Limit to 30 results for display
         let matches = matcher.match(query: searchQuery, candidates: candidates, limit: 30)
 
+        debugLog("🔍 updateResults() - \(matches.count) matches from \(allElements.count) elements")
+
+        // Track which allElements indices we've already used to handle duplicates
+        var usedIndices = Set<Int>()
+
         results = matches.compactMap { matchResult in
-            if let element = allElements.first(where: { $0.searchableText == matchResult.text }) {
-                return SearchResult(element: element, score: matchResult.score, matchedIndices: matchResult.matchedIndices)
+            // Find the NEXT unused element with this text
+            for (index, element) in allElements.enumerated() {
+                if !usedIndices.contains(index) && element.searchableText == matchResult.text {
+                    usedIndices.insert(index)
+                    debugLog("  Match '\(matchResult.text)' -> element[\(index)] at frame \(element.frame)")
+                    return SearchResult(element: element, score: matchResult.score, matchedIndices: matchResult.matchedIndices)
+                }
             }
+            debugLog("  ⚠️ No unused element found for match '\(matchResult.text)'")
             return nil
         }
 
@@ -251,12 +262,16 @@ class OverlayWindowController: NSObject, ObservableObject {
 
     private func updateHighlights() {
         print("🎨 updateHighlights() called - \(results.count) results, selectedIndex: \(selectedIndex)")
+        debugLog("🎨 updateHighlights() - \(results.count) results")
         var highlights: [HighlightRenderer.Highlight] = []
 
         for (index, result) in results.enumerated() {
             let isSelected = index == selectedIndex
             // All highlights are yellow, selected one has thicker border
             let lineWidth: CGFloat = isSelected ? 3.0 : 2.0
+
+            // LOG: Element details
+            debugLog("  Result[\(index)]: '\(result.element.title)' at frame \(result.element.frame)")
 
             // Generate keyboard shortcut label
             let label: String?
@@ -286,6 +301,7 @@ class OverlayWindowController: NSObject, ObservableObject {
             ))
         }
 
+        debugLog("  Total highlights: \(highlights.count)")
         print("  Total highlights: \(highlights.count)")
         if highlights.isEmpty {
             print("  -> Hiding highlights (empty)")

@@ -2,6 +2,24 @@ import Metal
 import MetalKit
 import AppKit
 
+// Global logging function for HighlightRenderer
+fileprivate func logToFile(_ message: String) {
+    let logPath = "/tmp/eklr-debug.log"
+    let timestamp = DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium)
+    let logMessage = "[\(timestamp)] \(message)\n"
+    if let data = logMessage.data(using: .utf8) {
+        if FileManager.default.fileExists(atPath: logPath) {
+            if let fileHandle = FileHandle(forWritingAtPath: logPath) {
+                fileHandle.seekToEndOfFile()
+                fileHandle.write(data)
+                fileHandle.closeFile()
+            }
+        } else {
+            try? data.write(to: URL(fileURLWithPath: logPath))
+        }
+    }
+}
+
 class HighlightRenderer: NSObject, MTKViewDelegate {
     private let device: MTLDevice?
     private let commandQueue: MTLCommandQueue?
@@ -24,44 +42,104 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
     }
 
     override init() {
+        print("🔧 HighlightRenderer.init() starting...")
+        logToFile("🔧 HighlightRenderer.init() starting...")
+
         // Try to initialize Metal - but don't crash if it fails
         var tempDevice: MTLDevice? = nil
         var tempCommandQueue: MTLCommandQueue? = nil
         var tempPipelineState: MTLRenderPipelineState? = nil
 
-        if let device = MTLCreateSystemDefaultDevice(),
-           let commandQueue = device.makeCommandQueue(),
-           let library = device.makeDefaultLibrary(),
-           let vertexFunction = library.makeFunction(name: "vertex_main"),
-           let fragmentFunction = library.makeFunction(name: "fragment_main") {
+        // Step 1: Check if Metal device is available
+        guard let device = MTLCreateSystemDefaultDevice() else {
+            print("❌ Metal device not available")
+            logToFile("❌ Metal device not available")
+            self.device = nil
+            self.commandQueue = nil
+            self.pipelineState = nil
+            super.init()
+            return
+        }
+        print("✅ Metal device created: \(device.name)")
+        logToFile("✅ Metal device: \(device.name)")
+        tempDevice = device
 
-            tempDevice = device
-            tempCommandQueue = commandQueue
+        // Step 2: Create command queue
+        guard let commandQueue = device.makeCommandQueue() else {
+            print("❌ Failed to create Metal command queue")
+            logToFile("❌ Failed to create command queue")
+            self.device = nil
+            self.commandQueue = nil
+            self.pipelineState = nil
+            super.init()
+            return
+        }
+        print("✅ Command queue created")
+        logToFile("✅ Command queue created")
+        tempCommandQueue = commandQueue
 
-            // Create pipeline with shaders
-            let pipelineDescriptor = MTLRenderPipelineDescriptor()
-            pipelineDescriptor.vertexFunction = vertexFunction
-            pipelineDescriptor.fragmentFunction = fragmentFunction
-            pipelineDescriptor.colorAttachments[0].pixelFormat = .bgra8Unorm
+        // Step 3: Load shader library
+        guard let library = device.makeDefaultLibrary() else {
+            print("❌ Failed to load default Metal library (shaders not compiled)")
+            logToFile("❌ Default library not found - shaders missing")
+            self.device = tempDevice
+            self.commandQueue = tempCommandQueue
+            self.pipelineState = nil
+            super.init()
+            return
+        }
+        print("✅ Default library loaded")
+        logToFile("✅ Default library loaded")
 
-            // Enable blending for transparency
-            pipelineDescriptor.colorAttachments[0].isBlendingEnabled = true
-            pipelineDescriptor.colorAttachments[0].rgbBlendOperation = .add
-            pipelineDescriptor.colorAttachments[0].alphaBlendOperation = .add
-            pipelineDescriptor.colorAttachments[0].sourceRGBBlendFactor = .sourceAlpha
-            pipelineDescriptor.colorAttachments[0].sourceAlphaBlendFactor = .sourceAlpha
-            pipelineDescriptor.colorAttachments[0].destinationRGBBlendFactor = .oneMinusSourceAlpha
-            pipelineDescriptor.colorAttachments[0].destinationAlphaBlendFactor = .oneMinusSourceAlpha
+        // Step 4: Load vertex function
+        guard let vertexFunction = library.makeFunction(name: "vertex_main") else {
+            print("❌ Failed to load vertex_main function")
+            logToFile("❌ vertex_main function not found")
+            self.device = tempDevice
+            self.commandQueue = tempCommandQueue
+            self.pipelineState = nil
+            super.init()
+            return
+        }
+        print("✅ vertex_main loaded")
+        logToFile("✅ vertex_main loaded")
 
-            do {
-                tempPipelineState = try device.makeRenderPipelineState(descriptor: pipelineDescriptor)
-                self.isEnabled = true
-                print("✅ Metal renderer initialized successfully")
-            } catch {
-                print("⚠️ Failed to create Metal pipeline state: \(error)")
-            }
-        } else {
-            print("⚠️ Metal renderer not available (shaders not compiled) - highlights disabled")
+        // Step 5: Load fragment function
+        guard let fragmentFunction = library.makeFunction(name: "fragment_main") else {
+            print("❌ Failed to load fragment_main function")
+            logToFile("❌ fragment_main function not found")
+            self.device = tempDevice
+            self.commandQueue = tempCommandQueue
+            self.pipelineState = nil
+            super.init()
+            return
+        }
+        print("✅ fragment_main loaded")
+        logToFile("✅ fragment_main loaded")
+
+        // Step 6: Create pipeline
+        let pipelineDescriptor = MTLRenderPipelineDescriptor()
+        pipelineDescriptor.vertexFunction = vertexFunction
+        pipelineDescriptor.fragmentFunction = fragmentFunction
+        pipelineDescriptor.colorAttachments[0].pixelFormat = .bgra8Unorm
+
+        // Enable blending for transparency
+        pipelineDescriptor.colorAttachments[0].isBlendingEnabled = true
+        pipelineDescriptor.colorAttachments[0].rgbBlendOperation = .add
+        pipelineDescriptor.colorAttachments[0].alphaBlendOperation = .add
+        pipelineDescriptor.colorAttachments[0].sourceRGBBlendFactor = .sourceAlpha
+        pipelineDescriptor.colorAttachments[0].sourceAlphaBlendFactor = .sourceAlpha
+        pipelineDescriptor.colorAttachments[0].destinationRGBBlendFactor = .oneMinusSourceAlpha
+        pipelineDescriptor.colorAttachments[0].destinationAlphaBlendFactor = .oneMinusSourceAlpha
+
+        do {
+            tempPipelineState = try device.makeRenderPipelineState(descriptor: pipelineDescriptor)
+            self.isEnabled = true
+            print("✅ Metal renderer initialized successfully")
+            logToFile("✅ Metal renderer fully initialized")
+        } catch {
+            print("⚠️ Failed to create Metal pipeline state: \(error)")
+            logToFile("⚠️ Pipeline creation failed: \(error.localizedDescription)")
         }
 
         self.device = tempDevice
@@ -70,8 +148,11 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
 
         super.init()
 
-        if isEnabled, let device = device {
-            setupWindow(device: device)
+        if isEnabled, let dev = self.device {
+            setupWindow(device: dev)
+        } else {
+            print("⚠️ Metal renderer disabled, highlights will not work")
+            logToFile("⚠️ Renderer disabled - no highlights available")
         }
     }
 
@@ -87,7 +168,8 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
 
         window.isOpaque = false
         window.backgroundColor = .clear
-        window.level = .floating
+        // Set to .floating + 1 to appear above overlay window but below other floaters
+        window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.floatingWindow)) + 1)
         window.ignoresMouseEvents = true
         window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
 
@@ -101,13 +183,28 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
 
         self.highlightWindow = window
         self.metalView = metalView
+
+        print("✅ HighlightRenderer window created at level \(window.level.rawValue)")
     }
 
     func show(highlights: [Highlight]) {
-        guard isEnabled else { return }
+        guard isEnabled else {
+            print("⚠️ HighlightRenderer.show() called but renderer is disabled")
+            logToFile("⚠️ HighlightRenderer disabled")
+            return
+        }
         self.highlights = highlights
+        print("✨ HighlightRenderer.show() called with \(highlights.count) highlights")
+        logToFile("✨ Showing \(highlights.count) highlights")
+
+        for (i, h) in highlights.enumerated() {
+            logToFile("  H\(i): frame=\(h.frame)")
+        }
+
         metalView?.setNeedsDisplay(metalView!.bounds)
         highlightWindow?.orderFront(nil)
+        print("   Window ordered front at level \(highlightWindow?.level.rawValue ?? -1)")
+        logToFile("   Window level: \(highlightWindow?.level.rawValue ?? -1), visible: \(highlightWindow?.isVisible ?? false)")
     }
 
     func hide() {

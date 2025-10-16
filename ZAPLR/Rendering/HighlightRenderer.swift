@@ -223,10 +223,15 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         // Create label layers for highlights with labels
         guard let metalView = metalView else { return }
 
+        var existingLabelRects: [CGRect] = []
+
         for highlight in highlights where highlight.label != nil {
-            let labelLayer = createLabelLayer(for: highlight, in: metalView)
+            let labelLayer = createLabelLayer(for: highlight, in: metalView, existingLabels: existingLabelRects)
             metalView.layer?.addSublayer(labelLayer)
             labelLayers.append(labelLayer)
+
+            // Track this label's position for collision detection
+            existingLabelRects.append(labelLayer.frame)
         }
 
         metalView.setNeedsDisplay(metalView.bounds)
@@ -249,7 +254,76 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         highlights = []
     }
 
-    private func createLabelLayer(for highlight: Highlight, in metalView: MTKView) -> CATextLayer {
+    private func findBestLabelPosition(
+        for highlight: Highlight,
+        labelSize: CGSize,
+        screenHeight: CGFloat,
+        existingLabels: [CGRect]
+    ) -> (position: CGPoint, isOutside: Bool) {
+
+        // Check if label fits inside highlight (prefer inside when possible)
+        let labelFitsInside = labelSize.width <= (highlight.frame.width - 8)
+
+        if labelFitsInside {
+            // Position inside, right-aligned
+            let insidePosition = CGPoint(
+                x: highlight.frame.maxX - labelSize.width - 4,
+                y: screenHeight - highlight.frame.midY - labelSize.height / 2
+            )
+            let insideRect = CGRect(origin: insidePosition, size: labelSize)
+
+            // Check collision with existing labels
+            let hasCollision = existingLabels.contains { $0.intersects(insideRect) }
+
+            if !hasCollision {
+                return (insidePosition, false)
+            }
+        }
+
+        // Try positions around the element (right, left, top, bottom)
+        let positions: [(CGPoint, String)] = [
+            // Right (preferred for outside)
+            (CGPoint(
+                x: highlight.frame.maxX + 4,
+                y: screenHeight - highlight.frame.midY - labelSize.height / 2
+            ), "right"),
+
+            // Left
+            (CGPoint(
+                x: highlight.frame.minX - labelSize.width - 4,
+                y: screenHeight - highlight.frame.midY - labelSize.height / 2
+            ), "left"),
+
+            // Top
+            (CGPoint(
+                x: highlight.frame.midX - labelSize.width / 2,
+                y: screenHeight - highlight.frame.minY - labelSize.height - 4
+            ), "top"),
+
+            // Bottom
+            (CGPoint(
+                x: highlight.frame.midX - labelSize.width / 2,
+                y: screenHeight - highlight.frame.maxY + 4
+            ), "bottom"),
+        ]
+
+        // Find first position without collision
+        for (position, direction) in positions {
+            let testRect = CGRect(origin: position, size: labelSize)
+            let hasCollision = existingLabels.contains { $0.intersects(testRect) }
+
+            if !hasCollision {
+                debugLog("📍 Label positioned \(direction) of target to avoid collision")
+                return (position, true)
+            }
+        }
+
+        // Fallback: use right position even if collision
+        debugLog("⚠️ No collision-free position found, using default right")
+        return (positions[0].0, true)
+    }
+
+    private func createLabelLayer(for highlight: Highlight, in metalView: MTKView, existingLabels: [CGRect]) -> CATextLayer {
         guard let label = highlight.label else {
             fatalError("createLabelLayer called without label")
         }
@@ -264,31 +338,17 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
 
         // Add small padding around text (6px horizontal, 2px vertical)
         let labelSize = CGSize(
-            width: textSize.width + 12,  // 6px on each side
-            height: textSize.height + 4  // 2px top and bottom (reduced from 6px)
+            width: textSize.width + 12,
+            height: textSize.height + 4
         )
 
-        // Check if label fits inside highlight
-        let labelFitsInside = labelSize.width <= (highlight.frame.width - 8)
-
-        let labelOrigin: CGPoint
-        if labelFitsInside {
-            // Position INSIDE highlight, right-aligned with 4px padding from edge
-            labelOrigin = CGPoint(
-                x: highlight.frame.maxX - labelSize.width - 4,
-                y: screenHeight - highlight.frame.midY - labelSize.height / 2
-            )
-        } else {
-            // Position OUTSIDE highlight (to the right), with 4px gap
-            labelOrigin = CGPoint(
-                x: highlight.frame.maxX + 4,
-                y: screenHeight - highlight.frame.midY - labelSize.height / 2
-            )
-        }
-
-        if !labelFitsInside {
-            debugLog("📏 Label '\(label)' too wide (\(labelSize.width)px) for target (\(highlight.frame.width)px), positioning outside")
-        }
+        // Find best position avoiding collisions
+        let (labelOrigin, isOutside) = findBestLabelPosition(
+            for: highlight,
+            labelSize: labelSize,
+            screenHeight: screenHeight,
+            existingLabels: existingLabels
+        )
 
         // Create text layer
         let textLayer = CATextLayer()
@@ -298,8 +358,8 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         textLayer.font = font
         textLayer.alignmentMode = .center
         // Black text on yellow background
-        textLayer.foregroundColor = CGColor(red: 0, green: 0, blue: 0, alpha: 1)  // Black text
-        textLayer.backgroundColor = CGColor(red: 1, green: 0.8, blue: 0, alpha: 0.95)  // Yellow background
+        textLayer.foregroundColor = CGColor(red: 0, green: 0, blue: 0, alpha: 1)
+        textLayer.backgroundColor = CGColor(red: 1, green: 0.8, blue: 0, alpha: 0.95)
         textLayer.cornerRadius = 4
         textLayer.contentsScale = NSScreen.main?.backingScaleFactor ?? 2.0
 

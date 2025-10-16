@@ -320,7 +320,7 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
             // Check collision with existing labels AND other highlights
             let hasCollision = existingLabels.contains { $0.intersects(insideRect) } ||
                                allHighlights.contains { otherHighlight in
-                                   otherHighlight != highlight.frame && otherHighlight.intersects(insideRect)
+                                   otherHighlight != thisHighlightInLayerCoords && otherHighlight.intersects(insideRect)
                                }
             debugLog("   Inside collision: \(hasCollision)")
 
@@ -362,7 +362,7 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
             let testRect = CGRect(origin: position, size: labelSize)
             let hasCollision = existingLabels.contains { $0.intersects(testRect) } ||
                                allHighlights.contains { otherHighlight in
-                                   otherHighlight != highlight.frame && otherHighlight.intersects(testRect)
+                                   otherHighlight != thisHighlightInLayerCoords && otherHighlight.intersects(testRect)
                                }
 
             debugLog("   Trying \(direction): \(position), collision: \(hasCollision)")

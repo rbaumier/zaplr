@@ -187,7 +187,12 @@ class AccessibilityExtractor {
         for element in elements {
             // Create unique key from title, role and frame
             // Include role to distinguish between different element types at the same position
-            let key = "\(element.title)|\(element.role)|\(element.frame.origin.x)|\(element.frame.origin.y)|\(element.frame.width)|\(element.frame.height)"
+            // Round frame values to avoid floating-point precision issues
+            let x = round(element.frame.origin.x * 10) / 10
+            let y = round(element.frame.origin.y * 10) / 10
+            let w = round(element.frame.width * 10) / 10
+            let h = round(element.frame.height * 10) / 10
+            let key = "\(element.title)|\(element.role)|\(x)|\(y)|\(w)|\(h)"
 
             if !seen.contains(key) {
                 seen.insert(key)
@@ -195,6 +200,7 @@ class AccessibilityExtractor {
             } else {
                 duplicateCount += 1
                 debugLog("🔄 Duplicate found: '\(element.title)' [\(element.role)] at \(element.frame)")
+                debugLog("   Key: \(key)")
             }
         }
 

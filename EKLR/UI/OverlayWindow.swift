@@ -41,6 +41,7 @@ class OverlayWindowController: NSObject, ObservableObject {
     @Published var results: [SearchResult] = []
     @Published var selectedIndex: Int = 0
     @Published var currentError: AccessibilityError?
+    @Published var isVisible: Bool = false
 
     private let extractor = AccessibilityExtractor()
     private let matcher = FuzzyMatcher()
@@ -73,6 +74,16 @@ class OverlayWindowController: NSObject, ObservableObject {
     }
 
     func show(targetApp: NSRunningApplication? = nil) {
+        // If already visible, just clear the search input and return
+        if isVisible {
+            searchQuery = ""
+            // Reset to show all elements
+            updateResults()
+            return
+        }
+
+        isVisible = true
+
         if window == nil {
             createWindow()
         }
@@ -202,6 +213,7 @@ class OverlayWindowController: NSObject, ObservableObject {
     }
 
     func hide() {
+        isVisible = false
         window?.orderOut(nil)
         highlightRenderer.hide()
         searchQuery = ""
@@ -249,7 +261,6 @@ class OverlayWindowController: NSObject, ObservableObject {
         for (index, result) in results.enumerated() {
             let isSelected = index == selectedIndex
             // All highlights are yellow, selected one has thicker border
-            let color: NSColor = .systemYellow.withAlphaComponent(0.9)
             let lineWidth: CGFloat = isSelected ? 3.0 : 2.0
 
             // Generate keyboard shortcut label
@@ -269,7 +280,10 @@ class OverlayWindowController: NSObject, ObservableObject {
 
             highlights.append(HighlightRenderer.Highlight(
                 frame: result.element.frame,
-                color: color,
+                red: 1.0,      // Yellow color
+                green: 0.8,
+                blue: 0.0,
+                alpha: 0.9,
                 lineWidth: lineWidth,
                 connectionStart: .zero,  // Not used anymore
                 connectionEnd: .zero,    // Not used anymore

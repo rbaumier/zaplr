@@ -81,11 +81,15 @@ class OverlayWindowController: NSObject, ObservableObject {
             .store(in: &cancellables)
     }
 
-    func show(targetApp: NSRunningApplication? = nil) {
+    func show(targetApp: NSRunningApplication? = nil, mode: OverlayMode = .normal) {
         debugLog("📂 OverlayWindow.show() called")
         debugLog("   targetApp param: \(targetApp?.bundleIdentifier ?? "nil")")
+        debugLog("   mode: \(mode)")
         debugLog("   currentTargetApp: \(currentTargetApp?.bundleIdentifier ?? "nil")")
         debugLog("   isVisible: \(isVisible)")
+
+        // Store the mode
+        currentMode = mode
 
         // If already visible, clear search and rescan
         if isVisible {
@@ -104,9 +108,15 @@ class OverlayWindowController: NSObject, ObservableObject {
                 debugLog("🎯 Rescanning app: \(targetForRescan?.bundleIdentifier ?? "unknown")")
             }
 
-            // Extract elements again
+            // Extract elements based on mode
             Task {
-                let result = await extractor.extractElements(targetApp: targetForRescan)
+                let result: Result<[UIElement], AccessibilityError>
+
+                if currentMode == .icon {
+                    result = await extractor.extractIconElements(targetApp: targetForRescan)
+                } else {
+                    result = await extractor.extractElements(targetApp: targetForRescan)
+                }
 
                 switch result {
                 case .success(let elements):
@@ -147,13 +157,15 @@ class OverlayWindowController: NSObject, ObservableObject {
         // Install click outside monitor to close overlay
         installClickOutsideMonitor()
 
-        // Extract elements (will use cache if available)
+        // Extract elements based on mode
         Task {
-            let startTime = Date()
-            let result = await extractor.extractElements(targetApp: targetApp)
-            let extractionTime = Date().timeIntervalSince(startTime)
+            let result: Result<[UIElement], AccessibilityError>
 
-            print("Element extraction took: \(extractionTime * 1000)ms")
+            if currentMode == .icon {
+                result = await extractor.extractIconElements(targetApp: targetApp)
+            } else {
+                result = await extractor.extractElements(targetApp: targetApp)
+            }
 
             switch result {
             case .success(let elements):

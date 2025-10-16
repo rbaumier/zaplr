@@ -252,6 +252,19 @@ class OverlayWindowController: NSObject, ObservableObject {
             let color: NSColor = .systemYellow.withAlphaComponent(0.9)
             let lineWidth: CGFloat = isSelected ? 3.0 : 2.0
 
+            // Generate keyboard shortcut label
+            let label: String?
+            if index < 9 {
+                label = "⌘\(index + 1)"
+            } else if index < 35 {
+                let letters = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M",
+                               "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z"]
+                let letterIndex = index - 9
+                label = letterIndex < letters.count ? "⌘\(letters[letterIndex])" : nil
+            } else {
+                label = nil
+            }
+
             print("  Highlight \(index): frame=\(result.element.frame), selected=\(isSelected)")
 
             highlights.append(HighlightRenderer.Highlight(
@@ -259,7 +272,8 @@ class OverlayWindowController: NSObject, ObservableObject {
                 color: color,
                 lineWidth: lineWidth,
                 connectionStart: .zero,  // Not used anymore
-                connectionEnd: .zero     // Not used anymore
+                connectionEnd: .zero,    // Not used anymore
+                label: label
             ))
         }
 

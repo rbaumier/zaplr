@@ -27,6 +27,7 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
 
     private var highlightWindow: NSWindow?
     private var metalView: MTKView?
+    private var labelWindows: [NSWindow] = []
 
     private var highlights: [Highlight] = []
     private var lastFrameTime: CFAbsoluteTime = 0
@@ -39,6 +40,7 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         let lineWidth: CGFloat
         let connectionStart: CGPoint
         let connectionEnd: CGPoint
+        let label: String?  // Keyboard shortcut label (e.g., "⌘1")
     }
 
     override init() {
@@ -221,6 +223,20 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
             logToFile("  H\(i): frame=\(h.frame)")
         }
 
+        // Clean up old label windows
+        for window in labelWindows {
+            window.orderOut(nil)
+            window.close()
+        }
+        labelWindows.removeAll()
+
+        // Create label windows for highlights with labels
+        for highlight in highlights where highlight.label != nil {
+            let labelWindow = createLabelWindow(for: highlight)
+            labelWindows.append(labelWindow)
+            labelWindow.orderFront(nil)
+        }
+
         metalView?.setNeedsDisplay(metalView!.bounds)
         highlightWindow?.orderFront(nil)
         print("   Window ordered front at level \(highlightWindow?.level.rawValue ?? -1)")
@@ -230,7 +246,60 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
     func hide() {
         guard isEnabled else { return }
         highlightWindow?.orderOut(nil)
+
+        // Clean up label windows
+        for window in labelWindows {
+            window.orderOut(nil)
+            window.close()
+        }
+        labelWindows.removeAll()
+
         highlights = []
+    }
+
+    private func createLabelWindow(for highlight: Highlight) -> NSWindow {
+        guard let label = highlight.label else {
+            fatalError("createLabelWindow called without label")
+        }
+
+        // Position label in top-right corner of highlight
+        let labelSize = CGSize(width: 50, height: 22)
+        let labelOrigin = CGPoint(
+            x: highlight.frame.maxX - labelSize.width - 4,
+            y: highlight.frame.maxY - labelSize.height - 4
+        )
+        let labelFrame = CGRect(origin: labelOrigin, size: labelSize)
+
+        let window = NSWindow(
+            contentRect: labelFrame,
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: false
+        )
+
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        window.hasShadow = false
+        window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.floatingWindow)) + 2)
+        window.ignoresMouseEvents = true
+        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+
+        // Create label view
+        let labelView = NSTextField(frame: NSRect(origin: .zero, size: labelSize))
+        labelView.stringValue = label
+        labelView.alignment = .center
+        labelView.textColor = .white
+        labelView.backgroundColor = NSColor.black.withAlphaComponent(0.8)
+        labelView.font = .systemFont(ofSize: 11, weight: .bold)
+        labelView.isBordered = false
+        labelView.isEditable = false
+        labelView.isSelectable = false
+        labelView.wantsLayer = true
+        labelView.layer?.cornerRadius = 4
+
+        window.contentView = labelView
+
+        return window
     }
 
     private func drawHighlights(in renderEncoder: MTLRenderCommandEncoder, screenSize: CGSize) {

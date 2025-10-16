@@ -47,8 +47,17 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             print("Hotkey registered successfully")
         }
 
+        // Register icon mode hotkey
+        if hotkeyManager.registerIconModeHotkey() {
+            print("Icon mode hotkey registered successfully")
+        }
+
         hotkeyManager.onHotkeyPressed = { [weak self] capturedApp in
             self?.showOverlay(targetApp: capturedApp)
+        }
+
+        hotkeyManager.onIconModeHotkeyPressed = { [weak self] capturedApp in
+            self?.showIconModeOverlay(targetApp: capturedApp)
         }
 
         overlayController.onElementSelected = { [weak self] element, keepOpen in
@@ -61,12 +70,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    private func showOverlay(targetApp: NSRunningApplication?) {
+    private func showOverlay(targetApp: NSRunningApplication?, mode: OverlayMode = .normal) {
         // Debug: write to custom log file
         debugLog("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
         debugLog("🚀 showOverlay() called")
         debugLog("   Provided targetApp: \(targetApp?.bundleIdentifier ?? "nil")")
         debugLog("   Frontmost app now: \(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "nil")")
+        debugLog("   Mode: \(mode)")
 
         // If the captured app is Zaplr itself, use the stored currentTargetApp instead
         var actualTargetApp = targetApp
@@ -81,7 +91,28 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             debugLog("⚠️ No target app available!")
         }
 
-        overlayController.show(targetApp: actualTargetApp)
+        overlayController.show(targetApp: actualTargetApp, mode: mode)
+    }
+
+    private func showIconModeOverlay(targetApp: NSRunningApplication?) {
+        debugLog("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
+        debugLog("🎨 showIconModeOverlay() called")
+        debugLog("   Provided targetApp: \(targetApp?.bundleIdentifier ?? "nil")")
+
+        // If the captured app is Zaplr itself, use the stored currentTargetApp instead
+        var actualTargetApp = targetApp
+        if targetApp?.bundleIdentifier == "com.rbaumier.ZAPLR" {
+            actualTargetApp = overlayController.currentTargetApp
+            debugLog("⚠️ Captured app is Zaplr itself, using stored target: \(actualTargetApp?.bundleIdentifier ?? "nil")")
+        }
+
+        if let bundleId = actualTargetApp?.bundleIdentifier, let pid = actualTargetApp?.processIdentifier {
+            debugLog("🎯 Target app for Icon Mode: \(bundleId) (PID: \(pid))")
+        } else {
+            debugLog("⚠️ No target app available for Icon Mode!")
+        }
+
+        overlayController.show(targetApp: actualTargetApp, mode: .icon)
     }
 
     private func clickElement(_ element: UIElement, keepOpen: Bool) {

@@ -1,0 +1,200 @@
+use crate::ax_bindings::*;
+use crate::ax_objc::{AXElement, with_autorelease_pool};
+use std::collections::HashSet;
+use std::time::Instant;
+use core_foundation::base::TCFType;
+use core_foundation::string::CFString;
+
+const MAX_DEPTH: usize = 10;
+const MIN_ELEMENT_SIZE: f64 = 4.0;
+
+#[derive(Clone)]
+pub struct UIElement {
+    pub title: String,
+    pub role: String,
+    pub frame_x: f64,
+    pub frame_y: f64,
+    pub frame_width: f64,
+    pub frame_height: f64,
+}
+
+pub struct Metrics {
+    pub total_time: f64,
+    pub get_window_time: f64,
+    pub get_children_time: f64,
+    pub extraction_time: f64,
+    pub deduplication_time: f64,
+}
+
+pub fn print_metrics(m: &Metrics, count: usize, threads: usize) {
+    println!("┌─────────────────────────────────────────────────┐");
+    println!("│ 🦀 Rust Extraction Metrics                      │");
+    println!("├─────────────────────────────────────────────────┤");
+    println!("│ Total time:        {:8.1} ms                │", m.total_time);
+    println!("│   Get window:      {:8.1} ms ({:5.1}%)      │", m.get_window_time, m.get_window_time / m.total_time * 100.0);
+    println!("│   Get children:    {:8.1} ms ({:5.1}%)      │", m.get_children_time, m.get_children_time / m.total_time * 100.0);
+    println!("│   Extraction:      {:8.1} ms ({:5.1}%)      │", m.extraction_time, m.extraction_time / m.total_time * 100.0);
+    println!("│   Deduplication:   {:8.1} ms ({:5.1}%)      │", m.deduplication_time, m.deduplication_time / m.total_time * 100.0);
+    println!("├─────────────────────────────────────────────────┤");
+    println!("│ Elements extracted: {:6}                      │", count);
+    println!("│ Threads used:       {:6}                      │", threads);
+    println!("│ Throughput:         {:6.0} elem/sec           │", count as f64 / m.total_time * 1000.0);
+    println!("└─────────────────────────────────────────────────┘");
+}
+
+unsafe fn get_focused_window(app_element: &AXElement) -> Option<AXElement> {
+    use core_foundation::base::CFTypeRef;
+
+    let attr_name = CFString::new(K_AX_FOCUSED_WINDOW_ATTRIBUTE);
+    let mut value: CFTypeRef = std::ptr::null();
+
+    let result = AXUIElementCopyAttributeValue(
+        app_element.as_ptr(),
+        attr_name.as_concrete_TypeRef() as CFStringRef,
+        &mut value,
+    );
+
+    if result == AXError::Success as i32 && !value.is_null() {
+        // AXUIElementCopyAttributeValue returns a retained reference (+1 retain count)
+        // So we use from_retained() to take ownership without calling CFRetain again
+        AXElement::from_retained(value as *const std::os::raw::c_void)
+    } else {
+        None
+    }
+}
+
+unsafe fn should_skip_container(role: &str) -> bool {
+    matches!(
+        role,
+        "AXScrollArea" | "AXGroup" | "AXSplitGroup" | "AXList" | "AXTable" | "AXOutline"
+    )
+}
+
+unsafe fn extract_recursive(
+    element: &AXElement,
+    depth: usize,
+    elements: &mut Vec<UIElement>,
+) {
+    if depth >= MAX_DEPTH {
+        return;
+    }
+
+    // Check if hidden early
+    if get_bool_attribute(element.as_ptr(), K_AX_HIDDEN_ATTRIBUTE) {
+        return;
+    }
+
+    // Get role first to decide if we should extract this element
+    let role = match get_string_attribute(element.as_ptr(), K_AX_ROLE_ATTRIBUTE) {
+        Some(r) => r,
+        None => return,
+    };
+
+    // Skip pure container elements but recurse into their children
+    let should_extract = !should_skip_container(&role);
+
+    if should_extract {
+        // Get title
+        let title = get_string_attribute(element.as_ptr(), K_AX_TITLE_ATTRIBUTE)
+            .or_else(|| get_string_attribute(element.as_ptr(), K_AX_VALUE_ATTRIBUTE))
+            .or_else(|| get_string_attribute(element.as_ptr(), K_AX_DESCRIPTION_ATTRIBUTE))
+            .unwrap_or_default();
+
+        // Skip if no title
+        if !title.is_empty() {
+            // Get frame
+            if let Some((x, y, width, height)) = get_frame(element.as_ptr()) {
+                // Skip tiny elements
+                if width >= MIN_ELEMENT_SIZE && height >= MIN_ELEMENT_SIZE {
+                    elements.push(UIElement {
+                        title,
+                        role,
+                        frame_x: x,
+                        frame_y: y,
+                        frame_width: width,
+                        frame_height: height,
+                    });
+                }
+            }
+        }
+    }
+
+    // Recurse into children
+    if let Some(children_ptrs) = get_array_attribute(element.as_ptr(), K_AX_CHILDREN_ATTRIBUTE) {
+        for child_ptr in children_ptrs {
+            if let Some(child) = AXElement::from_unretained(child_ptr) {
+                extract_recursive(&child, depth + 1, elements);
+            }
+        }
+    }
+}
+
+pub fn extract_elements(pid: i32) -> Result<(Vec<UIElement>, Metrics), String> {
+    // Wrap ENTIRE extraction in autorelease pool to prevent Objective-C leaks
+    with_autorelease_pool(|| {
+        let total_start = Instant::now();
+
+        unsafe {
+            let app_element_ptr = AXUIElementCreateApplication(pid);
+            let app_element = AXElement::from_unretained(app_element_ptr)
+                .ok_or_else(|| format!("Failed to create AX element for pid {}", pid))?;
+
+            let window_start = Instant::now();
+            let window = get_focused_window(&app_element)
+                .ok_or_else(|| "No focused window".to_string())?;
+            let window_time = window_start.elapsed().as_secs_f64() * 1000.0;
+
+            let children_start = Instant::now();
+            let children_ptrs = get_array_attribute(window.as_ptr(), K_AX_CHILDREN_ATTRIBUTE)
+                .ok_or_else(|| "Failed to get window children".to_string())?;
+            let children_time = children_start.elapsed().as_secs_f64() * 1000.0;
+
+            let extraction_start = Instant::now();
+            let mut elements = Vec::new();
+            for child_ptr in children_ptrs {
+                if let Some(child) = AXElement::from_unretained(child_ptr) {
+                    extract_recursive(&child, 0, &mut elements);
+                }
+            }
+            let extraction_time = extraction_start.elapsed().as_secs_f64() * 1000.0;
+
+            let dedupe_start = Instant::now();
+            let unique = deduplicate(elements);
+            let dedupe_time = dedupe_start.elapsed().as_secs_f64() * 1000.0;
+
+            let total_time = total_start.elapsed().as_secs_f64() * 1000.0;
+
+            let metrics = Metrics {
+                total_time,
+                get_window_time: window_time,
+                get_children_time: children_time,
+                extraction_time,
+                deduplication_time: dedupe_time,
+            };
+
+            Ok((unique, metrics))
+        }
+    })
+}
+
+fn deduplicate(elements: Vec<UIElement>) -> Vec<UIElement> {
+    let mut seen = HashSet::new();
+    let mut unique = Vec::new();
+
+    for element in elements {
+        let key = format!("{}_{}_{:.0}_{:.0}_{:.0}_{:.0}",
+            element.title,
+            element.role,
+            element.frame_x,
+            element.frame_y,
+            element.frame_width,
+            element.frame_height
+        );
+
+        if seen.insert(key) {
+            unique.push(element);
+        }
+    }
+
+    unique
+}

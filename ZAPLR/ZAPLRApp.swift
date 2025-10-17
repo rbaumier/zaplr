@@ -38,6 +38,14 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
 
+        // Test Rust bridge connection
+        let rustExtractor = RustExtractor()
+        if rustExtractor.testConnection() {
+            debugLog("✅ Rust extraction engine initialized")
+        } else {
+            debugLog("❌ Rust extraction engine connection failed")
+        }
+
         menuBarManager.setup()
         menuBarManager.onQuitClicked = {
             NSApp.terminate(nil)
@@ -88,83 +96,61 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         debugLog("🖱️ clickElement() called")
         debugLog("   Element: '\(element.title)' role: \(element.role)")
         debugLog("   keepOpen: \(keepOpen)")
-        debugLog("   currentTargetApp before click: \(overlayController.currentTargetApp?.bundleIdentifier ?? "nil")")
 
-        // Capture current target app BEFORE clicking (clicking might change focus)
+        // Capture current target app BEFORE clicking
         let targetBeforeClick = overlayController.currentTargetApp
         debugLog("   Target before click: \(targetBeforeClick?.bundleIdentifier ?? "nil")")
 
-        // Special handling for Finder elements - use double-click simulation
-        if targetBeforeClick?.bundleIdentifier == "com.apple.finder" {
-            debugLog("   Finder detected, using double-click approach")
+        // Use stored frame for click position (works for both Finder and Rust elements)
+        let clickPoint = CGPoint(
+            x: element.frame.origin.x + element.frame.width / 2,
+            y: element.frame.origin.y + element.frame.height / 2
+        )
+        debugLog("   Clicking at center: \(clickPoint)")
 
-            // Get element position and size for click position
-            var positionValue: AnyObject?
-            var sizeValue: AnyObject?
+        // If we have a stored axElement (from Swift extraction), try normal click first
+        if let axElement = element.axElement {
+            debugLog("   Using AXUIElement for click")
+            let result = AXUIElementPerformAction(axElement, kAXPressAction as CFString)
+            debugLog("   AXPress result: \(result.rawValue)")
 
-            guard AXUIElementCopyAttributeValue(element.axElement, kAXPositionAttribute as CFString, &positionValue) == .success,
-                  AXUIElementCopyAttributeValue(element.axElement, kAXSizeAttribute as CFString, &sizeValue) == .success else {
-                debugLog("   ❌ Could not get element position/size")
+            if result == .success {
+                // Success - restore target and close
+                overlayController.currentTargetApp = targetBeforeClick
+                if !keepOpen {
+                    overlayController.hide()
+                }
                 return
             }
 
-            let position = positionValue as! AXValue
-            let size = sizeValue as! AXValue
-
-            var point = CGPoint.zero
-            var cgSize = CGSize.zero
-            AXValueGetValue(position, .cgPoint, &point)
-            AXValueGetValue(size, .cgSize, &cgSize)
-
-            // Click in center of element
-            let clickPoint = CGPoint(x: point.x + cgSize.width / 2, y: point.y + cgSize.height / 2)
-            debugLog("   Double-clicking at: \(clickPoint)")
-
-            // Simulate double-click (using Vimac's approach)
-            let event = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: clickPoint, mouseButton: .left)
-            event?.setIntegerValueField(.mouseEventClickState, value: 1)
-            event?.flags = .init() // Clear any modifier flags
-
-            // First click
-            event?.post(tap: .cghidEventTap)
-            event?.type = .leftMouseUp
-            event?.post(tap: .cghidEventTap)
-
-            // Second click
-            event?.setIntegerValueField(.mouseEventClickState, value: 2)
-            event?.type = .leftMouseDown
-            event?.post(tap: .cghidEventTap)
-            event?.type = .leftMouseUp
-            event?.post(tap: .cghidEventTap)
-
-            debugLog("   Double-click sent")
+            debugLog("   AXPress failed, falling back to mouse simulation")
         } else {
-            // Normal click for non-Finder apps
-            var result = AXUIElementPerformAction(element.axElement, kAXPressAction as CFString)
-            debugLog("   Press result: \(result.rawValue)")
-
-            if result != .success {
-                print("Failed to click element: \(result.rawValue)")
-
-                // Show notification
-                let notification = NSUserNotification()
-                notification.title = "Click Failed"
-                notification.informativeText = "Could not click '\(element.title)'. The element may no longer be available."
-                notification.soundName = NSUserNotificationDefaultSoundName
-
-                NSUserNotificationCenter.default.deliver(notification)
-
-                // Retry once after delay
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-                    let retryResult = AXUIElementPerformAction(element.axElement, kAXPressAction as CFString)
-                    if retryResult == .success {
-                        print("Retry successful")
-                    }
-                }
-            }
+            debugLog("   No AXUIElement (Rust extraction), using mouse simulation")
         }
 
-        // Re-store the target app in case it got lost during click
+        // Fallback: Use mouse click simulation (works for all cases)
+        debugLog("   Simulating double-click")
+
+        // Simulate double-click (Finder needs double-click, but works for all apps)
+        let event = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: clickPoint, mouseButton: .left)
+        event?.setIntegerValueField(.mouseEventClickState, value: 1)
+        event?.flags = .init() // Clear any modifier flags
+
+        // First click
+        event?.post(tap: .cghidEventTap)
+        event?.type = .leftMouseUp
+        event?.post(tap: .cghidEventTap)
+
+        // Second click
+        event?.setIntegerValueField(.mouseEventClickState, value: 2)
+        event?.type = .leftMouseDown
+        event?.post(tap: .cghidEventTap)
+        event?.type = .leftMouseUp
+        event?.post(tap: .cghidEventTap)
+
+        debugLog("   Double-click sent")
+
+        // Re-store the target app
         overlayController.currentTargetApp = targetBeforeClick
         debugLog("   Target restored after click: \(overlayController.currentTargetApp?.bundleIdentifier ?? "nil")")
 

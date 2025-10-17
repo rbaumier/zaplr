@@ -316,7 +316,17 @@ class OverlayWindowController: NSObject, ObservableObject {
             for (index, result) in results.enumerated() {
                 let title = result.element.title
                 let checkStart = CFAbsoluteTimeGetCurrent()
-                let isIcon = !hasVisibleTextChildCached(element: result.element.axElement, matchingTitle: title)
+
+                let isIcon: Bool
+                if let axElement = result.element.axElement {
+                    // Swift extraction - can check children
+                    isIcon = !hasVisibleTextChildCached(element: axElement, matchingTitle: title)
+                } else {
+                    // Rust extraction - assume icon if title is short (heuristic)
+                    // Most text elements have longer titles than icon labels
+                    isIcon = title.count <= 3
+                }
+
                 iconCheckTime += (CFAbsoluteTimeGetCurrent() - checkStart) * 1000
 
                 if isIcon {

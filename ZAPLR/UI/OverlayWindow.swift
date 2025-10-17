@@ -135,8 +135,8 @@ class OverlayWindowController: NSObject, ObservableObject {
         // Show window immediately (even if loading)
         window?.makeKeyAndOrderFront(nil)
 
-        // Force the window to become key and activate the app
-        NSApp.activate(ignoringOtherApps: true)
+        // DON'T activate Zaplr - keep target app in focus so keyboard events work
+        // NSApp.activate(ignoringOtherApps: true)
 
         // Install click outside monitor to close overlay
         installClickOutsideMonitor()

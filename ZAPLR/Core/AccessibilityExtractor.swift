@@ -284,10 +284,17 @@ class AccessibilityExtractor {
 
         // Check if element is clickable
         let clickableRoles = ["AXButton", "AXLink", "AXMenuItem", "AXPopUpButton",
-                              "AXCheckBox", "AXRadioButton", "AXTextField", "AXTextArea"]
+                              "AXCheckBox", "AXRadioButton", "AXTextField", "AXTextArea",
+                              "AXRow", "AXStaticText"]
 
         if clickableRoles.contains(role) {
-            if let title = getAttribute(element: element, attribute: kAXTitleAttribute) as? String {
+            // Try title first, then value (Finder uses value for file names)
+            var title = getAttribute(element: element, attribute: kAXTitleAttribute) as? String
+            if title == nil || title?.isEmpty == true {
+                title = getAttribute(element: element, attribute: kAXValueAttribute) as? String
+            }
+
+            if let title = title {
                 var point = CGPoint.zero
                 var rectSize = CGSize.zero
 

@@ -1,3 +1,4 @@
+mod ax_bindings;
 mod ax_objc;
 
 #[no_mangle]

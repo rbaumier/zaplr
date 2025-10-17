@@ -53,6 +53,10 @@ class OverlayWindowController: NSObject, ObservableObject {
     private var cancellables = Set<AnyCancellable>()
     // Changed from private to internal so ZaplrApp can access it for logging and preservation
     internal var currentTargetApp: NSRunningApplication?
+    // Cache for hasVisibleTextChild results (persisted across rescans of same app)
+    private var visibleTextCache: [String: Bool] = [:]
+    private var parentRoleCache: [Int: String?] = [:]  // elementPtr → parent role
+    private var lastTargetAppBundleID: String? = nil
 
     var onElementSelected: ((UIElement, Bool) -> Void)?
 
@@ -80,6 +84,20 @@ class OverlayWindowController: NSObject, ObservableObject {
         debugLog("   targetApp param: \(targetApp?.bundleIdentifier ?? "nil")")
         debugLog("   currentTargetApp: \(currentTargetApp?.bundleIdentifier ?? "nil")")
         debugLog("   isVisible: \(isVisible)")
+
+        // Determine target app for this show() call
+        let targetForExtraction = targetApp ?? NSWorkspace.shared.frontmostApplication
+        let newBundleID = targetForExtraction?.bundleIdentifier
+
+        // Only clear cache if target app changed
+        if newBundleID != lastTargetAppBundleID {
+            debugLog("🗑️ Cache cleared: app changed \(lastTargetAppBundleID ?? "nil") → \(newBundleID ?? "nil")")
+            visibleTextCache.removeAll()
+            parentRoleCache.removeAll()
+            lastTargetAppBundleID = newBundleID
+        } else {
+            debugLog("♻️ Cache preserved: same app (\(newBundleID ?? "nil")), cache size: \(visibleTextCache.count)")
+        }
 
         // If already visible, clear search and rescan
         if isVisible {
@@ -233,6 +251,8 @@ class OverlayWindowController: NSObject, ObservableObject {
     }
 
     func updateResults() {
+        let startTime = CFAbsoluteTimeGetCurrent()
+
         // With empty search: show ALL elements directly (no fuzzy matching), limited to 200
         if searchQuery.isEmpty {
             debugLog("🔍 updateResults() - Empty query, showing up to 200 elements from \(allElements.count) total")
@@ -241,11 +261,13 @@ class OverlayWindowController: NSObject, ObservableObject {
             }
         } else {
             // Fuzzy matching when there's a search query, limited to 200
+            let matchStart = CFAbsoluteTimeGetCurrent()
             let candidates = allElements.map { $0.searchableText }
             let limit = 200
             let matches = matcher.match(query: searchQuery, candidates: candidates, limit: limit)
+            let matchTime = (CFAbsoluteTimeGetCurrent() - matchStart) * 1000
 
-            debugLog("🔍 updateResults() - \(matches.count) matches from \(allElements.count) elements (limit: \(limit))")
+            debugLog("🔍 updateResults() - \(matches.count) matches from \(allElements.count) elements (limit: \(limit)) in \(String(format: "%.1f", matchTime))ms")
 
             // Track which allElements indices we've already used to handle duplicates
             var usedIndices = Set<Int>()
@@ -272,14 +294,20 @@ class OverlayWindowController: NSObject, ObservableObject {
             selectedIndex = 0
         }
 
+        let totalTime = (CFAbsoluteTimeGetCurrent() - startTime) * 1000
+        debugLog("⏱️ updateResults() total: \(String(format: "%.1f", totalTime))ms")
+
         // Update highlights
         updateHighlights()
     }
 
     private func updateHighlights() {
+        let startTime = CFAbsoluteTimeGetCurrent()
         print("🎨 updateHighlights() called - \(results.count) results, selectedIndex: \(selectedIndex)")
         debugLog("🎨 updateHighlights() - \(results.count) results, searchQuery: '\(searchQuery)'")
         var highlights: [HighlightRenderer.Highlight] = []
+
+        var iconCheckTime: Double = 0
 
         // When no filter: only show labels for icons, no highlights
         // When filtering: show highlights for all results
@@ -287,7 +315,9 @@ class OverlayWindowController: NSObject, ObservableObject {
             // NO FILTER: Show ONLY labels for icons, no yellow borders
             for (index, result) in results.enumerated() {
                 let title = result.element.title
-                let isIcon = !hasVisibleTextChild(element: result.element.axElement, matchingTitle: title)
+                let checkStart = CFAbsoluteTimeGetCurrent()
+                let isIcon = !hasVisibleTextChildCached(element: result.element.axElement, matchingTitle: title)
+                iconCheckTime += (CFAbsoluteTimeGetCurrent() - checkStart) * 1000
 
                 if isIcon {
                     // Icon: create label-only highlight (no visible border)
@@ -344,6 +374,8 @@ class OverlayWindowController: NSObject, ObservableObject {
 
         debugLog("  Total highlights: \(highlights.count)")
         print("  Total highlights: \(highlights.count)")
+
+        let renderStart = CFAbsoluteTimeGetCurrent()
         if highlights.isEmpty {
             print("  -> Hiding highlights (empty)")
             highlightRenderer.hide()
@@ -351,6 +383,10 @@ class OverlayWindowController: NSObject, ObservableObject {
             print("  -> Showing \(highlights.count) highlights")
             highlightRenderer.show(highlights: highlights)
         }
+        let renderTime = (CFAbsoluteTimeGetCurrent() - renderStart) * 1000
+
+        let totalTime = (CFAbsoluteTimeGetCurrent() - startTime) * 1000
+        debugLog("⏱️ updateHighlights() - iconCheck: \(String(format: "%.1f", iconCheckTime))ms, render: \(String(format: "%.1f", renderTime))ms, total: \(String(format: "%.1f", totalTime))ms")
     }
 
     func selectElement(_ result: SearchResult, keepOpen: Bool) {
@@ -360,31 +396,90 @@ class OverlayWindowController: NSObject, ObservableObject {
         }
     }
 
+    // Cached wrapper for hasVisibleTextChild
+    private func hasVisibleTextChildCached(element: AXUIElement, matchingTitle title: String) -> Bool {
+        // Create cache key from element pointer and title
+        let elementPtr = Unmanaged.passUnretained(element).toOpaque()
+        let cacheKey = "\(elementPtr)-\(title)"
+
+        // Check cache first
+        if let cached = visibleTextCache[cacheKey] {
+            return cached
+        }
+
+        // Compute and cache result
+        let result = hasVisibleTextChild(element: element, matchingTitle: title, depth: 0, maxDepth: 2)
+        visibleTextCache[cacheKey] = result
+        return result
+    }
+
+    // Get parent role with caching
+    private func getParentRole(_ element: AXUIElement) -> String? {
+        let elementPtr = Unmanaged.passUnretained(element).toOpaque()
+        let key = Int(bitPattern: elementPtr)
+
+        // Check cache first
+        if let cached = parentRoleCache[key] {
+            return cached
+        }
+
+        // Fetch parent
+        var parentValue: AnyObject?
+        guard AXUIElementCopyAttributeValue(element, kAXParentAttribute as CFString, &parentValue) == .success else {
+            parentRoleCache[key] = nil
+            return nil
+        }
+
+        // Fetch parent role
+        let parent = parentValue as! AXUIElement
+        var parentRoleValue: AnyObject?
+        if AXUIElementCopyAttributeValue(parent, kAXRoleAttribute as CFString, &parentRoleValue) == .success,
+           let parentRole = parentRoleValue as? String {
+            parentRoleCache[key] = parentRole
+            return parentRole
+        }
+
+        parentRoleCache[key] = nil
+        return nil
+    }
+
     // Check if element has a child with visible text matching the title
-    private func hasVisibleTextChild(element: AXUIElement, matchingTitle title: String) -> Bool {
+    private func hasVisibleTextChild(element: AXUIElement, matchingTitle title: String, depth: Int = 0, maxDepth: Int = 2) -> Bool {
+        // FAST PATH: Check if element is in a list/table/outline context using cached parent role
+        // These typically have text labels next to icons, so we should skip them
+        if let parentRole = getParentRole(element) {
+            // If parent is a Row, Table, Outline, or List, assume this has visible text
+            // (e.g., file name next to icon in Finder, email subject in Mail)
+            if parentRole == "AXRow" || parentRole == "AXTable" ||
+               parentRole == "AXOutline" || parentRole == "AXList" ||
+               parentRole == "AXScrollArea" {
+                debugLog("    hasVisibleTextChild('\(title)'): ✅ In list context (parent: \(parentRole))")
+                return true
+            }
+        }
+
         // Get children
         var childrenValue: AnyObject?
         let result = AXUIElementCopyAttributeValue(element, kAXChildrenAttribute as CFString, &childrenValue)
 
         guard result == .success, let children = childrenValue as? [AXUIElement] else {
-            debugLog("    hasVisibleTextChild('\(title)'): no children")
             return false
         }
 
-        debugLog("    hasVisibleTextChild('\(title)'): checking \(children.count) children")
+        // Limit recursion depth for performance
+        if depth >= maxDepth {
+            return false
+        }
 
-        // Check each child recursively
+        // Check each child recursively (max depth 2 levels for performance)
         for child in children {
             // Check if this child is AXStaticText with matching value
             var roleValue: AnyObject?
             if AXUIElementCopyAttributeValue(child, kAXRoleAttribute as CFString, &roleValue) == .success,
                let role = roleValue as? String {
 
-                debugLog("      Child role: \(role)")
-
                 // Skip images, graphics - they're not text
                 if role == "AXImage" || role == "AXGraphic" {
-                    debugLog("        Skipping image/graphic")
                     continue
                 }
 
@@ -394,22 +489,19 @@ class OverlayWindowController: NSObject, ObservableObject {
                     if AXUIElementCopyAttributeValue(child, kAXValueAttribute as CFString, &textValue) == .success,
                        let text = textValue as? String,
                        !text.isEmpty {
-                        debugLog("        AXStaticText value: '\(text)'")
                         if text.trimmingCharacters(in: .whitespacesAndNewlines) == title.trimmingCharacters(in: .whitespacesAndNewlines) {
-                            debugLog("        ✅ MATCH! This is visible text")
                             return true  // Found visible text child matching title
                         }
                     }
                 }
             }
 
-            // Recursively check descendants (but skip images/graphics)
-            if hasVisibleTextChild(element: child, matchingTitle: title) {
+            // Recursively check descendants with incremented depth
+            if hasVisibleTextChild(element: child, matchingTitle: title, depth: depth + 1, maxDepth: maxDepth) {
                 return true
             }
         }
 
-        debugLog("    hasVisibleTextChild('\(title)'): ❌ NO visible text found")
         return false
     }
 

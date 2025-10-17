@@ -90,6 +90,7 @@ class AccessibilityExtractor {
 
         print("Cache miss - extracting elements for window: \(windowID)")
 
+        let extractStart = CFAbsoluteTimeGetCurrent()
         let appElement = AXUIElementCreateApplication(pid)
 
         // Get the focused window first, to only extract from it
@@ -144,9 +145,12 @@ class AccessibilityExtractor {
             }
         }
 
+        let recursiveStart = CFAbsoluteTimeGetCurrent()
         let rawElements = await extractElementsRecursive(from: sourceElement, timeout: timeout)
+        let recursiveTime = (CFAbsoluteTimeGetCurrent() - recursiveStart) * 1000
 
         debugLog("🔍 Raw extraction: \(rawElements.count) elements from \(focusedApp.bundleIdentifier ?? "unknown")")
+        debugLog("⏱️ Recursive extraction: \(String(format: "%.1f", recursiveTime))ms")
         if rawElements.isEmpty {
             debugLog("⚠️ No elements extracted - possible causes:")
             debugLog("   - App has no accessibility elements")
@@ -157,7 +161,10 @@ class AccessibilityExtractor {
 
         // Deduplicate elements with same title AND frame
         // Multiple AX elements can point to the same visual element
+        let dedupeStart = CFAbsoluteTimeGetCurrent()
         let elements = deduplicateElements(rawElements)
+        let dedupeTime = (CFAbsoluteTimeGetCurrent() - dedupeStart) * 1000
+        debugLog("⏱️ Deduplication: \(String(format: "%.1f", dedupeTime))ms")
 
         // Debug: log what was extracted
         let countLogMessage = "[\(DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium))] 📊 Extracted \(rawElements.count) raw elements -> \(elements.count) after deduplication\n"
@@ -187,6 +194,9 @@ class AccessibilityExtractor {
 
         // Update cache
         cache[windowID] = CachedElements(elements: elements, timestamp: Date(), windowID: windowID)
+
+        let extractTime = (CFAbsoluteTimeGetCurrent() - extractStart) * 1000
+        debugLog("⏱️ Extraction complete: \(elements.count) elements in \(String(format: "%.1f", extractTime))ms")
 
         return .success(elements)
     }

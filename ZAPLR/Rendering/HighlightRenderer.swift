@@ -2,6 +2,46 @@ import Metal
 import MetalKit
 import AppKit
 
+// Spatial grid for fast collision detection
+private class SpatialGrid {
+    private var grid: [Int: [CGRect]] = [:]
+    private let cellSize: CGFloat = 100.0
+
+    func add(_ rect: CGRect) {
+        for cellKey in cellsIntersecting(rect) {
+            grid[cellKey, default: []].append(rect)
+        }
+    }
+
+    func hasCollision(with rect: CGRect, excluding: CGRect) -> Bool {
+        for cellKey in cellsIntersecting(rect) {
+            if let rects = grid[cellKey] {
+                for existingRect in rects {
+                    if existingRect != excluding && existingRect.intersects(rect) {
+                        return true
+                    }
+                }
+            }
+        }
+        return false
+    }
+
+    private func cellsIntersecting(_ rect: CGRect) -> [Int] {
+        let minCellX = Int(rect.minX / cellSize)
+        let maxCellX = Int(rect.maxX / cellSize)
+        let minCellY = Int(rect.minY / cellSize)
+        let maxCellY = Int(rect.maxY / cellSize)
+
+        var cells: [Int] = []
+        for x in minCellX...maxCellX {
+            for y in minCellY...maxCellY {
+                cells.append(x * 10000 + y)
+            }
+        }
+        return cells
+    }
+}
+
 // Global logging function for HighlightRenderer
 fileprivate func logToFile(_ message: String) {
     let logPath = "/tmp/zaplr-debug.log"
@@ -201,6 +241,8 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
     }
 
     func show(highlights: [Highlight]) {
+        let renderStart = CFAbsoluteTimeGetCurrent()
+
         guard isEnabled else {
             print("⚠️ HighlightRenderer.show() called but renderer is disabled")
             logToFile("⚠️ HighlightRenderer disabled")
@@ -210,10 +252,6 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         self.highlights = highlights
         print("✨ HighlightRenderer.show() called with \(highlights.count) highlights")
         logToFile("✨ Showing \(highlights.count) highlights")
-
-        for (i, h) in highlights.enumerated() {
-            logToFile("  H\(i): frame=\(h.frame)")
-        }
 
         // Clean up old label layers
         for layer in labelLayers {
@@ -238,26 +276,35 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
             )
         }
 
-        debugLog("🔄 Converted \(highlights.count) highlights from screen to CALayer coordinates")
+        // Build spatial grid for fast collision detection
+        let spatialGrid = SpatialGrid()
+        for highlightFrame in highlightFramesInLayerCoords {
+            spatialGrid.add(highlightFrame)
+        }
 
         for highlight in highlights where highlight.label != nil {
             let labelLayer = createLabelLayer(
                 for: highlight,
                 in: metalView,
                 existingLabels: existingLabelRects,
-                allHighlights: highlightFramesInLayerCoords  // Pass converted frames
+                highlightFramesInLayerCoords: highlightFramesInLayerCoords,
+                spatialGrid: spatialGrid
             )
             metalView.layer?.addSublayer(labelLayer)
             labelLayers.append(labelLayer)
 
             // Track this label's position for collision detection
             existingLabelRects.append(labelLayer.frame)
+            spatialGrid.add(labelLayer.frame)
         }
 
         metalView.setNeedsDisplay(metalView.bounds)
         highlightWindow?.orderFront(nil)
         print("   Window ordered front at level \(highlightWindow?.level.rawValue ?? -1)")
         logToFile("   Window level: \(highlightWindow?.level.rawValue ?? -1), visible: \(highlightWindow?.isVisible ?? false)")
+
+        let renderTime = (CFAbsoluteTimeGetCurrent() - renderStart) * 1000
+        debugLog("⏱️ Render \(highlights.count) highlights in \(String(format: "%.1f", renderTime))ms")
     }
 
     func hide() {
@@ -279,12 +326,9 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         labelSize: CGSize,
         screenHeight: CGFloat,
         existingLabels: [CGRect],
-        allHighlights: [CGRect]
+        highlightFramesInLayerCoords: [CGRect],
+        spatialGrid: SpatialGrid
     ) -> (position: CGPoint, isOutside: Bool) {
-
-        debugLog("🔍 Finding position for label '\(highlight.label ?? "?")'")
-        debugLog("   Highlight frame (screen coords): \(highlight.frame)")
-        debugLog("   Screen height: \(screenHeight)")
 
         // Calculate what this highlight looks like in CALayer coords
         let thisHighlightInLayerCoords = CGRect(
@@ -293,19 +337,9 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
             width: highlight.frame.width,
             height: highlight.frame.height
         )
-        debugLog("   This highlight (CALayer coords): \(thisHighlightInLayerCoords)")
-
-        // Log first allHighlight to verify they're now in CALayer coords
-        if let first = allHighlights.first {
-            debugLog("   AllHighlights[0] (should be CALayer coords): \(first)")
-        }
-
-        debugLog("   Label size: \(labelSize)")
-        debugLog("   Existing labels: \(existingLabels.count)")
 
         // Check if label fits inside highlight (prefer inside when possible)
         let labelFitsInside = labelSize.width <= (highlight.frame.width - 8)
-        debugLog("   Fits inside: \(labelFitsInside)")
 
         if labelFitsInside {
             // Position inside, right-aligned
@@ -315,25 +349,16 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
             )
             let insideRect = CGRect(origin: insidePosition, size: labelSize)
 
-            debugLog("   Trying inside position: \(insidePosition)")
-            debugLog("   Inside rect: \(insideRect)")
-
-            // Check collision with existing labels AND other highlights
-            let hasCollision = existingLabels.contains { $0.intersects(insideRect) } ||
-                               allHighlights.contains { otherHighlight in
-                                   otherHighlight != thisHighlightInLayerCoords && otherHighlight.intersects(insideRect)
-                               }
-            debugLog("   Inside collision: \(hasCollision)")
+            // Use spatial grid for fast collision detection
+            let hasCollision = spatialGrid.hasCollision(with: insideRect, excluding: thisHighlightInLayerCoords)
 
             if !hasCollision {
-                debugLog("   ✅ Using inside position")
                 return (insidePosition, false)
             }
         }
 
-        // Try positions around the element
-        // PRIORITY: top/bottom (vertical) > right/left (horizontal)
-        // Vertical positions work better for dense horizontal layouts
+        // Try positions around the element (limited to 3 for performance)
+        // PRIORITY: top > right > center (skipping bottom and left)
         let positions: [(CGPoint, String)] = [
             // Top (preferred for outside - works best for horizontal layouts)
             (CGPoint(
@@ -341,48 +366,28 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
                 y: screenHeight - highlight.frame.minY - labelSize.height - 4
             ), "top"),
 
-            // Bottom
-            (CGPoint(
-                x: highlight.frame.midX - labelSize.width / 2,
-                y: screenHeight - highlight.frame.maxY + 4
-            ), "bottom"),
-
             // Right (horizontal fallback)
             (CGPoint(
                 x: highlight.frame.maxX + 4,
                 y: screenHeight - highlight.frame.midY - labelSize.height / 2
             ), "right"),
-
-            // Left
-            (CGPoint(
-                x: highlight.frame.minX - labelSize.width - 4,
-                y: screenHeight - highlight.frame.midY - labelSize.height / 2
-            ), "left"),
         ]
 
-        // Find first position without collision
-        for (position, direction) in positions {
+        // Find first position without collision using spatial grid
+        for (position, _) in positions {
             let testRect = CGRect(origin: position, size: labelSize)
-            let hasCollision = existingLabels.contains { $0.intersects(testRect) } ||
-                               allHighlights.contains { otherHighlight in
-                                   otherHighlight != thisHighlightInLayerCoords && otherHighlight.intersects(testRect)
-                               }
-
-            debugLog("   Trying \(direction): \(position), collision: \(hasCollision)")
+            let hasCollision = spatialGrid.hasCollision(with: testRect, excluding: thisHighlightInLayerCoords)
 
             if !hasCollision {
-                debugLog("   ✅ Using \(direction) position")
                 return (position, true)
             }
         }
 
         // Fallback: place at center of highlight (even if collision)
-        // This is better than overlapping - at least it's centered on its target
         let centerPosition = CGPoint(
             x: highlight.frame.midX - labelSize.width / 2,
             y: screenHeight - highlight.frame.midY - labelSize.height / 2
         )
-        debugLog("   ⚠️ No collision-free position, using center as last resort")
         return (centerPosition, false)
     }
 
@@ -390,7 +395,8 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         for highlight: Highlight,
         in metalView: MTKView,
         existingLabels: [CGRect],
-        allHighlights: [CGRect]
+        highlightFramesInLayerCoords: [CGRect],
+        spatialGrid: SpatialGrid
     ) -> CATextLayer {
         guard let label = highlight.label else {
             fatalError("createLabelLayer called without label")
@@ -416,7 +422,8 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
             labelSize: labelSize,
             screenHeight: screenHeight,
             existingLabels: existingLabels,
-            allHighlights: allHighlights
+            highlightFramesInLayerCoords: highlightFramesInLayerCoords,
+            spatialGrid: spatialGrid
         )
 
         // Create text layer

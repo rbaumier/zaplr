@@ -130,7 +130,17 @@ pub unsafe fn get_array_attribute(element: AXUIElementRef, attribute: &str) -> O
     if result == AXError::Success as i32 && !value.is_null() {
         let cf_array = CFArray::<*const c_void>::wrap_under_create_rule(value as _);
         let elements: Vec<AXUIElementRef> = (0..cf_array.len())
-            .map(|i| *cf_array.get(i).unwrap() as AXUIElementRef)
+            .filter_map(|i| {
+                let ptr = *cf_array.get(i).unwrap() as AXUIElementRef;
+                // Children pointers from CFArray are NOT retained
+                // They're only valid while the CFArray is alive
+                // Return None for null pointers
+                if ptr.is_null() {
+                    None
+                } else {
+                    Some(ptr)
+                }
+            })
             .collect();
         Some(elements)
     } else {

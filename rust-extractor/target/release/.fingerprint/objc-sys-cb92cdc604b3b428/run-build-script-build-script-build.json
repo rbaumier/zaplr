@@ -1,0 +1,1 @@
+{"rustc":9783247635632824192,"features":"","declared_features":"","target":0,"profile":0,"path":0,"deps":[[6452682797676277333,"build_script_build",false,3357853781842846275]],"local":[{"RerunIfChanged":{"output":"release/build/objc-sys-cb92cdc604b3b428/output","paths":["build.rs"]}}],"rustflags":[],"config":0,"compile_kind":0}

@@ -37,7 +37,7 @@ struct ExtractionResult {
     let count: Int
     let metrics: PerformanceMetrics
     let error: ExtractionError
-    let errorMessage: UnsafePointer<CChar>
+    let errorMessage: UnsafePointer<CChar>?
 }
 
 // FFI declarations
@@ -71,9 +71,12 @@ class RustExtractor {
 
         // Check for errors
         guard result.error == .success else {
-            let errorMsg = result.errorMessage != nil
-                ? String(cString: result.errorMessage)
-                : "Unknown error"
+            let errorMsg: String
+            if let errPtr = result.errorMessage {
+                errorMsg = String(cString: errPtr)
+            } else {
+                errorMsg = "Unknown error"
+            }
             return .failure(RustExtractionError(message: errorMsg))
         }
 

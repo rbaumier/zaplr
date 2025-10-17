@@ -191,63 +191,6 @@ class AccessibilityExtractor {
         return .success(elements)
     }
 
-    func extractIconElements(targetApp: NSRunningApplication?) async -> Result<[UIElement], AccessibilityError> {
-        debugLog("🎨 Extracting icon elements (clickable without text)")
-
-        // First extract all elements normally
-        let allElementsResult = await extractElements(targetApp: targetApp)
-
-        guard case .success(let allElements) = allElementsResult else {
-            if case .failure(let error) = allElementsResult {
-                return .failure(error)
-            }
-            return .failure(.extractionTimeout)
-        }
-
-        debugLog("   Total elements extracted: \(allElements.count)")
-
-        // Filter for icons: clickable elements without visible text
-        let iconElements = allElements.filter { element in
-            // Icon = clickable element with no text or very short text (< 3 chars)
-            let hasNoText = element.searchableText.isEmpty || element.searchableText.count < 3
-            let isClickable = element.role.contains("Button") || element.role.contains("Link")
-
-            return isClickable && hasNoText
-        }
-
-        debugLog("   Icon elements found: \(iconElements.count)")
-
-        // Enrich icons with intelligent descriptions
-        let enrichedIcons = iconElements.map { enrichIconWithDescription($0) }
-
-        let iconsWithDescriptions = enrichedIcons.filter { !$0.title.isEmpty }.count
-        let iconsGeneric = enrichedIcons.count - iconsWithDescriptions
-        debugLog("   Icons with descriptions: \(iconsWithDescriptions), generic: \(iconsGeneric)")
-
-        return .success(enrichedIcons)
-    }
-
-    private func enrichIconWithDescription(_ element: UIElement) -> UIElement {
-        // If element already has a title/description, keep it
-        if !element.title.isEmpty && element.title.count >= 3 {
-            return element
-        }
-
-        // Try to get description from accessibility attributes
-        if let label = getAttribute(element: element.axElement, attribute: kAXDescriptionAttribute) as? String,
-           !label.isEmpty {
-            return UIElement(title: label, role: element.role, frame: element.frame, axElement: element.axElement)
-        }
-
-        // Fallback: assign description based on element type and role
-        let elementType = element.role.contains("Button") ? "Button" :
-                         element.role.contains("Link") ? "Link" : "Icon"
-
-        debugLog("   Enriched icon with generic description: '\(elementType)'")
-
-        return UIElement(title: elementType, role: element.role, frame: element.frame, axElement: element.axElement)
-    }
-
     private func deduplicateElements(_ elements: [UIElement]) -> [UIElement] {
         // Remove duplicates where multiple AX elements have the same title, role AND frame
         var seen = Set<String>()

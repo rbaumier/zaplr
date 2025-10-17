@@ -2,11 +2,6 @@ import SwiftUI
 import AppKit
 import Combine
 
-enum OverlayMode {
-    case normal
-    case icon
-}
-
 class OverlayWindow: NSPanel {
     init() {
         super.init(
@@ -56,9 +51,8 @@ class OverlayWindowController: NSObject, ObservableObject {
         return HighlightRenderer()
     }()
     private var cancellables = Set<AnyCancellable>()
-    // Changed from private to internal so ZAPLRApp can access it for logging and preservation
+    // Changed from private to internal so ZaplrApp can access it for logging and preservation
     internal var currentTargetApp: NSRunningApplication?
-    internal var currentMode: OverlayMode = .normal  // Track current overlay mode (internal so SearchView can access)
 
     var onElementSelected: ((UIElement, Bool) -> Void)?
 
@@ -81,15 +75,11 @@ class OverlayWindowController: NSObject, ObservableObject {
             .store(in: &cancellables)
     }
 
-    func show(targetApp: NSRunningApplication? = nil, mode: OverlayMode = .normal) {
+    func show(targetApp: NSRunningApplication? = nil) {
         debugLog("📂 OverlayWindow.show() called")
         debugLog("   targetApp param: \(targetApp?.bundleIdentifier ?? "nil")")
-        debugLog("   mode: \(mode)")
         debugLog("   currentTargetApp: \(currentTargetApp?.bundleIdentifier ?? "nil")")
         debugLog("   isVisible: \(isVisible)")
-
-        // Store the mode
-        currentMode = mode
 
         // If already visible, clear search and rescan
         if isVisible {
@@ -108,15 +98,9 @@ class OverlayWindowController: NSObject, ObservableObject {
                 debugLog("🎯 Rescanning app: \(targetForRescan?.bundleIdentifier ?? "unknown")")
             }
 
-            // Extract elements based on mode
+            // Extract elements
             Task {
-                let result: Result<[UIElement], AccessibilityError>
-
-                if currentMode == .icon {
-                    result = await extractor.extractIconElements(targetApp: targetForRescan)
-                } else {
-                    result = await extractor.extractElements(targetApp: targetForRescan)
-                }
+                let result = await extractor.extractElements(targetApp: targetForRescan)
 
                 switch result {
                 case .success(let elements):
@@ -157,15 +141,9 @@ class OverlayWindowController: NSObject, ObservableObject {
         // Install click outside monitor to close overlay
         installClickOutsideMonitor()
 
-        // Extract elements based on mode
+        // Extract elements
         Task {
-            let result: Result<[UIElement], AccessibilityError>
-
-            if currentMode == .icon {
-                result = await extractor.extractIconElements(targetApp: targetApp)
-            } else {
-                result = await extractor.extractElements(targetApp: targetApp)
-            }
+            let result = await extractor.extractElements(targetApp: targetApp)
 
             switch result {
             case .success(let elements):
@@ -251,33 +229,39 @@ class OverlayWindowController: NSObject, ObservableObject {
         results = []
         allElements = []
 
-        // Reset mode to normal
-        currentMode = .normal
-
         // DON'T clear currentTargetApp - preserve it for next hotkey press
     }
 
     func updateResults() {
-        let candidates = allElements.map { $0.searchableText }
-        // Limit to 9 results (Cmd+1 through Cmd+9)
-        let matches = matcher.match(query: searchQuery, candidates: candidates, limit: 9)
-
-        debugLog("🔍 updateResults() - \(matches.count) matches from \(allElements.count) elements")
-
-        // Track which allElements indices we've already used to handle duplicates
-        var usedIndices = Set<Int>()
-
-        results = matches.compactMap { matchResult in
-            // Find the NEXT unused element with this text
-            for (index, element) in allElements.enumerated() {
-                if !usedIndices.contains(index) && element.searchableText == matchResult.text {
-                    usedIndices.insert(index)
-                    debugLog("  Match '\(matchResult.text)' -> element[\(index)] at frame \(element.frame)")
-                    return SearchResult(element: element, score: matchResult.score, matchedIndices: matchResult.matchedIndices)
-                }
+        // With empty search: show ALL elements directly (no fuzzy matching), limited to 200
+        if searchQuery.isEmpty {
+            debugLog("🔍 updateResults() - Empty query, showing up to 200 elements from \(allElements.count) total")
+            results = Array(allElements.prefix(200)).map { element in
+                SearchResult(element: element, score: 100, matchedIndices: [])
             }
-            debugLog("  ⚠️ No unused element found for match '\(matchResult.text)'")
-            return nil
+        } else {
+            // Fuzzy matching when there's a search query, limited to 200
+            let candidates = allElements.map { $0.searchableText }
+            let limit = 200
+            let matches = matcher.match(query: searchQuery, candidates: candidates, limit: limit)
+
+            debugLog("🔍 updateResults() - \(matches.count) matches from \(allElements.count) elements (limit: \(limit))")
+
+            // Track which allElements indices we've already used to handle duplicates
+            var usedIndices = Set<Int>()
+
+            results = matches.compactMap { matchResult in
+                // Find the NEXT unused element with this text
+                for (index, element) in allElements.enumerated() {
+                    if !usedIndices.contains(index) && element.searchableText == matchResult.text {
+                        usedIndices.insert(index)
+                        debugLog("  Match '\(matchResult.text)' -> element[\(index)] at frame \(element.frame)")
+                        return SearchResult(element: element, score: matchResult.score, matchedIndices: matchResult.matchedIndices)
+                    }
+                }
+                debugLog("  ⚠️ No unused element found for match '\(matchResult.text)'")
+                return nil
+            }
         }
 
         // Best match is at index 0 and should be selected by default
@@ -294,38 +278,68 @@ class OverlayWindowController: NSObject, ObservableObject {
 
     private func updateHighlights() {
         print("🎨 updateHighlights() called - \(results.count) results, selectedIndex: \(selectedIndex)")
-        debugLog("🎨 updateHighlights() - \(results.count) results")
+        debugLog("🎨 updateHighlights() - \(results.count) results, searchQuery: '\(searchQuery)'")
         var highlights: [HighlightRenderer.Highlight] = []
 
-        for (index, result) in results.enumerated() {
-            let isSelected = index == selectedIndex
-            // All highlights are yellow, selected one has thicker border
-            let lineWidth: CGFloat = isSelected ? 3.0 : 2.0
+        // When no filter: only show labels for icons, no highlights
+        // When filtering: show highlights for all results
+        if searchQuery.isEmpty {
+            // NO FILTER: Show ONLY labels for icons, no yellow borders
+            for (index, result) in results.enumerated() {
+                let title = result.element.title
+                let isIcon = !hasVisibleTextChild(element: result.element.axElement, matchingTitle: title)
 
-            // LOG: Element details
-            debugLog("  Result[\(index)]: '\(result.element.title)' at frame \(result.element.frame)")
+                if isIcon {
+                    // Icon: create label-only highlight (no visible border)
+                    let label: String
+                    if index < 9 {
+                        label = "⌘\(index + 1)"
+                    } else {
+                        // Truncate long labels to 30 chars
+                        label = title.count > 30 ? String(title.prefix(30)) + "..." : title
+                    }
 
-            // Generate keyboard shortcut label (only Cmd+1 through Cmd+9)
-            let label: String?
-            if index < 9 {
-                label = "⌘\(index + 1)"
-            } else {
-                label = nil
+                    highlights.append(HighlightRenderer.Highlight(
+                        frame: result.element.frame,
+                        red: 1.0,
+                        green: 0.8,
+                        blue: 0.0,
+                        alpha: 0.0,  // Invisible border
+                        lineWidth: 0.0,  // No border
+                        connectionStart: .zero,
+                        connectionEnd: .zero,
+                        label: label,
+                        fillAlpha: 0.0  // No fill
+                    ))
+                }
+                // Elements with visible text: skip completely (no highlight, no label)
             }
+        } else {
+            // WITH FILTER: Show highlights with borders for all results
+            for (index, result) in results.enumerated() {
+                let isSelected = index == selectedIndex
+                let lineWidth: CGFloat = isSelected ? 3.0 : 2.0
+                let label = index < 9 ? "⌘\(index + 1)" : nil
 
-            print("  Highlight \(index): frame=\(result.element.frame), selected=\(isSelected)")
+                print("  Highlight \(index): frame=\(result.element.frame), selected=\(isSelected)")
 
-            highlights.append(HighlightRenderer.Highlight(
-                frame: result.element.frame,
-                red: 1.0,      // Yellow color
-                green: 0.8,
-                blue: 0.0,
-                alpha: 0.9,
-                lineWidth: lineWidth,
-                connectionStart: .zero,  // Not used anymore
-                connectionEnd: .zero,    // Not used anymore
-                label: label
-            ))
+                // Green for selected, yellow for others
+                let (red, green, blue) = isSelected ? (0.0, 1.0, 0.0) : (1.0, 0.8, 0.0)
+                let fillAlpha: CGFloat = isSelected ? 0.2 : 0.0  // Green fill for selected
+
+                highlights.append(HighlightRenderer.Highlight(
+                    frame: result.element.frame,
+                    red: red,
+                    green: green,
+                    blue: blue,
+                    alpha: 0.9,
+                    lineWidth: lineWidth,
+                    connectionStart: .zero,
+                    connectionEnd: .zero,
+                    label: label,
+                    fillAlpha: fillAlpha
+                ))
+            }
         }
 
         debugLog("  Total highlights: \(highlights.count)")
@@ -344,6 +358,59 @@ class OverlayWindowController: NSObject, ObservableObject {
         if !keepOpen {
             hide()
         }
+    }
+
+    // Check if element has a child with visible text matching the title
+    private func hasVisibleTextChild(element: AXUIElement, matchingTitle title: String) -> Bool {
+        // Get children
+        var childrenValue: AnyObject?
+        let result = AXUIElementCopyAttributeValue(element, kAXChildrenAttribute as CFString, &childrenValue)
+
+        guard result == .success, let children = childrenValue as? [AXUIElement] else {
+            debugLog("    hasVisibleTextChild('\(title)'): no children")
+            return false
+        }
+
+        debugLog("    hasVisibleTextChild('\(title)'): checking \(children.count) children")
+
+        // Check each child recursively
+        for child in children {
+            // Check if this child is AXStaticText with matching value
+            var roleValue: AnyObject?
+            if AXUIElementCopyAttributeValue(child, kAXRoleAttribute as CFString, &roleValue) == .success,
+               let role = roleValue as? String {
+
+                debugLog("      Child role: \(role)")
+
+                // Skip images, graphics - they're not text
+                if role == "AXImage" || role == "AXGraphic" {
+                    debugLog("        Skipping image/graphic")
+                    continue
+                }
+
+                if role == "AXStaticText" {
+                    // Check if value matches title
+                    var textValue: AnyObject?
+                    if AXUIElementCopyAttributeValue(child, kAXValueAttribute as CFString, &textValue) == .success,
+                       let text = textValue as? String,
+                       !text.isEmpty {
+                        debugLog("        AXStaticText value: '\(text)'")
+                        if text.trimmingCharacters(in: .whitespacesAndNewlines) == title.trimmingCharacters(in: .whitespacesAndNewlines) {
+                            debugLog("        ✅ MATCH! This is visible text")
+                            return true  // Found visible text child matching title
+                        }
+                    }
+                }
+            }
+
+            // Recursively check descendants (but skip images/graphics)
+            if hasVisibleTextChild(element: child, matchingTitle: title) {
+                return true
+            }
+        }
+
+        debugLog("    hasVisibleTextChild('\(title)'): ❌ NO visible text found")
+        return false
     }
 
     func moveSelection(by offset: Int) {
@@ -373,7 +440,6 @@ struct MainContentView: View {
                     searchQuery: $controller.searchQuery,
                     results: $controller.results,
                     selectedIndex: $controller.selectedIndex,
-                    mode: controller.currentMode,  // Pass current mode
                     onSelect: { result in
                         controller.selectElement(result, keepOpen: false)
                     },

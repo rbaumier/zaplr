@@ -44,6 +44,7 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         let connectionStart: CGPoint
         let connectionEnd: CGPoint
         let label: String?  // Keyboard shortcut label (e.g., "⌘1")
+        let fillAlpha: CGFloat  // Background fill alpha (0.0 = no fill, >0.0 = semi-transparent fill)
     }
 
     override init() {
@@ -425,9 +426,14 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         textLayer.fontSize = fontSize
         textLayer.font = font
         textLayer.alignmentMode = .center
-        // Black text on yellow background
+        // Use highlight colors (black text on highlight-colored background)
         textLayer.foregroundColor = CGColor(red: 0, green: 0, blue: 0, alpha: 1)
-        textLayer.backgroundColor = CGColor(red: 1, green: 0.8, blue: 0, alpha: 0.95)
+        textLayer.backgroundColor = CGColor(
+            red: highlight.red,
+            green: highlight.green,
+            blue: highlight.blue,
+            alpha: 0.95
+        )
         textLayer.cornerRadius = 4
         textLayer.contentsScale = NSScreen.main?.backingScaleFactor ?? 2.0
 
@@ -436,10 +442,18 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
 
     private func drawHighlights(in renderEncoder: MTLRenderCommandEncoder, screenSize: CGSize) {
         for highlight in highlights {
-            // Draw border only (no connection lines)
+            // Draw fill if fillAlpha > 0
+            if highlight.fillAlpha > 0.0 {
+                drawRect(highlight.frame, red: highlight.red, green: highlight.green, blue: highlight.blue, alpha: highlight.fillAlpha,
+                        lineWidth: 0.0,
+                        filled: true,
+                        in: renderEncoder, screenSize: screenSize)
+            }
+
+            // Draw border
             drawRect(highlight.frame, red: highlight.red, green: highlight.green, blue: highlight.blue, alpha: highlight.alpha,
                     lineWidth: highlight.lineWidth,
-                    filled: highlight.lineWidth >= 3.0, // Fill if thick border (selected)
+                    filled: false,
                     in: renderEncoder, screenSize: screenSize)
         }
     }

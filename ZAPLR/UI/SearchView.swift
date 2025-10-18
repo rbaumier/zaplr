@@ -259,6 +259,10 @@ struct FocusableTextField: NSViewRepresentable {
         textField.delegate = context.coordinator
         textField.textInset = 12  // Set the inset amount
 
+        // Install local event monitor for Return key with modifiers
+        // This captures events BEFORE SwiftUI processes them
+        context.coordinator.installEventMonitor(for: textField)
+
         // Auto-focus when created
         DispatchQueue.main.async {
             textField.window?.makeFirstResponder(textField)
@@ -277,9 +281,63 @@ struct FocusableTextField: NSViewRepresentable {
 
     class Coordinator: NSObject, NSTextFieldDelegate {
         var parent: FocusableTextField
+        var eventMonitor: Any?
+        weak var textField: InsetTextField?
 
         init(_ parent: FocusableTextField) {
             self.parent = parent
+        }
+
+        deinit {
+            if let monitor = eventMonitor {
+                NSEvent.removeMonitor(monitor)
+            }
+        }
+
+        func installEventMonitor(for textField: InsetTextField) {
+            self.textField = textField
+
+            // Install local event monitor to intercept Return key events
+            // This runs BEFORE the event reaches the text field
+            eventMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+                guard let self = self else { return event }
+
+                // Only process if our text field is the first responder
+                guard self.textField?.window?.firstResponder == self.textField?.currentEditor() else {
+                    return event
+                }
+
+                debugLog("🎹 Event monitor - keyCode: \(event.keyCode), modifiers: \(event.modifierFlags)")
+
+                // Return key = keyCode 36
+                if event.keyCode == 36 {
+                    let modifiers = event.modifierFlags
+
+                    debugLog("🔑 Return key detected in event monitor with modifiers: \(modifiers) (raw: \(modifiers.rawValue))")
+
+                    // Filter device-independent flags
+                    let deviceIndependentFlags = modifiers.intersection([.command, .option, .shift, .control])
+
+                    debugLog("   Device-independent flags: \(deviceIndependentFlags) (raw: \(deviceIndependentFlags.rawValue))")
+
+                    // If Cmd or Alt is pressed, call modifier callback
+                    if deviceIndependentFlags.contains(.command) || deviceIndependentFlags.contains(.option) {
+                        debugLog("   → Calling onSubmitWithModifiers from event monitor")
+                        self.parent.onSubmitWithModifiers?(modifiers)
+                        return nil // Consume the event
+                    }
+
+                    // Normal Return - call normal submit
+                    debugLog("   → Calling normal onSubmit from event monitor")
+                    self.parent.onSubmit()
+                    return nil // Consume the event
+                }
+
+                // Let other keys pass through
+                return event
+            }
+
+            debugLog("✅ Event monitor installed for text field")
         }
 
         func controlTextDidChange(_ obj: Notification) {
@@ -288,36 +346,14 @@ struct FocusableTextField: NSViewRepresentable {
         }
 
         func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
-            // Handle Return key (prevent newline, trigger action)
-            if commandSelector == #selector(NSResponder.insertNewline(_:)) {
-                // Check for modifier keys from the current event
-                guard let event = NSApp.currentEvent else {
-                    parent.onSubmit()
-                    return true
-                }
-
-                let modifiers = event.modifierFlags
-
-                // Debug log to verify detection
-                debugLog("🔑 Return pressed with modifiers: \(modifiers)")
-
-                // If Cmd or Alt is pressed with Return, call the modifier callback
-                if modifiers.contains(.command) || modifiers.contains(.option) {
-                    debugLog("   → Calling onSubmitWithModifiers")
-                    parent.onSubmitWithModifiers?(modifiers)
-                    return true
-                }
-
-                // Normal Return without modifiers - call normal submit
-                debugLog("   → Calling normal onSubmit")
-                parent.onSubmit()
-                return true
-            }
+            // Note: Return key events are now handled by the event monitor
+            // This fallback is kept for safety, but should rarely be called
 
             // Prevent line breaks in the text field
-            if commandSelector == #selector(NSResponder.insertLineBreak(_:)) ||
+            if commandSelector == #selector(NSResponder.insertNewline(_:)) ||
+               commandSelector == #selector(NSResponder.insertLineBreak(_:)) ||
                commandSelector == #selector(NSResponder.insertNewlineIgnoringFieldEditor(_:)) {
-                // Treat as normal Return
+                debugLog("⚠️ doCommandBy called for Return (fallback) - event monitor should have handled this")
                 parent.onSubmit()
                 return true
             }

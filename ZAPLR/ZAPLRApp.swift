@@ -127,9 +127,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         )
         debugLog("   Clicking at center: \(clickPoint)")
 
-        // If we have a stored axElement (from Swift extraction), try normal click first
-        if let axElement = element.axElement {
-            debugLog("   Using AXUIElement for click")
+        // For Cmd+click and right-click, ALWAYS use mouse simulation (AXPress doesn't support modifiers)
+        let shouldUseAXPress = (clickType == .normal) && (element.axElement != nil)
+
+        if shouldUseAXPress, let axElement = element.axElement {
+            debugLog("   Using AXUIElement for normal click")
             let result = AXUIElementPerformAction(axElement, kAXPressAction as CFString)
             debugLog("   AXPress result: \(result.rawValue)")
 
@@ -144,7 +146,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
             debugLog("   AXPress failed, falling back to mouse simulation")
         } else {
-            debugLog("   No AXUIElement (Rust extraction), using mouse simulation")
+            if element.axElement == nil {
+                debugLog("   No AXUIElement (Rust extraction), using mouse simulation")
+            } else {
+                debugLog("   Special click type (\(clickType)), using mouse simulation")
+            }
         }
 
         // Fallback: Use mouse click simulation (works for all cases)

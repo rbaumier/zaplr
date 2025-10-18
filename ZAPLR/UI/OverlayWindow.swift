@@ -80,6 +80,18 @@ class OverlayWindowController: NSObject, ObservableObject {
             .store(in: &cancellables)
     }
 
+    func prewarmWindow() {
+        // Create window if not exists
+        if window == nil {
+            createWindow()
+            debugLog("🪟 Overlay window created (hidden)")
+        }
+
+        // Pre-allocate highlight renderer (lazy var - just access it)
+        _ = highlightRenderer
+        debugLog("🎨 Highlight renderer pre-allocated")
+    }
+
     func show(targetApp: NSRunningApplication? = nil) {
         PerformanceProfiler.shared.start("4_overlay_show_total")
 
@@ -157,14 +169,8 @@ class OverlayWindowController: NSObject, ObservableObject {
         searchQuery = ""
         results = []
 
-        if window == nil {
-            createWindow()
-        }
-
-        // Center window on screen
+        // Window already created by prewarmWindow() - just center and show it
         centerWindow()
-
-        // Show window immediately with loading state
         window?.makeKeyAndOrderFront(nil)
 
         // DON'T activate Zaplr - keep target app in focus so keyboard events work

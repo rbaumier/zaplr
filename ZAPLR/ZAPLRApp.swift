@@ -63,6 +63,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             self?.clickElement(element, keepOpen: keepOpen)
         }
 
+        // PRE-WARM: Create overlay window immediately (hidden)
+        overlayController.prewarmWindow()
+        debugLog("✅ Overlay window pre-warmed")
+
         // Setup local event monitor for arrow keys and cmd+numbers
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             return self?.handleKeyEvent(event) ?? event

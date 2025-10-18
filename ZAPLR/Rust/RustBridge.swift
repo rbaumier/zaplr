@@ -50,6 +50,21 @@ func zaplr_free_result(_ result: UnsafeMutablePointer<ExtractionResult>)
 @_silgen_name("zaplr_test_connection")
 func zaplr_test_connection() -> Int32
 
+// Fuzzy matcher FFI
+struct RustMatchResult {
+    let candidateIndex: UInt32
+    let score: Int32
+}
+
+@_silgen_name("fuzzy_match_hybrid")
+func fuzzy_match_hybrid(
+    _ query: UnsafePointer<CChar>,
+    _ candidates: UnsafePointer<UnsafePointer<CChar>?>,
+    _ candidatesLen: Int,
+    _ resultsOut: UnsafeMutablePointer<RustMatchResult>,
+    _ resultsCapacity: Int
+) -> Int
+
 // Error type for Rust extraction
 struct RustExtractionError: Error {
     let message: String
@@ -125,5 +140,74 @@ class RustExtractor {
         debugLog("│ Threads used:       \(String(format: "%6d", m.threadCount))                      │")
         debugLog("│ Throughput:         \(String(format: "%6.0f", Double(m.elementCount) / m.totalTimeMs * 1000.0)) elem/sec           │")
         debugLog("└─────────────────────────────────────────────────┘")
+    }
+}
+
+// Swift wrapper for Rust fuzzy matcher
+class RustFuzzyMatcher {
+    /// Fuzzy match using Rust hybrid algorithm (skim + levenshtein)
+    /// - Parameters:
+    ///   - query: Search query
+    ///   - candidates: Array of candidate strings
+    ///   - limit: Maximum number of results (default 50)
+    /// - Returns: Array of (index, score) tuples, sorted by score (best first)
+    static func fuzzyMatch(
+        query: String,
+        candidates: [String],
+        limit: Int = 50
+    ) -> [(index: Int, score: Int)] {
+        // Early exit for empty query or candidates
+        guard !query.isEmpty, !candidates.isEmpty else {
+            return []
+        }
+
+        // Convert query to C string
+        guard let queryC = query.cString(using: .utf8) else {
+            return []
+        }
+
+        // SWIFT ALLOCATES THE BUFFER for results
+        // This is the "client allocates, library fills" pattern
+        var resultsBuffer = [RustMatchResult](
+            repeating: RustMatchResult(candidateIndex: 0, score: 0),
+            count: limit
+        )
+
+        // Convert candidates to C strings and call FFI
+        // Keep all C strings in scope during the call
+        var candidatesC: [[CChar]] = []
+        for candidate in candidates {
+            if let cstr = candidate.cString(using: .utf8) {
+                candidatesC.append(cstr)
+            } else {
+                return [] // Conversion failed
+            }
+        }
+
+        // Create array of pointers
+        let numResults = candidatesC.withUnsafeBufferPointer { candidatesBuffer in
+            var ptrs: [UnsafePointer<CChar>?] = candidatesBuffer.map { cstr in
+                cstr.withUnsafeBufferPointer { $0.baseAddress }
+            }
+
+            return queryC.withUnsafeBufferPointer { queryPtr in
+                ptrs.withUnsafeMutableBufferPointer { candidatesPtr in
+                    resultsBuffer.withUnsafeMutableBufferPointer { resultsPtr in
+                        fuzzy_match_hybrid(
+                            queryPtr.baseAddress!,
+                            candidatesPtr.baseAddress!,
+                            candidates.count,
+                            resultsPtr.baseAddress!,
+                            limit
+                        )
+                    }
+                }
+            }
+        }
+
+        // Convert Rust results to Swift tuples
+        return resultsBuffer
+            .prefix(numResults)
+            .map { (index: Int($0.candidateIndex), score: Int($0.score)) }
     }
 }

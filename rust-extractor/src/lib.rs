@@ -1,10 +1,14 @@
 mod ax_bindings;
 mod ax_objc;
 mod extractor;
+mod fuzzy_matcher;
 
 use extractor::{extract_elements, print_metrics};
 use std::os::raw::c_char;
 use std::ffi::CString;
+
+// Re-export fuzzy matcher FFI function
+pub use fuzzy_matcher::fuzzy_match_hybrid;
 
 #[repr(C)]
 pub struct UIElementC {

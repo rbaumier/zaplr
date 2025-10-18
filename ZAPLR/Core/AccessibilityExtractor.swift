@@ -8,6 +8,10 @@ class AccessibilityExtractor {
     private let cacheTimeout: TimeInterval = 5.0
     private var workspaceObserver: NSObjectProtocol?
 
+    // Task 4: AXUIElement cache per PID with 30s TTL
+    private var axElementCache: [Int32: (element: AXUIElement, timestamp: Date)] = [:]
+    private let axCacheTTL: TimeInterval = 30.0  // 30 seconds
+
     struct CachedElements {
         let elements: [UIElement]
         let timestamp: Date
@@ -35,6 +39,22 @@ class AccessibilityExtractor {
         }
     }
 
+    // Task 4: Get cached AXUIElement or create new one
+    private func getCachedAppElement(pid: Int32) -> AXUIElement {
+        // Check cache
+        if let cached = axElementCache[pid],
+           Date().timeIntervalSince(cached.timestamp) < axCacheTTL {
+            debugLog("💾 AXUIElement cache hit for PID \(pid)")
+            return cached.element
+        }
+
+        // Create new
+        let element = AXUIElementCreateApplication(pid)
+        axElementCache[pid] = (element, Date())
+        debugLog("🆕 AXUIElement created for PID \(pid)")
+        return element
+    }
+
     private func setupWorkspaceObserver() {
         workspaceObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didActivateApplicationNotification,
@@ -42,6 +62,13 @@ class AccessibilityExtractor {
             queue: .main
         ) { [weak self] _ in
             self?.invalidateCache()
+
+            // Task 4: Clear old AX cache entries (keep last 5)
+            if let strongSelf = self, strongSelf.axElementCache.count > 5 {
+                let sortedByTime = strongSelf.axElementCache.sorted { $0.value.timestamp > $1.value.timestamp }
+                let keepEntries = sortedByTime.prefix(5).map { ($0.key, $0.value) }
+                strongSelf.axElementCache = Dictionary(uniqueKeysWithValues: keepEntries)
+            }
         }
     }
 
@@ -99,7 +126,8 @@ class AccessibilityExtractor {
 
         PerformanceProfiler.shared.start("5d_ax_window_fetch")
         let extractStart = CFAbsoluteTimeGetCurrent()
-        let appElement = AXUIElementCreateApplication(pid)
+        // Task 4: Use cached AXUIElement
+        let appElement = getCachedAppElement(pid: pid)
 
         // Get the focused window first, to only extract from it
         var focusedWindowElement: AXUIElement?

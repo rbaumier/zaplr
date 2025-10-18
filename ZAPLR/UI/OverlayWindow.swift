@@ -59,7 +59,7 @@ class OverlayWindowController: NSObject, ObservableObject {
     private var parentRoleCache: [Int: String?] = [:]  // elementPtr → parent role
     private var lastTargetAppBundleID: String? = nil
 
-    var onElementSelected: ((UIElement, Bool) -> Void)?
+    var onElementSelected: ((UIElement, ClickType, Bool) -> Void)?
 
     override init() {
         super.init()
@@ -436,7 +436,7 @@ class OverlayWindowController: NSObject, ObservableObject {
     }
 
     func selectElement(_ result: SearchResult, keepOpen: Bool) {
-        onElementSelected?(result.element, keepOpen)
+        onElementSelected?(result.element, .normal, keepOpen)
         if !keepOpen {
             hide()
         }

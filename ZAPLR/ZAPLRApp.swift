@@ -30,6 +30,12 @@ struct ZaplrApp: App {
     }
 }
 
+enum ClickType {
+    case normal         // Normal click
+    case cmdClick       // Cmd+click (open in new tab/window)
+    case rightClick     // Right-click (context menu)
+}
+
 class AppDelegate: NSObject, NSApplicationDelegate {
     let menuBarManager = MenuBarManager()
     let hotkeyManager = HotkeyManager()
@@ -59,8 +65,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             self?.showOverlay(targetApp: capturedApp)
         }
 
-        overlayController.onElementSelected = { [weak self] element, keepOpen in
-            self?.clickElement(element, keepOpen: keepOpen)
+        overlayController.onElementSelected = { [weak self] element, clickType, keepOpen in
+            self?.clickElement(element, clickType: clickType, keepOpen: keepOpen)
         }
 
         // PRE-WARM: Create overlay window immediately (hidden)
@@ -104,9 +110,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         PerformanceProfiler.shared.end("3_showOverlay_total")
     }
 
-    private func clickElement(_ element: UIElement, keepOpen: Bool) {
+    private func clickElement(_ element: UIElement, clickType: ClickType, keepOpen: Bool) {
         debugLog("🖱️ clickElement() called")
         debugLog("   Element: '\(element.title)' role: \(element.role)")
+        debugLog("   clickType: \(clickType)")
         debugLog("   keepOpen: \(keepOpen)")
 
         // Capture current target app BEFORE clicking
@@ -141,26 +148,59 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         // Fallback: Use mouse click simulation (works for all cases)
-        debugLog("   Simulating double-click")
+        switch clickType {
+        case .normal:
+            debugLog("   Simulating double-click")
 
-        // Simulate double-click (Finder needs double-click, but works for all apps)
-        let event = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: clickPoint, mouseButton: .left)
-        event?.setIntegerValueField(.mouseEventClickState, value: 1)
-        event?.flags = .init() // Clear any modifier flags
+            // Simulate double-click (Finder needs double-click, but works for all apps)
+            let event = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: clickPoint, mouseButton: .left)
+            event?.setIntegerValueField(.mouseEventClickState, value: 1)
+            event?.flags = .init() // Clear any modifier flags
 
-        // First click
-        event?.post(tap: .cghidEventTap)
-        event?.type = .leftMouseUp
-        event?.post(tap: .cghidEventTap)
+            // First click
+            event?.post(tap: .cghidEventTap)
+            event?.type = .leftMouseUp
+            event?.post(tap: .cghidEventTap)
 
-        // Second click
-        event?.setIntegerValueField(.mouseEventClickState, value: 2)
-        event?.type = .leftMouseDown
-        event?.post(tap: .cghidEventTap)
-        event?.type = .leftMouseUp
-        event?.post(tap: .cghidEventTap)
+            // Second click
+            event?.setIntegerValueField(.mouseEventClickState, value: 2)
+            event?.type = .leftMouseDown
+            event?.post(tap: .cghidEventTap)
+            event?.type = .leftMouseUp
+            event?.post(tap: .cghidEventTap)
 
-        debugLog("   Double-click sent")
+            debugLog("   Double-click sent")
+
+        case .cmdClick:
+            debugLog("   Simulating Cmd+click")
+
+            // Simulate Cmd+click (open in new tab/window)
+            let event = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: clickPoint, mouseButton: .left)
+            event?.setIntegerValueField(.mouseEventClickState, value: 1)
+            event?.flags = .maskCommand // Set Cmd modifier flag
+
+            // Click down
+            event?.post(tap: .cghidEventTap)
+            event?.type = .leftMouseUp
+            event?.post(tap: .cghidEventTap)
+
+            debugLog("   Cmd+click sent")
+
+        case .rightClick:
+            debugLog("   Simulating right-click")
+
+            // Simulate right-click (context menu)
+            let event = CGEvent(mouseEventSource: nil, mouseType: .rightMouseDown, mouseCursorPosition: clickPoint, mouseButton: .right)
+            event?.setIntegerValueField(.mouseEventClickState, value: 1)
+            event?.flags = .init() // Clear any modifier flags
+
+            // Right click down
+            event?.post(tap: .cghidEventTap)
+            event?.type = .rightMouseUp
+            event?.post(tap: .cghidEventTap)
+
+            debugLog("   Right-click sent")
+        }
 
         // Re-store the target app
         overlayController.currentTargetApp = targetBeforeClick
@@ -179,6 +219,18 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             return nil
         }
 
+        // Cmd+Alt+Ctrl+Shift+R - rescan (only when overlay visible)
+        if event.keyCode == 15 && // R key
+           event.modifierFlags.contains(.command) &&
+           event.modifierFlags.contains(.option) &&
+           event.modifierFlags.contains(.control) &&
+           event.modifierFlags.contains(.shift) &&
+           overlayController.isVisible {
+            debugLog("🔄 Rescan hotkey pressed (Cmd+Alt+Ctrl+Shift+R)")
+            overlayController.show(targetApp: overlayController.currentTargetApp)
+            return nil
+        }
+
         // Only handle other keys if overlay has results
         guard overlayController.results.count > 0 else { return event }
 
@@ -189,6 +241,24 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         } else if event.keyCode == 126 { // Up arrow key
             overlayController.moveSelection(by: -1)  // Move up in list
             return nil
+        }
+
+        // Return key - click selected element with different modifiers
+        if event.keyCode == 36 { // Return key
+            let selectedResult = overlayController.results[overlayController.selectedIndex]
+
+            if event.modifierFlags.contains(.command) {
+                // Cmd+Return - Cmd+click (open in new tab/window)
+                debugLog("⌨️ Cmd+Return pressed - Cmd+click on selected element")
+                overlayController.onElementSelected?(selectedResult.element, .cmdClick, false)
+                return nil
+            } else if event.modifierFlags.contains(.option) {
+                // Alt+Return - Right-click (context menu)
+                debugLog("⌨️ Alt+Return pressed - Right-click on selected element")
+                overlayController.onElementSelected?(selectedResult.element, .rightClick, false)
+                return nil
+            }
+            // Normal Return without modifiers is handled by SwiftUI (selectElement)
         }
 
         // Cmd+1 through Cmd+9, then Cmd+A through Cmd+Z
@@ -229,7 +299,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             if let index = keyMap[event.keyCode], index < overlayController.results.count {
                 let result = overlayController.results[index]
                 let keepOpen = event.modifierFlags.contains(.shift)
-                overlayController.onElementSelected?(result.element, keepOpen)
+                overlayController.onElementSelected?(result.element, .normal, keepOpen)
                 return nil
             }
         }

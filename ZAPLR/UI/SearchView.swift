@@ -307,8 +307,6 @@ struct FocusableTextField: NSViewRepresentable {
                     return event
                 }
 
-                debugLog("🎹 Event monitor - keyCode: \(event.keyCode), modifiers: \(event.modifierFlags)")
-
                 // Return key = keyCode 36
                 if event.keyCode == 36 {
                     let modifiers = event.modifierFlags
@@ -333,7 +331,7 @@ struct FocusableTextField: NSViewRepresentable {
                     return nil // Consume the event
                 }
 
-                // Let other keys pass through
+                // Let all other keys pass through (including Cmd+A, Cmd+C, Cmd+V, etc.)
                 return event
             }
 

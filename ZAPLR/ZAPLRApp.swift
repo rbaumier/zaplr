@@ -120,6 +120,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         let targetBeforeClick = overlayController.currentTargetApp
         debugLog("   Target before click: \(targetBeforeClick?.bundleIdentifier ?? "nil")")
 
+        // Activate target app FIRST so it receives the click
+        if let targetApp = targetBeforeClick {
+            targetApp.activate(options: .activateIgnoringOtherApps)
+            debugLog("   ✅ Activated target app: \(targetApp.bundleIdentifier ?? "unknown")")
+        }
+
         // Use stored frame for click position (works for both Finder and Rust elements)
         let clickPoint = CGPoint(
             x: element.frame.origin.x + element.frame.width / 2,

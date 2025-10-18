@@ -16,6 +16,9 @@ class HotkeyManager {
             guard let userData = userData else { return OSStatus(eventNotHandledErr) }
             let manager = Unmanaged<HotkeyManager>.fromOpaque(userData).takeUnretainedValue()
 
+            PerformanceProfiler.shared.reset()
+            PerformanceProfiler.shared.start("1_hotkey_to_callback")
+
             var hotkeyID = EventHotKeyID()
             GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
                              nil, MemoryLayout<EventHotKeyID>.size, nil, &hotkeyID)
@@ -24,8 +27,12 @@ class HotkeyManager {
             // This happens in the event handler thread, before macOS changes focus
             let capturedApp = NSWorkspace.shared.frontmostApplication
 
+            PerformanceProfiler.shared.end("1_hotkey_to_callback")
+            PerformanceProfiler.shared.start("2_callback_to_showOverlay")
+
             DispatchQueue.main.async {
                 manager.onHotkeyPressed?(capturedApp)
+                PerformanceProfiler.shared.end("2_callback_to_showOverlay")
             }
 
             return noErr

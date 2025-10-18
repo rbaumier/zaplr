@@ -50,10 +50,13 @@ class AccessibilityExtractor {
     }
 
     func extractElements(targetApp: NSRunningApplication? = nil, timeout: TimeInterval = 0.5) async -> Result<[UIElement], AccessibilityError> {
+        PerformanceProfiler.shared.start("5a_permission_check")
         guard checkAccessibilityPermission() else {
             return .failure(.permissionDenied)
         }
+        PerformanceProfiler.shared.end("5a_permission_check")
 
+        PerformanceProfiler.shared.start("5b_app_resolution")
         // Use provided target app, or fall back to frontmost app
         guard let focusedApp = targetApp ?? NSWorkspace.shared.frontmostApplication else {
             return .failure(.noFocusedApp)
@@ -61,6 +64,7 @@ class AccessibilityExtractor {
 
         let pid = focusedApp.processIdentifier
         let windowID = "\(pid)-\(focusedApp.bundleIdentifier ?? "unknown")"
+        PerformanceProfiler.shared.end("5b_app_resolution")
 
         // Debug: write to custom log file (imported from ZaplrApp.swift)
         let logPath = "/tmp/zaplr-debug.log"
@@ -81,15 +85,19 @@ class AccessibilityExtractor {
         // Enhanced logging: Track target app for investigation
         debugLog("🎯 Target app: \(focusedApp.bundleIdentifier ?? "unknown") (\(focusedApp.localizedName ?? "Unknown"))")
 
+        PerformanceProfiler.shared.start("5c_cache_lookup")
         // Check cache
         if let cached = cache[windowID],
            Date().timeIntervalSince(cached.timestamp) < cacheTimeout {
             print("Cache hit for window: \(windowID)")
+            PerformanceProfiler.shared.end("5c_cache_lookup")
             return .success(cached.elements)
         }
 
         print("Cache miss - extracting elements for window: \(windowID)")
+        PerformanceProfiler.shared.end("5c_cache_lookup")
 
+        PerformanceProfiler.shared.start("5d_ax_window_fetch")
         let extractStart = CFAbsoluteTimeGetCurrent()
         let appElement = AXUIElementCreateApplication(pid)
 
@@ -135,6 +143,7 @@ class AccessibilityExtractor {
 
         // Extract from focused window if available, otherwise from entire app
         let sourceElement = focusedWindowElement ?? appElement
+        PerformanceProfiler.shared.end("5d_ax_window_fetch")
 
         // Check the role of the source element to see which path will be taken
         if let role = getAttribute(element: sourceElement, attribute: kAXRoleAttribute) as? String {
@@ -145,9 +154,11 @@ class AccessibilityExtractor {
             }
         }
 
+        PerformanceProfiler.shared.start("5e_recursive_extraction")
         let recursiveStart = CFAbsoluteTimeGetCurrent()
         let rawElements = await extractElementsRecursive(from: sourceElement, timeout: timeout)
         let recursiveTime = (CFAbsoluteTimeGetCurrent() - recursiveStart) * 1000
+        PerformanceProfiler.shared.end("5e_recursive_extraction")
 
         debugLog("🔍 Raw extraction: \(rawElements.count) elements from \(focusedApp.bundleIdentifier ?? "unknown")")
         debugLog("⏱️ Recursive extraction: \(String(format: "%.1f", recursiveTime))ms")
@@ -159,12 +170,14 @@ class AccessibilityExtractor {
             debugLog("   - WebArea extraction failed")
         }
 
+        PerformanceProfiler.shared.start("5f_deduplication")
         // Deduplicate elements with same title AND frame
         // Multiple AX elements can point to the same visual element
         let dedupeStart = CFAbsoluteTimeGetCurrent()
         let elements = deduplicateElements(rawElements)
         let dedupeTime = (CFAbsoluteTimeGetCurrent() - dedupeStart) * 1000
         debugLog("⏱️ Deduplication: \(String(format: "%.1f", dedupeTime))ms")
+        PerformanceProfiler.shared.end("5f_deduplication")
 
         // Debug: log what was extracted
         let countLogMessage = "[\(DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium))] 📊 Extracted \(rawElements.count) raw elements -> \(elements.count) after deduplication\n"

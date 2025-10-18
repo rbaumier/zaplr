@@ -70,12 +70,15 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func showOverlay(targetApp: NSRunningApplication?) {
+        PerformanceProfiler.shared.start("3_showOverlay_total")
+
         // Debug: write to custom log file
         debugLog("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
         debugLog("🚀 showOverlay() called")
         debugLog("   Provided targetApp: \(targetApp?.bundleIdentifier ?? "nil")")
         debugLog("   Frontmost app now: \(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "nil")")
 
+        PerformanceProfiler.shared.start("3a_target_resolution")
         // If the captured app is Zaplr itself, use the stored currentTargetApp instead
         var actualTargetApp = targetApp
         if targetApp?.bundleIdentifier == "com.rbaumier.Zaplr" {
@@ -88,8 +91,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         } else {
             debugLog("⚠️ No target app available!")
         }
+        PerformanceProfiler.shared.end("3a_target_resolution")
 
+        PerformanceProfiler.shared.start("3b_overlay_show_call")
         overlayController.show(targetApp: actualTargetApp)
+        PerformanceProfiler.shared.end("3b_overlay_show_call")
+
+        PerformanceProfiler.shared.end("3_showOverlay_total")
     }
 
     private func clickElement(_ element: UIElement, keepOpen: Bool) {

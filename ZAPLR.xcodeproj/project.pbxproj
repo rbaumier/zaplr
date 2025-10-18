@@ -25,6 +25,7 @@
 		E1000015000000000000001 /* FuzzyMatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1000016000000000000001 /* FuzzyMatcher.swift */; };
 		E24B472BA2026CE2CDF4D694 /* UIElement.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DAB9A20FBA6F02CA1690B25 /* UIElement.swift */; };
 		B428ACCBC9FA40E1B70A1524 /* Shaders.metal in Sources */ = {isa = PBXBuildFile; fileRef = 6CBD95948DF6494FA66A4806 /* Shaders.metal */; };
+				E1999902000000000000001 /* PerformanceProfiler.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1999901000000000000001 /* PerformanceProfiler.swift */; };
 		/* End PBXBuildFile section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -71,7 +72,8 @@
 		E1000014000000000000001 /* FuzzyMatcherTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FuzzyMatcherTests.swift; sourceTree = "<group>"; };
 		E1000016000000000000001 /* FuzzyMatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FuzzyMatcher.swift; sourceTree = "<group>"; };
 		E1000018000000000000001 /* ZAPLRTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ZAPLRTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-/* End PBXFileReference section */
+		E1999901000000000000001 /* PerformanceProfiler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PerformanceProfiler.swift; sourceTree = "<group>"; };
+		/* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		E1000005000000000000001 /* Frameworks */ = {
@@ -110,6 +112,7 @@
 				E1000021000000000000001 /* Core */,
 				E1000029000000000000001 /* UI */,
 				E1000030000000000000001 /* Rendering */,
+				E1999903000000000000001 /* Utils */,
 				E1000002000000000000001 /* ZAPLRApp.swift */,
 				E1000003000000000000001 /* Info.plist */,
 			);
@@ -175,7 +178,15 @@
 			path = Rust;
 			sourceTree = "<group>";
 		};
-/* End PBXGroup section */
+		E1999903000000000000001 /* Utils */ = {
+			isa = PBXGroup;
+			children = (
+				E1999901000000000000001 /* PerformanceProfiler.swift */,
+			);
+			path = Utils;
+			sourceTree = "<group>";
+		};
+		/* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
 		E1000009000000000000001 /* ZAPLR */ = {
@@ -287,8 +298,9 @@
 				5AC83641B3EA404FA610C0DD /* HighlightRenderer.swift in Sources */,
 				2B3C4D5E6F7A8B9C0D1E2F3A /* SimpleHighlightRenderer.swift in Sources */,
 				8B9F3C4A1E5B4D89A3E7F209 /* ErrorView.swift in Sources */,
-			
-				B428ACCBC9FA40E1B70A1524 /* Shaders.metal in Sources */,);
+				B428ACCBC9FA40E1B70A1524 /* Shaders.metal in Sources */,
+				E1999902000000000000001 /* PerformanceProfiler.swift in Sources */,
+			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		E1000024000000000000001 /* Sources */ = {

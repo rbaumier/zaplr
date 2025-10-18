@@ -80,11 +80,14 @@ class OverlayWindowController: NSObject, ObservableObject {
     }
 
     func show(targetApp: NSRunningApplication? = nil) {
+        PerformanceProfiler.shared.start("4_overlay_show_total")
+
         debugLog("📂 OverlayWindow.show() called")
         debugLog("   targetApp param: \(targetApp?.bundleIdentifier ?? "nil")")
         debugLog("   currentTargetApp: \(currentTargetApp?.bundleIdentifier ?? "nil")")
         debugLog("   isVisible: \(isVisible)")
 
+        PerformanceProfiler.shared.start("4a_cache_check")
         // Determine target app for this show() call
         let targetForExtraction = targetApp ?? NSWorkspace.shared.frontmostApplication
         let newBundleID = targetForExtraction?.bundleIdentifier
@@ -98,6 +101,7 @@ class OverlayWindowController: NSObject, ObservableObject {
         } else {
             debugLog("♻️ Cache preserved: same app (\(newBundleID ?? "nil")), cache size: \(visibleTextCache.count)")
         }
+        PerformanceProfiler.shared.end("4a_cache_check")
 
         // If already visible, clear search and rescan
         if isVisible {
@@ -143,6 +147,7 @@ class OverlayWindowController: NSObject, ObservableObject {
         // Store the target app for future rescans
         currentTargetApp = targetApp
 
+        PerformanceProfiler.shared.start("4b_window_setup")
         if window == nil {
             createWindow()
         }
@@ -158,11 +163,16 @@ class OverlayWindowController: NSObject, ObservableObject {
 
         // Install click outside monitor to close overlay
         installClickOutsideMonitor()
+        PerformanceProfiler.shared.end("4b_window_setup")
 
+        PerformanceProfiler.shared.start("4c_extraction_task")
         // Extract elements
         Task {
+            PerformanceProfiler.shared.start("5_extraction_async")
             let result = await extractor.extractElements(targetApp: targetApp)
+            PerformanceProfiler.shared.end("5_extraction_async")
 
+            PerformanceProfiler.shared.start("6_ui_update")
             switch result {
             case .success(let elements):
                 await MainActor.run {
@@ -176,6 +186,12 @@ class OverlayWindowController: NSObject, ObservableObject {
                     self.currentError = error
                 }
             }
+            PerformanceProfiler.shared.end("6_ui_update")
+
+            PerformanceProfiler.shared.end("4c_extraction_task")
+            PerformanceProfiler.shared.end("4_overlay_show_total")
+
+            debugLog(PerformanceProfiler.shared.report())
         }
     }
 

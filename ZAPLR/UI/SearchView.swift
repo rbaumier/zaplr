@@ -288,20 +288,40 @@ struct FocusableTextField: NSViewRepresentable {
         }
 
         func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
+            // Handle Return key (prevent newline, trigger action)
             if commandSelector == #selector(NSResponder.insertNewline(_:)) {
-                // Check for modifier keys
-                let modifiers = NSEvent.modifierFlags
+                // Check for modifier keys from the current event
+                guard let event = NSApp.currentEvent else {
+                    parent.onSubmit()
+                    return true
+                }
+
+                let modifiers = event.modifierFlags
+
+                // Debug log to verify detection
+                debugLog("🔑 Return pressed with modifiers: \(modifiers)")
 
                 // If Cmd or Alt is pressed with Return, call the modifier callback
                 if modifiers.contains(.command) || modifiers.contains(.option) {
+                    debugLog("   → Calling onSubmitWithModifiers")
                     parent.onSubmitWithModifiers?(modifiers)
                     return true
                 }
 
                 // Normal Return without modifiers - call normal submit
+                debugLog("   → Calling normal onSubmit")
                 parent.onSubmit()
                 return true
             }
+
+            // Prevent line breaks in the text field
+            if commandSelector == #selector(NSResponder.insertLineBreak(_:)) ||
+               commandSelector == #selector(NSResponder.insertNewlineIgnoringFieldEditor(_:)) {
+                // Treat as normal Return
+                parent.onSubmit()
+                return true
+            }
+
             return false
         }
     }

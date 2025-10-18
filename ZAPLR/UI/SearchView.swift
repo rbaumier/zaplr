@@ -121,23 +121,26 @@ struct ResultRow: View {
     private func highlightedText() -> Text {
         let title = result.element.title
         let matchedIndices = Set(result.matchedIndices)
-        var resultText = Text("")
 
-        for (index, char) in title.enumerated() {
-            let charText = Text(String(char))
+        // BUGFIX: Use AttributedString instead of Text concatenation to avoid stack overflow
+        // Concatenating Text with + for each character causes infinite recursion on long strings
+        var attributedString = AttributedString(title)
+
+        for (index, _) in title.enumerated() {
+            let startIndex = attributedString.index(attributedString.startIndex, offsetByCharacters: index)
+            let endIndex = attributedString.index(startIndex, offsetByCharacters: 1)
+
             if matchedIndices.contains(index) {
                 // Matched character - dark yellow highlight
-                resultText = resultText + charText
-                    .foregroundColor(Color(red: 0.9, green: 0.7, blue: 0.0))
-                    .bold()
+                attributedString[startIndex..<endIndex].foregroundColor = Color(red: 0.9, green: 0.7, blue: 0.0)
+                attributedString[startIndex..<endIndex].font = .system(size: 14).bold()
             } else {
                 // Normal character
-                resultText = resultText + charText
-                    .foregroundColor(isSelected ? .white : .primary)
+                attributedString[startIndex..<endIndex].foregroundColor = isSelected ? .white : .primary
             }
         }
 
-        return resultText
+        return Text(attributedString)
     }
 
     private func iconForRole(_ role: String) -> String {

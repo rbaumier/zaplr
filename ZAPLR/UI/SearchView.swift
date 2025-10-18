@@ -7,16 +7,25 @@ struct SearchView: View {
     @Binding var selectedIndex: Int
 
     var onSelect: (SearchResult) -> Void
+    var onSelectWithModifiers: ((SearchResult, NSEvent.ModifierFlags) -> Void)?
     var onCancel: () -> Void
 
     var body: some View {
         VStack(spacing: 0) {
             // Search input - at TOP now (normal order)
-            FocusableTextField(text: $searchQuery, onSubmit: {
-                if !results.isEmpty {
-                    onSelect(results[selectedIndex])
+            FocusableTextField(
+                text: $searchQuery,
+                onSubmit: {
+                    if !results.isEmpty {
+                        onSelect(results[selectedIndex])
+                    }
+                },
+                onSubmitWithModifiers: { modifiers in
+                    if !results.isEmpty {
+                        onSelectWithModifiers?(results[selectedIndex], modifiers)
+                    }
                 }
-            })
+            )
             .frame(height: 44)
             .background(
                 VisualEffectBlur(material: .hudWindow, blendingMode: .behindWindow)
@@ -235,6 +244,7 @@ class InsetTextField: NSTextField {
 struct FocusableTextField: NSViewRepresentable {
     @Binding var text: String
     var onSubmit: () -> Void
+    var onSubmitWithModifiers: ((NSEvent.ModifierFlags) -> Void)?
 
     func makeNSView(context: Context) -> InsetTextField {
         let textField = InsetTextField()
@@ -279,6 +289,16 @@ struct FocusableTextField: NSViewRepresentable {
 
         func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
             if commandSelector == #selector(NSResponder.insertNewline(_:)) {
+                // Check for modifier keys
+                let modifiers = NSEvent.modifierFlags
+
+                // If Cmd or Alt is pressed with Return, call the modifier callback
+                if modifiers.contains(.command) || modifiers.contains(.option) {
+                    parent.onSubmitWithModifiers?(modifiers)
+                    return true
+                }
+
+                // Normal Return without modifiers - call normal submit
                 parent.onSubmit()
                 return true
             }

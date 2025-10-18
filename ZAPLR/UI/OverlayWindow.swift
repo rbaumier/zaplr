@@ -442,6 +442,76 @@ class OverlayWindowController: NSObject, ObservableObject {
         }
     }
 
+    func selectElementWithModifiers(_ result: SearchResult, modifiers: NSEvent.ModifierFlags) {
+        debugLog("🎹 selectElementWithModifiers called with modifiers: \(modifiers)")
+
+        let clickType: ClickType
+        if modifiers.contains(.command) {
+            clickType = .cmdClick
+            debugLog("   → Detected Cmd+Return: using cmdClick")
+        } else if modifiers.contains(.option) {
+            clickType = .rightClick
+            debugLog("   → Detected Alt+Return: using rightClick")
+        } else {
+            clickType = .normal
+            debugLog("   → No special modifiers: using normal click")
+        }
+
+        onElementSelected?(result.element, clickType, false)
+    }
+
+    func rescan() {
+        guard isVisible else {
+            debugLog("⚠️ rescan() called but overlay not visible")
+            return
+        }
+
+        debugLog("🔄 rescan() called - preserving search query: '\(searchQuery)'")
+
+        // Save current search query
+        let savedQuery = searchQuery
+
+        // Set loading state but DON'T clear search or results yet
+        isLoading = true
+
+        // Force a fresh extraction (bypass cache)
+        extractor.invalidateCache()
+
+        // Use stored target app
+        let targetForRescan = currentTargetApp
+
+        if targetForRescan == nil {
+            debugLog("⚠️ No target app available for rescan!")
+            isLoading = false
+            return
+        }
+
+        debugLog("🎯 Rescanning app: \(targetForRescan?.bundleIdentifier ?? "unknown")")
+
+        // Extract elements
+        Task {
+            let result = await extractor.extractElements(targetApp: targetForRescan)
+
+            await MainActor.run {
+                isLoading = false
+
+                switch result {
+                case .success(let elements):
+                    self.currentError = nil
+                    self.allElements = elements
+                    debugLog("🔄 Rescanned: \(elements.count) elements found from \(targetForRescan?.bundleIdentifier ?? "unknown")")
+
+                    // Restore search query and update results
+                    self.searchQuery = savedQuery
+                    self.updateResults()
+
+                case .failure(let error):
+                    self.currentError = error
+                }
+            }
+        }
+    }
+
     // Cached wrapper for hasVisibleTextChild
     private func hasVisibleTextChildCached(element: AXUIElement, matchingTitle title: String) -> Bool {
         // Create cache key from element pointer and title
@@ -590,6 +660,9 @@ struct MainContentView: View {
                     selectedIndex: $controller.selectedIndex,
                     onSelect: { result in
                         controller.selectElement(result, keepOpen: false)
+                    },
+                    onSelectWithModifiers: { result, modifiers in
+                        controller.selectElementWithModifiers(result, modifiers: modifiers)
                     },
                     onCancel: {
                         controller.hide()

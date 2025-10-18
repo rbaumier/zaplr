@@ -227,7 +227,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
            event.modifierFlags.contains(.shift) &&
            overlayController.isVisible {
             debugLog("🔄 Rescan hotkey pressed (Cmd+Alt+Ctrl+Shift+R)")
-            overlayController.show(targetApp: overlayController.currentTargetApp)
+            overlayController.rescan()
             return nil
         }
 
@@ -243,23 +243,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             return nil
         }
 
-        // Return key - click selected element with different modifiers
-        if event.keyCode == 36 { // Return key
-            let selectedResult = overlayController.results[overlayController.selectedIndex]
-
-            if event.modifierFlags.contains(.command) {
-                // Cmd+Return - Cmd+click (open in new tab/window)
-                debugLog("⌨️ Cmd+Return pressed - Cmd+click on selected element")
-                overlayController.onElementSelected?(selectedResult.element, .cmdClick, false)
-                return nil
-            } else if event.modifierFlags.contains(.option) {
-                // Alt+Return - Right-click (context menu)
-                debugLog("⌨️ Alt+Return pressed - Right-click on selected element")
-                overlayController.onElementSelected?(selectedResult.element, .rightClick, false)
-                return nil
-            }
-            // Normal Return without modifiers is handled by SwiftUI (selectElement)
-        }
+        // Note: Return key (with/without modifiers) is now handled by FocusableTextField
+        // in SearchView.swift via the onSubmitWithModifiers callback
 
         // Cmd+1 through Cmd+9, then Cmd+A through Cmd+Z
         if event.modifierFlags.contains(.command) {

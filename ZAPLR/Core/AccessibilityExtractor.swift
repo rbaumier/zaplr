@@ -130,11 +130,24 @@ class AccessibilityExtractor {
         let appElement = getCachedAppElement(pid: pid)
 
         // Get the focused window first, to only extract from it
+        // OPTIMIZATION: Try focused window first, but if that's slow or fails, try getting all windows
         var focusedWindowElement: AXUIElement?
         var windowFrame: CGRect?
+
+        // Try focused window with a quick timeout check
         if let focusedWindowValue = getAttribute(element: appElement, attribute: kAXFocusedWindowAttribute) {
             focusedWindowElement = (focusedWindowValue as! AXUIElement)
+        } else {
+            // Fallback: Get first visible window from windows list
+            // This is faster than waiting for focused window on some apps
+            if let windows = getAttribute(element: appElement, attribute: kAXWindowsAttribute) as? [AXUIElement],
+               let firstWindow = windows.first {
+                focusedWindowElement = firstWindow
+                debugLog("💡 Using first window from windows list (focused window unavailable)")
+            }
+        }
 
+        if focusedWindowElement != nil {
             // Get window frame for visibility filtering
             var point = CGPoint.zero
             var rectSize = CGSize.zero
@@ -287,6 +300,12 @@ class AccessibilityExtractor {
 
         // Get role
         guard let role = getAttribute(element: element, attribute: kAXRoleAttribute) as? String else {
+            return []
+        }
+
+        // OPTIMIZATION: Skip menu bar and menu items to avoid traversing 200+ menu entries
+        // Users rarely want to click menu items (they can use keyboard shortcuts instead)
+        if role == "AXMenuBar" || role == "AXMenu" || role == "AXMenuItem" || role == "AXMenuBarItem" {
             return []
         }
 

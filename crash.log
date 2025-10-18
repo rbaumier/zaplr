@@ -1,0 +1,620 @@
+-------------------------------------
+Translated Report (Full Report Below)
+-------------------------------------
+Process:             ZAPLR [99023]
+Path:                /Applications/ZAPLR.app/Contents/MacOS/ZAPLR
+Identifier:          com.rbaumier.Zaplr
+Version:             1.0 (1)
+Code Type:           ARM-64 (Native)
+Role:                Background
+Parent Process:      launchd [1]
+Coalition:           com.rbaumier.Zaplr [75020]
+User ID:             501
+
+Date/Time:           2025-10-18 15:25:11.0541 +0200
+Launch Time:         2025-10-18 09:49:35.8997 +0200
+Hardware Model:      MacBookPro18,4
+OS Version:          macOS 26.1 (25B5057f)
+Release Type:        User
+
+Crash Reporter Key:  47BC2404-E20C-1ED6-DEEE-E22DAD315720
+Incident Identifier: 722657B7-B3AF-469F-A738-9E04E02D4CF9
+
+Sleep/Wake UUID:       DFF83289-775E-4AF1-9B02-F102CFDDD422
+
+Time Awake Since Boot: 400000 seconds
+Time Since Wake:       26365 seconds
+
+System Integrity Protection: disabled
+
+Triggered by Thread: 0, Dispatch Queue: com.apple.main-thread
+
+Exception Type:    EXC_BAD_ACCESS (SIGSEGV)
+Exception Subtype: KERN_PROTECTION_FAILURE at 0x000000016d5ffff8
+Exception Message: Thread stack size exceeded due to excessive recursion
+Exception Codes:   0x0000000000000002, 0x000000016d5ffff8
+
+Termination Reason:  Namespace SIGNAL, Code 11, Segmentation fault: 11
+Terminating Process: exc handler [99023]
+
+
+VM Region Info: 0x16d5ffff8 is in 0x169dfc000-0x16d600000;  bytes after start: 58736632  bytes before end: 7
+      REGION TYPE                    START - END         [ VSIZE] PRT/MAX SHRMOD  REGION DETAIL
+      mapped file                 140604000-14b9e0000    [179.9M] r--/rwx SM=COW  Object_id=2c0954b9
+      GAP OF 0x1e41c000 BYTES
+--->  STACK GUARD                 169dfc000-16d600000    [ 56.0M] ---/rwx SM=NUL  stack guard for thread 0
+      Stack                       16d600000-16ddfc000    [ 8176K] rw-/rwx SM=SHM  thread 0
+
+Thread 0 Crashed::  Dispatch queue: com.apple.main-thread
+0     libsystem_pthread.dylib       	       0x19bdecbe8 ___chkstk_darwin + 60
+1     SwiftUICore                   	       0x246f02160 Text.resolve<A>(into:in:with:) + 164
+2     SwiftUICore                   	       0x24694e330 ConcatenatedTextStorage.resolve<A>(into:in:with:) + 92
+-------- RECURSION 1, LEVEL 5419
+3     SwiftUICore                   	       0x246f03550 Text.Storage.resolve<A>(into:in:with:) + 108
+4     SwiftUICore                   	       0x246f02320 Text.resolve<A>(into:in:with:) + 612
+5     SwiftUICore                   	       0x24694e330 ConcatenatedTextStorage.resolve<A>(into:in:with:) + 92
+-------- RECURSION 1, LEVEL 5418
+6     SwiftUICore                   	       0x246f03550 Text.Storage.resolve<A>(into:in:with:) + 108
+7     SwiftUICore                   	       0x246f02320 Text.resolve<A>(into:in:with:) + 612
+8     SwiftUICore                   	       0x24694e330 ConcatenatedTextStorage.resolve<A>(into:in:with:) + 92
+-------- RECURSION 1, LEVEL 5417
+--------
+-------- ELIDED 5413 LEVELS OF RECURSION THROUGH 0x24694e330 ConcatenatedTextStorage.resolve<A>(into:in:with:) + 92
+--------
+16248 SwiftUICore                   	       0x246f03550 Text.Storage.resolve<A>(into:in:with:) + 108
+16249 SwiftUICore                   	       0x246f02320 Text.resolve<A>(into:in:with:) + 612
+16250 SwiftUICore                   	       0x24694e330 ConcatenatedTextStorage.resolve<A>(into:in:with:) + 92
+-------- RECURSION 1, LEVEL 3
+16251 SwiftUICore                   	       0x246f03550 Text.Storage.resolve<A>(into:in:with:) + 108
+16252 SwiftUICore                   	       0x246f02320 Text.resolve<A>(into:in:with:) + 612
+16253 SwiftUICore                   	       0x24694e330 ConcatenatedTextStorage.resolve<A>(into:in:with:) + 92
+-------- RECURSION 1, LEVEL 2
+16254 SwiftUICore                   	       0x246f03550 Text.Storage.resolve<A>(into:in:with:) + 108
+16255 SwiftUICore                   	       0x246f02320 Text.resolve<A>(into:in:with:) + 612
+16256 SwiftUICore                   	       0x24694e330 ConcatenatedTextStorage.resolve<A>(into:in:with:) + 92
+-------- RECURSION 1, LEVEL 1
+16257 SwiftUICore                   	       0x24635daf0 specialized Text.Storage.resolve<A>(into:in:with:) + 216
+16258 SwiftUICore                   	       0x24635d8e8 specialized Text.resolve<A>(into:in:with:) + 356
+16259 SwiftUICore                   	       0x24672c194 Text.resolveAttributedStringAndProperties(in:includeDefaultAttributes:options:idiom:) + 872
+16260 SwiftUICore                   	       0x246767018 ResolvedTextHelper.resolve(_:with:sizeFitting:) + 3528
+16261 SwiftUICore                   	       0x24676bc20 ResolvedTextFilter.updateValue() + 520
+16262 SwiftUICore                   	       0x246426c80 specialized implicit closure #1 in closure #1 in closure #1 in Attribute.init<A>(_:) + 24
+16263 AttributeGraph                	       0x1d11d1554 AG::Graph::UpdateStack::update() + 500
+16264 AttributeGraph                	       0x1d11d1cf4 AG::Graph::update_attribute(AG::data::ptr<AG::Node>, unsigned int) + 352
+16265 AttributeGraph                	       0x1d11d9c24 AG::Graph::input_value_ref_slow(AG::data::ptr<AG::Node>, AG::AttributeID, unsigned int, unsigned int, AGSwiftMetadata const*, unsigned char&, long) + 680
+16266 AttributeGraph                	       0x1d11f2698 AGGraphGetValue + 232
+16267 SwiftUICore                   	       0x24676c424 TextChildQuery.value.getter + 84
+16268 SwiftUICore                   	       0x2468fe528 implicit closure #1 in closure #1 in closure #1 in Attribute.init<A>(_:) + 324
+16269 AttributeGraph                	       0x1d11d1554 AG::Graph::UpdateStack::update() + 500
+16270 AttributeGraph                	       0x1d11d1cf4 AG::Graph::update_attribute(AG::data::ptr<AG::Node>, unsigned int) + 352
+16271 AttributeGraph                	       0x1d11d9c24 AG::Graph::input_value_ref_slow(AG::data::ptr<AG::Node>, AG::AttributeID, unsigned int, unsigned int, AGSwiftMetadata const*, unsigned char&, long) + 680
+16272 AttributeGraph                	       0x1d11f2698 AGGraphGetValue + 232
+16273 SwiftUICore                   	       0x246427374 specialized implicit closure #1 in closure #1 in closure #1 in Attribute.init<A>(_:) + 52
+16274 AttributeGraph                	       0x1d11d1554 AG::Graph::UpdateStack::update() + 500
+16275 AttributeGraph                	       0x1d11d1cf4 AG::Graph::update_attribute(AG::data::ptr<AG::Node>, unsigned int) + 352
+16276 AttributeGraph                	       0x1d11d9c24 AG::Graph::input_value_ref_slow(AG::data::ptr<AG::Node>, AG::AttributeID, unsigned int, unsigned int, AGSwiftMetadata const*, unsigned char&, long) + 680
+16277 AttributeGraph                	       0x1d11f2458 AGGraphGetInputValue + 252
+16278 SwiftUICore                   	       0x24692ec94 LayoutSubview.spacing.getter + 104
+16279 SwiftUICore                   	       0x246dd17b0 StackLayout.makeChildren() + 400
+16280 SwiftUICore                   	       0x246699b7c specialized HVStack.makeCache(subviews:) + 136
+16281 SwiftUICore                   	       0x246405968 specialized ViewLayoutEngine.init(layout:context:children:) + 564
+16282 SwiftUICore                   	       0x24640177c <deduplicated_symbol> + 584
+16283 SwiftUICore                   	       0x246400548 specialized StatefulRule<>.updateLayoutComputer<A>(layout:environment:attributes:) + 140
+16284 SwiftUICore                   	       0x246403c10 specialized DynamicLayoutComputer.updateValue() + 264
+16285 SwiftUICore                   	       0x2464259d4 specialized implicit closure #1 in closure #1 in closure #1 in Attribute.init<A>(_:) + 56
+16286 AttributeGraph                	       0x1d11d1554 AG::Graph::UpdateStack::update() + 500
+16287 AttributeGraph                	       0x1d11d1cf4 AG::Graph::update_attribute(AG::data::ptr<AG::Node>, unsigned int) + 352
+16288 AttributeGraph                	       0x1d11d9a6c AG::Graph::input_value_ref_slow(AG::data::ptr<AG::Node>, AG::AttributeID, unsigned int, unsigned int, AGSwiftMetadata const*, unsigned char&, long) + 240
+16289 AttributeGraph                	       0x1d11f2458 AGGraphGetInputValue + 252
+16290 SwiftUICore                   	       0x2466cfe14 LayoutProxy.size(in:) + 120
+16291 SwiftUICore                   	       0x2465b2b04 _PaddingLayout.sizeThatFits(in:context:child:) + 192
+16292 SwiftUICore                   	       0x2465b3680 protocol witness for UnaryLayout.sizeThatFits(in:context:child:) in conformance _PaddingLayout + 44
+16293 SwiftUICore                   	       0x2468fdd4c UnaryLayoutEngine.sizeThatFits(_:) + 836
+16294 SwiftUICore                   	       0x24625bc84 0x24623f000 + 117892
+16295 SwiftUICore                   	       0x246ce185c LayoutEngineBox.sizeThatFits(_:) + 144
+-------- RECURSION 2, LEVEL 11
+16296 SwiftUICore                   	       0x2466cfe98 LayoutProxy.size(in:) + 252
+16297 SwiftUICore                   	       0x2465b2b04 _PaddingLayout.sizeThatFits(in:context:child:) + 192
+16298 SwiftUICore                   	       0x2465b3680 protocol witness for UnaryLayout.sizeThatFits(in:context:child:) in conformance _PaddingLayout + 44
+16299 SwiftUICore                   	       0x2468fdd4c UnaryLayoutEngine.sizeThatFits(_:) + 836
+16300 SwiftUICore                   	       0x24625bc84 0x24623f000 + 117892
+16301 SwiftUICore                   	       0x246ce185c LayoutEngineBox.sizeThatFits(_:) + 144
+-------- RECURSION 2, LEVEL 10
+16302 SwiftUICore                   	       0x2466cfe98 LayoutProxy.size(in:) + 252
+16303 SwiftUICore                   	       0x246b516d0 _FrameLayout.sizeThatFits(in:context:child:) + 164
+16304 SwiftUICore                   	       0x2468fdd4c UnaryLayoutEngine.sizeThatFits(_:) + 836
+16305 SwiftUICore                   	       0x24625bc84 0x24623f000 + 117892
+16306 SwiftUICore                   	       0x246ce185c LayoutEngineBox.sizeThatFits(_:) + 144
+-------- RECURSION 2, LEVEL 9
+--------
+-------- ELIDED 5 LEVELS OF RECURSION THROUGH 0x246ce185c LayoutEngineBox.sizeThatFits(_:) + 144
+--------
+16338 SwiftUICore                   	       0x2466cfe98 LayoutProxy.size(in:) + 252
+16339 SwiftUICore                   	       0x2465b2b04 _PaddingLayout.sizeThatFits(in:context:child:) + 192
+16340 SwiftUICore                   	       0x2465b3680 protocol witness for UnaryLayout.sizeThatFits(in:context:child:) in conformance _PaddingLayout + 44
+16341 SwiftUICore                   	       0x2468fdd4c UnaryLayoutEngine.sizeThatFits(_:) + 836
+16342 SwiftUICore                   	       0x24625bc84 0x24623f000 + 117892
+16343 SwiftUICore                   	       0x246cdf870 LayoutEngine.lengthThatFits(_:in:) + 88
+16344 SwiftUICore                   	       0x246ce1900 LayoutEngineBox.lengthThatFits(_:in:) + 148
+16345 SwiftUICore                   	       0x246dd408c StackLayout.UnmanagedImplementation.prioritize(_:proposedSize:) + 1020
+16346 SwiftUICore                   	       0x246dd35a8 specialized StackLayout.UnmanagedImplementation.sizeChildrenGenerallyWithConcreteMajorProposal(in:minorProposalForChild:) + 144
+16347 SwiftUICore                   	       0x246dd4f20 specialized StackLayout.UnmanagedImplementation.placeChildren1(in:minorProposalForChild:) + 152
+16348 SwiftUICore                   	       0x246dd1c1c closure #1 in StackLayout.sizeThatFits(_:) + 192
+16349 SwiftUICore                   	       0x24669a6e4 <deduplicated_symbol> + 108
+16350 SwiftUICore                   	       0x24694303c closure #1 in ViewLayoutEngine.sizeThatFits(_:) + 284
+16351 SwiftUICore                   	       0x246942d90 ViewLayoutEngine.sizeThatFits(_:) + 728
+16352 SwiftUICore                   	       0x246ce185c LayoutEngineBox.sizeThatFits(_:) + 144
+-------- RECURSION 2, LEVEL 3
+16353 SwiftUICore                   	       0x2466cfe98 LayoutProxy.size(in:) + 252
+16354 SwiftUICore                   	       0x246b52b78 _FlexFrameLayout.sizeThatFits(in:context:child:) + 300
+16355 SwiftUICore                   	       0x246b536dc protocol witness for UnaryLayout.sizeThatFits(in:context:child:) in conformance _FlexFrameLayout + 60
+16356 SwiftUICore                   	       0x2468fdd4c UnaryLayoutEngine.sizeThatFits(_:) + 836
+16357 SwiftUICore                   	       0x24625bc84 0x24623f000 + 117892
+16358 SwiftUICore                   	       0x246ce185c LayoutEngineBox.sizeThatFits(_:) + 144
+-------- RECURSION 2, LEVEL 2
+16359 SwiftUICore                   	       0x246dd3930 specialized StackLayout.UnmanagedImplementation.sizeChildrenGenerallyWithConcreteMajorProposal(in:minorProposalForChild:) + 1048
+16360 SwiftUICore                   	       0x246dd4f20 specialized StackLayout.UnmanagedImplementation.placeChildren1(in:minorProposalForChild:) + 152
+16361 SwiftUICore                   	       0x246dd1c1c closure #1 in StackLayout.sizeThatFits(_:) + 192
+16362 SwiftUICore                   	       0x24669a6e4 <deduplicated_symbol> + 108
+16363 SwiftUICore                   	       0x24694303c closure #1 in ViewLayoutEngine.sizeThatFits(_:) + 284
+16364 SwiftUICore                   	       0x246942d90 ViewLayoutEngine.sizeThatFits(_:) + 728
+16365 SwiftUICore                   	       0x246ce185c LayoutEngineBox.sizeThatFits(_:) + 144
+-------- RECURSION 2, LEVEL 1
+16366 SwiftUICore                   	       0x246f91c5c RootGeometry.value.getter + 576
+16367 SwiftUICore                   	       0x2469c9cbc specialized implicit closure #1 in closure #1 in closure #1 in Attribute.init<A>(_:) + 56
+16368 AttributeGraph                	       0x1d11d1554 AG::Graph::UpdateStack::update() + 500
+16369 AttributeGraph                	       0x1d11e1218 AG::Subgraph::update(unsigned int) + 960
+16370 SwiftUICore                   	       0x246aeee50 specialized GraphHost.runTransaction(_:do:id:) + 388
+16371 SwiftUICore                   	       0x246ad1bfc GraphHost.flushTransactions() + 184
+16372 SwiftUI                       	       0x1d0314eb8 closure #1 in closure #1 in closure #1 in closure #1 in NSHostingView.beginTransaction() + 24
+16373 SwiftUICore                   	       0x246f88430 partial apply for closure #1 in ViewGraphRootValueUpdater.updateGraph<A>(body:) + 28
+16374 SwiftUICore                   	       0x246f84958 ViewGraphRootValueUpdater._updateViewGraph<A>(body:) + 232
+16375 SwiftUICore                   	       0x246f82c5c ViewGraphRootValueUpdater.updateGraph<A>(body:) + 180
+16376 SwiftUI                       	       0x1d0314e80 closure #1 in closure #1 in closure #1 in NSHostingView.beginTransaction() + 172
+16377 SwiftUI                       	       0x1d0322d0c partial apply for closure #1 in closure #1 in closure #1 in NSHostingView.beginTransaction() + 24
+16378 SwiftUICore                   	       0x246857424 closure #1 in static Update.ensure<A>(_:) + 56
+16379 SwiftUICore                   	       0x2468559f0 static Update.ensure<A>(_:) + 100
+16380 SwiftUI                       	       0x1d0322ce4 partial apply for closure #1 in closure #1 in NSHostingView.beginTransaction() + 80
+16381 SwiftUICore                   	       0x246506c44 <deduplicated_symbol> + 28
+16382 SwiftUICore                   	       0x246f1d44c specialized static NSRunLoop.flushObservers() + 364
+16383 SwiftUICore                   	       0x246f1cf6c @objc closure #1 in static NSRunLoop.addObserver(_:) + 28
+16384 CoreFoundation                	       0x19be8fe38 __CFRUNLOOP_IS_CALLING_OUT_TO_AN_OBSERVER_CALLBACK_FUNCTION__ + 36
+16385 CoreFoundation                	       0x19be8fd34 __CFRunLoopDoObservers + 648
+16386 CoreFoundation                	       0x19bf49394 _CFRunLoopRunSpecificWithOptions + 588
+16387 HIToolbox                     	       0x1a88e7768 RunCurrentEventLoopInMode + 316
+16388 HIToolbox                     	       0x1a88eaa90 ReceiveNextEventCommon + 488
+16389 HIToolbox                     	       0x1a8a74308 _BlockUntilNextEventMatchingListInMode + 48
+16390 AppKit                        	       0x1a0776784 _DPSBlockUntilNextEventMatchingListInMode + 236
+16391 AppKit                        	       0x1a0286e34 _DPSNextEvent + 588
+16392 AppKit                        	       0x1a0c232d4 -[NSApplication(NSEventRouting) _nextEventMatchingEventMask:untilDate:inMode:dequeue:] + 688
+16393 AppKit                        	       0x1a0c22fe0 -[NSApplication(NSEventRouting) nextEventMatchingMask:untilDate:inMode:dequeue:] + 72
+16394 AppKit                        	       0x1a027f780 -[NSApplication run] + 368
+16395 AppKit                        	       0x1a026b6dc NSApplicationMain + 880
+16396 SwiftUI                       	       0x1cfb97050 specialized runApp(_:) + 168
+16397 SwiftUI                       	       0x1cff508ac runApp<A>(_:) + 112
+16398 SwiftUI                       	       0x1d0219ff0 static App.main() + 224
+16399 ZAPLR.debug.dylib             	       0x1021a2a18 static ZaplrApp.$main() + 40
+16400 ZAPLR.debug.dylib             	       0x1021a6cc4 __debug_main_executable_dylib_entry_point + 12
+16401 dyld                          	       0x19ba29d54 start + 7184
+
+Thread 1:: com.apple.NSEventThread
+0   libsystem_kernel.dylib        	       0x19bdaec34 mach_msg2_trap + 8
+1   libsystem_kernel.dylib        	       0x19bdc1028 mach_msg2_internal + 76
+2   libsystem_kernel.dylib        	       0x19bdb798c mach_msg_overwrite + 484
+3   libsystem_kernel.dylib        	       0x19bdaefb4 mach_msg + 24
+4   CoreFoundation                	       0x19be90b90 __CFRunLoopServiceMachPort + 160
+5   CoreFoundation                	       0x19be8f4e8 __CFRunLoopRun + 1188
+6   CoreFoundation                	       0x19bf4935c _CFRunLoopRunSpecificWithOptions + 532
+7   AppKit                        	       0x1a03169b8 _NSEventThread + 184
+8   libsystem_pthread.dylib       	       0x19bdf1c08 _pthread_start + 136
+9   libsystem_pthread.dylib       	       0x19bdecba8 thread_start + 8
+
+Thread 2:: CVDisplayLink
+0   libsystem_kernel.dylib        	       0x19bdb24f8 __psynch_cvwait + 8
+1   libsystem_pthread.dylib       	       0x19bdf2108 _pthread_cond_wait + 1028
+2   CoreVideo                     	       0x1a63a5b3c CVDisplayLink::waitUntil(unsigned long long) + 336
+3   CoreVideo                     	       0x1a63a4c24 CVDisplayLink::runIOThread() + 500
+4   libsystem_pthread.dylib       	       0x19bdf1c08 _pthread_start + 136
+5   libsystem_pthread.dylib       	       0x19bdecba8 thread_start + 8
+
+Thread 3:
+
+Thread 4:
+
+Thread 5:
+
+Thread 6::  Dispatch queue: com.apple.root.user-interactive-qos
+0   libsystem_kernel.dylib        	       0x19bdaec34 mach_msg2_trap + 8
+1   libsystem_kernel.dylib        	       0x19bdc1028 mach_msg2_internal + 76
+2   libsystem_kernel.dylib        	       0x19bdb798c mach_msg_overwrite + 484
+3   libsystem_kernel.dylib        	       0x19bdaefb4 mach_msg + 24
+4   CoreFoundation                	       0x19be90b90 __CFRunLoopServiceMachPort + 160
+5   CoreFoundation                	       0x19be8f4e8 __CFRunLoopRun + 1188
+6   CoreFoundation                	       0x19bf4935c _CFRunLoopRunSpecificWithOptions + 532
+7   Foundation                    	       0x19e0c6f50 -[NSRunLoop(NSRunLoop) runMode:beforeDate:] + 212
+8   AppKit                        	       0x1a07c1818 -[NSAnimation _runBlocking] + 412
+9   libdispatch.dylib             	       0x19bc34b5c _dispatch_call_block_and_release + 32
+10  libdispatch.dylib             	       0x19bc4eac4 _dispatch_client_callout + 16
+11  libdispatch.dylib             	       0x19bc6b9ec <deduplicated_symbol> + 32
+12  libdispatch.dylib             	       0x19bc4713c _dispatch_root_queue_drain + 736
+13  libdispatch.dylib             	       0x19bc47784 _dispatch_worker_thread2 + 180
+14  libsystem_pthread.dylib       	       0x19bdede10 _pthread_wqthread + 232
+15  libsystem_pthread.dylib       	       0x19bdecb9c start_wqthread + 8
+
+Thread 7:
+
+Thread 8:
+
+
+Thread 0 crashed with ARM Thread State (64-bit):
+    x0: 0x00000002b192c0a0   x1: 0x0000000000000000   x2: 0x00000002470b46a4   x3: 0x00000008ada22620
+    x4: 0x0000000000000000   x5: 0x0000000000000001   x6: 0x0000000209543530   x7: 0x00000002b192a260
+    x8: 0x0000000000000218   x9: 0x0000000000000218  x10: 0x000000016d5ffef8  x11: 0x000000016d600000
+   x12: 0x0000000000000220  x13: 0x005d12e58040e120  x14: 0x000000000000e800  x15: 0x000000000000005e
+   x16: 0x000000019bdecbac  x17: 0x00000002b3460128  x18: 0x0000000000000000  x19: 0x00000002b192a260
+   x20: 0x000000016ddf06e0  x21: 0x00000002b3a6ff68  x22: 0x000000016d600430  x23: 0x0000000000000000
+   x24: 0x00000008b043bfa0  x25: 0x0000000000000068  x26: 0x0000000000000000  x27: 0x0000000209543530
+   x28: 0x000000016d600428   fp: 0x000000016d600400   lr: 0x0000000246f02160
+    sp: 0x000000016d600110   pc: 0x000000019bdecbe8 cpsr: 0x80001000
+   far: 0x000000016d5ffff8  esr: 0x92000007 (Data Abort) byte read Translation fault
+
+Binary Images:
+       0x102004000 -        0x102007fff com.rbaumier.Zaplr (1.0) <b8707709-04b1-3948-816a-05f46c0cba41> /Applications/ZAPLR.app/Contents/MacOS/ZAPLR
+       0x102184000 -        0x102207fff ZAPLR.debug.dylib (*) <f8bdc724-f3d9-38af-9a36-1dd83d354a4c> /Applications/ZAPLR.app/Contents/MacOS/ZAPLR.debug.dylib
+       0x102084000 -        0x1020cbfff libzaplr_ax.dylib (*) <b58e6dd8-1522-336b-aafc-b71a20cdc3fb> /Applications/ZAPLR.app/Contents/Frameworks/libzaplr_ax.dylib
+       0x10bbc4000 -        0x10c30ffff com.apple.AGXMetalG13X (341.8.3) <197a3fc5-364c-3d93-ab0d-a793110f4f40> /System/Library/Extensions/AGXMetalG13X.bundle/Contents/MacOS/AGXMetalG13X
+       0x10a990000 -        0x10a99bfff libobjc-trampolines.dylib (*) <f8bd9069-8c4f-37ea-af9a-2b1060f54e4f> /usr/lib/libobjc-trampolines.dylib
+       0x19bdeb000 -        0x19bdf7abb libsystem_pthread.dylib (*) <f37b8a66-9bab-32a0-b222-76d650a69d19> /usr/lib/system/libsystem_pthread.dylib
+       0x24623f000 -        0x2471a567f com.apple.SwiftUICore (7.1.9.1.402) <23754907-f013-373c-bdd2-6d12ad10712d> /System/Library/Frameworks/SwiftUICore.framework/Versions/A/SwiftUICore
+       0x1d11c4000 -        0x1d120b13f com.apple.AttributeGraph (7.0.80) <9b8032f5-84ed-3fcf-b345-9d33bd215698> /System/Library/PrivateFrameworks/AttributeGraph.framework/Versions/A/AttributeGraph
+       0x1cfa86000 -        0x1d11c37bf com.apple.SwiftUI (7.1.9.1.402) <da9e4197-4d0f-32b1-9fbe-faeec326264a> /System/Library/Frameworks/SwiftUI.framework/Versions/A/SwiftUI
+       0x19be31000 -        0x19c3779ff com.apple.CoreFoundation (6.9) <099242ab-6fac-3cc4-8474-706973d74189> /System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation
+       0x1a8826000 -        0x1a8b287ff com.apple.HIToolbox (2.1.1) <0408b8dc-048c-3886-aa1e-44fbd70e9736> /System/Library/Frameworks/Carbon.framework/Versions/A/Frameworks/HIToolbox.framework/Versions/A/HIToolbox
+       0x1a0267000 -        0x1a1975e1f com.apple.AppKit (6.9) <a18398f6-1995-39a5-b10e-433cb50a5429> /System/Library/Frameworks/AppKit.framework/Versions/C/AppKit
+       0x19ba21000 -        0x19babff67 dyld (*) <0b370235-e5de-3f28-b9a1-fb3dad42b317> /usr/lib/dyld
+               0x0 - 0xffffffffffffffff ??? (*) <00000000-0000-0000-0000-000000000000> ???
+       0x19bdae000 -        0x19bdea4af libsystem_kernel.dylib (*) <5e7de3d9-6e8a-3cd7-aa53-523e7e474157> /usr/lib/system/libsystem_kernel.dylib
+       0x1a63a2000 -        0x1a642589f com.apple.CoreVideo (1.8) <2b71a38f-4387-323c-ac2f-5065b9044475> /System/Library/Frameworks/CoreVideo.framework/Versions/A/CoreVideo
+       0x19d67e000 -        0x19e60bc5f com.apple.Foundation (6.9) <1c92a5f9-aed4-3270-b6bc-d5b5a38e990a> /System/Library/Frameworks/Foundation.framework/Versions/C/Foundation
+       0x19bc33000 -        0x19bc79e9f libdispatch.dylib (*) <57fb5b7e-54d3-3c19-aa16-2c6470fed988> /usr/lib/system/libdispatch.dylib
+
+External Modification Summary:
+  Calls made by other processes targeting this process:
+    task_for_pid: 0
+    thread_create: 0
+    thread_set_state: 0
+  Calls made by this process:
+    task_for_pid: 0
+    thread_create: 0
+    thread_set_state: 0
+  Calls made by all processes on this machine:
+    task_for_pid: 16
+    thread_create: 0
+    thread_set_state: 0
+
+VM Region Summary:
+ReadOnly portion of Libraries: Total=1.7G resident=0K(0%) swapped_out_or_unallocated=1.7G(100%)
+Writable regions: Total=164.6M written=1138K(1%) resident=626K(0%) swapped_out=512K(0%) unallocated=163.5M(99%)
+
+                                VIRTUAL   REGION 
+REGION TYPE                        SIZE    COUNT (non-coalesced) 
+===========                     =======  ======= 
+Accelerate framework               128K        1 
+Activity Tracing                   256K        1 
+AttributeGraph Data               1024K        1 
+CG image                            32K        2 
+ColorSync                           32K        2 
+CoreAnimation                      640K       38 
+CoreGraphics                        96K        6 
+Foundation                         144K        3 
+Image IO                            96K        6 
+Kernel Alloc Once                   32K        1 
+MALLOC                           145.4M       31 
+MALLOC guard page                 3456K        4 
+STACK GUARD                       56.1M        9 
+Stack                             12.2M        9 
+VM_ALLOCATE                       3248K       12 
+__AUTH                            5674K      631 
+__AUTH_CONST                      87.0M     1011 
+__CTF                               824        1 
+__DATA                            29.4M      963 
+__DATA_CONST                      32.4M     1021 
+__DATA_DIRTY                      8763K      875 
+__FONT_DATA                        2352        1 
+__INFO_FILTER                         8        1 
+__LINKEDIT                       595.1M        6 
+__LLVM_COV                          16K        1 
+__OBJC_RO                         78.2M        1 
+__OBJC_RW                         2566K        1 
+__TEXT                             1.2G     1043 
+__TPRO_CONST                       128K        2 
+dyld private memory                128K        1 
+mapped file                      486.4M       43 
+page table in kernel               626K        1 
+shared memory                     2016K       18 
+===========                     =======  ======= 
+TOTAL                              2.7G     5747 
+
+
+-----------
+Full Report
+-----------
+
+{"app_name":"ZAPLR","timestamp":"2025-10-18 15:25:14.00 +0200","app_version":"1.0","slice_uuid":"b8707709-04b1-3948-816a-05f46c0cba41","build_version":"1","platform":1,"bundleID":"com.rbaumier.Zaplr","share_with_app_devs":0,"is_first_party":0,"bug_type":"309","os_version":"macOS 26.1 (25B5057f)","roots_installed":0,"name":"ZAPLR","incident_id":"722657B7-B3AF-469F-A738-9E04E02D4CF9"}
+{
+  "uptime" : 400000,
+  "procRole" : "Background",
+  "version" : 2,
+  "userID" : 501,
+  "deployVersion" : 210,
+  "modelCode" : "MacBookPro18,4",
+  "coalitionID" : 75020,
+  "osVersion" : {
+    "train" : "macOS 26.1",
+    "build" : "25B5057f",
+    "releaseType" : "User"
+  },
+  "captureTime" : "2025-10-18 15:25:11.0541 +0200",
+  "codeSigningMonitor" : 1,
+  "incident" : "722657B7-B3AF-469F-A738-9E04E02D4CF9",
+  "pid" : 99023,
+  "translated" : false,
+  "cpuType" : "ARM-64",
+  "roots_installed" : 0,
+  "bug_type" : "309",
+  "procLaunch" : "2025-10-18 09:49:35.8997 +0200",
+  "procStartAbsTime" : 9246337642132,
+  "procExitAbsTime" : 9729577443911,
+  "procName" : "ZAPLR",
+  "procPath" : "\/Applications\/ZAPLR.app\/Contents\/MacOS\/ZAPLR",
+  "bundleInfo" : {"CFBundleShortVersionString":"1.0","CFBundleVersion":"1","CFBundleIdentifier":"com.rbaumier.Zaplr"},
+  "storeInfo" : {"deviceIdentifierForVendor":"4F35F8F1-22D0-50D6-9C44-204BDF7F7227","thirdParty":true},
+  "parentProc" : "launchd",
+  "parentPid" : 1,
+  "coalitionName" : "com.rbaumier.Zaplr",
+  "crashReporterKey" : "47BC2404-E20C-1ED6-DEEE-E22DAD315720",
+  "developerMode" : 1,
+  "codeSigningID" : "com.rbaumier.Zaplr",
+  "codeSigningTeamID" : "NZLG76C8AD",
+  "codeSigningFlags" : 1644233221,
+  "codeSigningValidationCategory" : 3,
+  "codeSigningTrustLevel" : 4294967295,
+  "codeSigningAuxiliaryInfo" : 0,
+  "instructionByteStream" : {"beforePC":"S4Fd+OoDAJFfAQvrCQEAVEoBCeujAABUXwEL62MAAFTqL3+pwANf1g==","atPC":"a4Ff+OoDAJE\/BUDxwwAAVEoFQNFLAUD5KQVA0T8FQPGI\/\/9USgEJyw=="},
+  "bootSessionUUID" : "4B39BE3F-5B6A-4C7E-A3DB-D4A3C08625F6",
+  "wakeTime" : 26365,
+  "sleepWakeUUID" : "DFF83289-775E-4AF1-9B02-F102CFDDD422",
+  "sip" : "disabled",
+  "vmRegionInfo" : "0x16d5ffff8 is in 0x169dfc000-0x16d600000;  bytes after start: 58736632  bytes before end: 7\n      REGION TYPE                    START - END         [ VSIZE] PRT\/MAX SHRMOD  REGION DETAIL\n      mapped file                 140604000-14b9e0000    [179.9M] r--\/rwx SM=COW  Object_id=2c0954b9\n      GAP OF 0x1e41c000 BYTES\n--->  STACK GUARD                 169dfc000-16d600000    [ 56.0M] ---\/rwx SM=NUL  stack guard for thread 0\n      Stack                       16d600000-16ddfc000    [ 8176K] rw-\/rwx SM=SHM  thread 0",
+  "exception" : {"codes":"0x0000000000000002, 0x000000016d5ffff8","message":"Thread stack size exceeded due to excessive recursion","rawCodes":[2,6129975288],"type":"EXC_BAD_ACCESS","signal":"SIGSEGV","subtype":"KERN_PROTECTION_FAILURE at 0x000000016d5ffff8"},
+  "termination" : {"flags":0,"code":11,"namespace":"SIGNAL","indicator":"Segmentation fault: 11","byProc":"exc handler","byPid":99023},
+  "vmregioninfo" : "0x16d5ffff8 is in 0x169dfc000-0x16d600000;  bytes after start: 58736632  bytes before end: 7\n      REGION TYPE                    START - END         [ VSIZE] PRT\/MAX SHRMOD  REGION DETAIL\n      mapped file                 140604000-14b9e0000    [179.9M] r--\/rwx SM=COW  Object_id=2c0954b9\n      GAP OF 0x1e41c000 BYTES\n--->  STACK GUARD                 169dfc000-16d600000    [ 56.0M] ---\/rwx SM=NUL  stack guard for thread 0\n      Stack                       16d600000-16ddfc000    [ 8176K] rw-\/rwx SM=SHM  thread 0",
+  "extMods" : {"caller":{"thread_create":0,"thread_set_state":0,"task_for_pid":0},"system":{"thread_create":0,"thread_set_state":0,"task_for_pid":16},"targeted":{"thread_create":0,"thread_set_state":0,"task_for_pid":0},"warnings":0},
+  "faultingThread" : 0,
+  "threads" : [{"frames":[{"imageOffset":7144,"symbol":"___chkstk_darwin","symbolLocation":60,"imageIndex":5},{"imageOffset":13381984,"symbol":"Text.resolve<A>(into:in:with:)","symbolLocation":164,"imageIndex":6},{"imageOffset":7402288,"symbol":"ConcatenatedTextStorage.resolve<A>(into:in:with:)","symbolLocation":92,"imageIndex":6},{"imageOffset":13387088,"symbol":"Text.Storage.resolve<A>(into:in:with:)","symbolLocation":108,"imageIndex":6},{"imageOffset":13382432,"symbol":"Text.resolve<A>(into:in:with:)","symbolLocation":612,"imageIndex":6},{"imageOffset":7402288,"symbol":"ConcatenatedTextStorage.resolve<A>(into:in:with:)","symbolLocation":92,"imageIndex":6},{"imageOffset":13387088,"symbol":"Text.Storage.resolve<A>(into:in:with:)","symbolLocation":108,"imageIndex":6},{"imageOffset":13382432,"symbol":"Text.resolve<A>(into:in:with:)","symbolLocation":612,"imageIndex":6},{"imageOffset":7402288,"symbol":"ConcatenatedTextStorage.resolve<A>(into:in:with:)","symbolLocation":92,"imageIndex":6},{"imageOffset":13387088,"symbol":"Text.Storage.resolve<A>(into:in:with:)","symbolLocation":108,"imageIndex":6},{"imageOffset":13382432,"symbol":"Text.resolve<A>(into:in:with:)","symbolLocation":612,"imageIndex":6},{"imageOffset":7402288,"symbol":"ConcatenatedTextStorage.resolve<A>(into:in:with:)","symbolLocation":92,"imageIndex":6},{"imageOffset":13387088,"symbol":"Text.Storage.resolve<A>(into:in:with:)","symbolLocation":108,"imageIndex":6},{"imageOffset":13382432,"symbol":"Text.resolve<A>(into:in:with:)","symbolLocation":612,"imageIndex":6},{"imageOffset":7402288,"symbol":"ConcatenatedTextStorage.resolve<A>(into:in:with:)","symbolLocation":92,"imageIndex":6},{"imageOffset":13387088,"symbol":"Text.Storage.resolve<A>(into:in:with:)","symbolLocation":108,"imageIndex":6},{"imageOffset":13382432,"symbol":"Text.resolve<A>(into:in:with:)","symbolLocation":612,"imageIndex":6},{"imageOffset":7402288,"symbol":"ConcatenatedTextStorage.resolve<A>(into:in:with:)","symbolLocation":92,"imageIndex":6},{"imageOffset":1174256,"symbol":"specialized Text.Storage.resolve<A>(into:in:with:)","symbolLocation":216,"imageIndex":6},{"imageOffset":1173736,"symbol":"specialized Text.resolve<A>(into:in:with:)","symbolLocation":356,"imageIndex":6},{"imageOffset":5165460,"symbol":"Text.resolveAttributedStringAndProperties(in:includeDefaultAttributes:options:idiom:)","symbolLocation":872,"imageIndex":6},{"imageOffset":5406744,"symbol":"ResolvedTextHelper.resolve(_:with:sizeFitting:)","symbolLocation":3528,"imageIndex":6},{"imageOffset":5426208,"symbol":"ResolvedTextFilter.updateValue()","symbolLocation":520,"imageIndex":6},{"imageOffset":1997952,"symbol":"specialized implicit closure #1 in closure #1 in closure #1 in Attribute.init<A>(_:)","symbolLocation":24,"imageIndex":6},{"imageOffset":54612,"symbol":"AG::Graph::UpdateStack::update()","symbolLocation":500,"imageIndex":7},{"imageOffset":56564,"symbol":"AG::Graph::update_attribute(AG::data::ptr<AG::Node>, unsigned int)","symbolLocation":352,"imageIndex":7},{"imageOffset":89124,"symbol":"AG::Graph::input_value_ref_slow(AG::data::ptr<AG::Node>, AG::AttributeID, unsigned int, unsigned int, AGSwiftMetadata const*, unsigned char&, long)","symbolLocation":680,"imageIndex":7},{"imageOffset":190104,"symbol":"AGGraphGetValue","symbolLocation":232,"imageIndex":7},{"imageOffset":5428260,"symbol":"TextChildQuery.value.getter","symbolLocation":84,"imageIndex":6},{"imageOffset":7075112,"symbol":"implicit closure #1 in closure #1 in closure #1 in Attribute.init<A>(_:)","symbolLocation":324,"imageIndex":6},{"imageOffset":54612,"symbol":"AG::Graph::UpdateStack::update()","symbolLocation":500,"imageIndex":7},{"imageOffset":56564,"symbol":"AG::Graph::update_attribute(AG::data::ptr<AG::Node>, unsigned int)","symbolLocation":352,"imageIndex":7},{"imageOffset":89124,"symbol":"AG::Graph::input_value_ref_slow(AG::data::ptr<AG::Node>, AG::AttributeID, unsigned int, unsigned int, AGSwiftMetadata const*, unsigned char&, long)","symbolLocation":680,"imageIndex":7},{"imageOffset":190104,"symbol":"AGGraphGetValue","symbolLocation":232,"imageIndex":7},{"imageOffset":1999732,"symbol":"specialized implicit closure #1 in closure #1 in closure #1 in Attribute.init<A>(_:)","symbolLocation":52,"imageIndex":6},{"imageOffset":54612,"symbol":"AG::Graph::UpdateStack::update()","symbolLocation":500,"imageIndex":7},{"imageOffset":56564,"symbol":"AG::Graph::update_attribute(AG::data::ptr<AG::Node>, unsigned int)","symbolLocation":352,"imageIndex":7},{"imageOffset":89124,"symbol":"AG::Graph::input_value_ref_slow(AG::data::ptr<AG::Node>, AG::AttributeID, unsigned int, unsigned int, AGSwiftMetadata const*, unsigned char&, long)","symbolLocation":680,"imageIndex":7},{"imageOffset":189528,"symbol":"AGGraphGetInputValue","symbolLocation":252,"imageIndex":7},{"imageOffset":7273620,"symbol":"LayoutSubview.spacing.getter","symbolLocation":104,"imageIndex":6},{"imageOffset":12134320,"symbol":"StackLayout.makeChildren()","symbolLocation":400,"imageIndex":6},{"imageOffset":4565884,"symbol":"specialized HVStack.makeCache(subviews:)","symbolLocation":136,"imageIndex":6},{"imageOffset":1861992,"symbol":"specialized ViewLayoutEngine.init(layout:context:children:)","symbolLocation":564,"imageIndex":6},{"imageOffset":1845116,"symbol":"<deduplicated_symbol>","symbolLocation":584,"imageIndex":6},{"imageOffset":1840456,"symbol":"specialized StatefulRule<>.updateLayoutComputer<A>(layout:environment:attributes:)","symbolLocation":140,"imageIndex":6},{"imageOffset":1854480,"symbol":"specialized DynamicLayoutComputer.updateValue()","symbolLocation":264,"imageIndex":6},{"imageOffset":1993172,"symbol":"specialized implicit closure #1 in closure #1 in closure #1 in Attribute.init<A>(_:)","symbolLocation":56,"imageIndex":6},{"imageOffset":54612,"symbol":"AG::Graph::UpdateStack::update()","symbolLocation":500,"imageIndex":7},{"imageOffset":56564,"symbol":"AG::Graph::update_attribute(AG::data::ptr<AG::Node>, unsigned int)","symbolLocation":352,"imageIndex":7},{"imageOffset":88684,"symbol":"AG::Graph::input_value_ref_slow(AG::data::ptr<AG::Node>, AG::AttributeID, unsigned int, unsigned int, AGSwiftMetadata const*, unsigned char&, long)","symbolLocation":240,"imageIndex":7},{"imageOffset":189528,"symbol":"AGGraphGetInputValue","symbolLocation":252,"imageIndex":7},{"imageOffset":4787732,"symbol":"LayoutProxy.size(in:)","symbolLocation":120,"imageIndex":6},{"imageOffset":3619588,"symbol":"_PaddingLayout.sizeThatFits(in:context:child:)","symbolLocation":192,"imageIndex":6},{"imageOffset":3622528,"symbol":"protocol witness for UnaryLayout.sizeThatFits(in:context:child:) in conformance _PaddingLayout","symbolLocation":44,"imageIndex":6},{"imageOffset":7073100,"symbol":"UnaryLayoutEngine.sizeThatFits(_:)","symbolLocation":836,"imageIndex":6},{"imageOffset":117892,"imageIndex":6},{"imageOffset":11151452,"symbol":"LayoutEngineBox.sizeThatFits(_:)","symbolLocation":144,"imageIndex":6},{"imageOffset":4787864,"symbol":"LayoutProxy.size(in:)","symbolLocation":252,"imageIndex":6},{"imageOffset":3619588,"symbol":"_PaddingLayout.sizeThatFits(in:context:child:)","symbolLocation":192,"imageIndex":6},{"imageOffset":3622528,"symbol":"protocol witness for UnaryLayout.sizeThatFits(in:context:child:) in conformance _PaddingLayout","symbolLocation":44,"imageIndex":6},{"imageOffset":7073100,"symbol":"UnaryLayoutEngine.sizeThatFits(_:)","symbolLocation":836,"imageIndex":6},{"imageOffset":117892,"imageIndex":6},{"imageOffset":11151452,"symbol":"LayoutEngineBox.sizeThatFits(_:)","symbolLocation":144,"imageIndex":6},{"imageOffset":4787864,"symbol":"LayoutProxy.size(in:)","symbolLocation":252,"imageIndex":6},{"imageOffset":9512656,"symbol":"_FrameLayout.sizeThatFits(in:context:child:)","symbolLocation":164,"imageIndex":6},{"imageOffset":7073100,"symbol":"UnaryLayoutEngine.sizeThatFits(_:)","symbolLocation":836,"imageIndex":6},{"imageOffset":117892,"imageIndex":6},{"imageOffset":11151452,"symbol":"LayoutEngineBox.sizeThatFits(_:)","symbolLocation":144,"imageIndex":6},{"imageOffset":4787864,"symbol":"LayoutProxy.size(in:)","symbolLocation":252,"imageIndex":6},{"imageOffset":3619588,"symbol":"_PaddingLayout.sizeThatFits(in:context:child:)","symbolLocation":192,"imageIndex":6},{"imageOffset":3622528,"symbol":"protocol witness for UnaryLayout.sizeThatFits(in:context:child:) in conformance _PaddingLayout","symbolLocation":44,"imageIndex":6},{"imageOffset":7073100,"symbol":"UnaryLayoutEngine.sizeThatFits(_:)","symbolLocation":836,"imageIndex":6},{"imageOffset":117892,"imageIndex":6},{"imageOffset":11143280,"symbol":"LayoutEngine.lengthThatFits(_:in:)","symbolLocation":88,"imageIndex":6},{"imageOffset":11151616,"symbol":"LayoutEngineBox.lengthThatFits(_:in:)","symbolLocation":148,"imageIndex":6},{"imageOffset":12144780,"symbol":"StackLayout.UnmanagedImplementation.prioritize(_:proposedSize:)","symbolLocation":1020,"imageIndex":6},{"imageOffset":12141992,"symbol":"specialized StackLayout.UnmanagedImplementation.sizeChildrenGenerallyWithConcreteMajorProposal(in:minorProposalForChild:)","symbolLocation":144,"imageIndex":6},{"imageOffset":12148512,"symbol":"specialized StackLayout.UnmanagedImplementation.placeChildren1(in:minorProposalForChild:)","symbolLocation":152,"imageIndex":6},{"imageOffset":12135452,"symbol":"closure #1 in StackLayout.sizeThatFits(_:)","symbolLocation":192,"imageIndex":6},{"imageOffset":4568804,"symbol":"<deduplicated_symbol>","symbolLocation":108,"imageIndex":6},{"imageOffset":7356476,"symbol":"closure #1 in ViewLayoutEngine.sizeThatFits(_:)","symbolLocation":284,"imageIndex":6},{"imageOffset":7355792,"symbol":"ViewLayoutEngine.sizeThatFits(_:)","symbolLocation":728,"imageIndex":6},{"imageOffset":11151452,"symbol":"LayoutEngineBox.sizeThatFits(_:)","symbolLocation":144,"imageIndex":6},{"imageOffset":4787864,"symbol":"LayoutProxy.size(in:)","symbolLocation":252,"imageIndex":6},{"imageOffset":9517944,"symbol":"_FlexFrameLayout.sizeThatFits(in:context:child:)","symbolLocation":300,"imageIndex":6},{"imageOffset":9520860,"symbol":"protocol witness for UnaryLayout.sizeThatFits(in:context:child:) in conformance _FlexFrameLayout","symbolLocation":60,"imageIndex":6},{"imageOffset":7073100,"symbol":"UnaryLayoutEngine.sizeThatFits(_:)","symbolLocation":836,"imageIndex":6},{"imageOffset":117892,"imageIndex":6},{"imageOffset":11151452,"symbol":"LayoutEngineBox.sizeThatFits(_:)","symbolLocation":144,"imageIndex":6},{"imageOffset":12142896,"symbol":"specialized StackLayout.UnmanagedImplementation.sizeChildrenGenerallyWithConcreteMajorProposal(in:minorProposalForChild:)","symbolLocation":1048,"imageIndex":6},{"imageOffset":12148512,"symbol":"specialized StackLayout.UnmanagedImplementation.placeChildren1(in:minorProposalForChild:)","symbolLocation":152,"imageIndex":6},{"imageOffset":12135452,"symbol":"closure #1 in StackLayout.sizeThatFits(_:)","symbolLocation":192,"imageIndex":6},{"imageOffset":4568804,"symbol":"<deduplicated_symbol>","symbolLocation":108,"imageIndex":6},{"imageOffset":7356476,"symbol":"closure #1 in ViewLayoutEngine.sizeThatFits(_:)","symbolLocation":284,"imageIndex":6},{"imageOffset":7355792,"symbol":"ViewLayoutEngine.sizeThatFits(_:)","symbolLocation":728,"imageIndex":6},{"imageOffset":11151452,"symbol":"LayoutEngineBox.sizeThatFits(_:)","symbolLocation":144,"imageIndex":6},{"imageOffset":13970524,"symbol":"RootGeometry.value.getter","symbolLocation":576,"imageIndex":6},{"imageOffset":7908540,"symbol":"specialized implicit closure #1 in closure #1 in closure #1 in Attribute.init<A>(_:)","symbolLocation":56,"imageIndex":6},{"imageOffset":54612,"symbol":"AG::Graph::UpdateStack::update()","symbolLocation":500,"imageIndex":7},{"imageOffset":119320,"symbol":"AG::Subgraph::update(unsigned int)","symbolLocation":960,"imageIndex":7},{"imageOffset":9109072,"symbol":"specialized GraphHost.runTransaction(_:do:id:)","symbolLocation":388,"imageIndex":6},{"imageOffset":8989692,"symbol":"GraphHost.flushTransactions()","symbolLocation":184,"imageIndex":6},{"imageOffset":8974008,"symbol":"closure #1 in closure #1 in closure #1 in closure #1 in NSHostingView.beginTransaction()","symbolLocation":24,"imageIndex":8},{"imageOffset":13931568,"symbol":"partial apply for closure #1 in ViewGraphRootValueUpdater.updateGraph<A>(body:)","symbolLocation":28,"imageIndex":6},{"imageOffset":13916504,"symbol":"ViewGraphRootValueUpdater._updateViewGraph<A>(body:)","symbolLocation":232,"imageIndex":6},{"imageOffset":13909084,"symbol":"ViewGraphRootValueUpdater.updateGraph<A>(body:)","symbolLocation":180,"imageIndex":6},{"imageOffset":8973952,"symbol":"closure #1 in closure #1 in closure #1 in NSHostingView.beginTransaction()","symbolLocation":172,"imageIndex":8},{"imageOffset":9030924,"symbol":"partial apply for closure #1 in closure #1 in closure #1 in NSHostingView.beginTransaction()","symbolLocation":24,"imageIndex":8},{"imageOffset":6390820,"symbol":"closure #1 in static Update.ensure<A>(_:)","symbolLocation":56,"imageIndex":6},{"imageOffset":6384112,"symbol":"static Update.ensure<A>(_:)","symbolLocation":100,"imageIndex":6},{"imageOffset":9030884,"symbol":"partial apply for closure #1 in closure #1 in NSHostingView.beginTransaction()","symbolLocation":80,"imageIndex":8},{"imageOffset":2915396,"symbol":"<deduplicated_symbol>","symbolLocation":28,"imageIndex":6},{"imageOffset":13493324,"symbol":"specialized static NSRunLoop.flushObservers()","symbolLocation":364,"imageIndex":6},{"imageOffset":13492076,"symbol":"@objc closure #1 in static NSRunLoop.addObserver(_:)","symbolLocation":28,"imageIndex":6},{"imageOffset":388664,"symbol":"__CFRUNLOOP_IS_CALLING_OUT_TO_AN_OBSERVER_CALLBACK_FUNCTION__","symbolLocation":36,"imageIndex":9},{"imageOffset":388404,"symbol":"__CFRunLoopDoObservers","symbolLocation":648,"imageIndex":9},{"imageOffset":1147796,"symbol":"_CFRunLoopRunSpecificWithOptions","symbolLocation":588,"imageIndex":9},{"imageOffset":792424,"symbol":"RunCurrentEventLoopInMode","symbolLocation":316,"imageIndex":10},{"imageOffset":805520,"symbol":"ReceiveNextEventCommon","symbolLocation":488,"imageIndex":10},{"imageOffset":2417416,"symbol":"_BlockUntilNextEventMatchingListInMode","symbolLocation":48,"imageIndex":10},{"imageOffset":5306244,"symbol":"_DPSBlockUntilNextEventMatchingListInMode","symbolLocation":236,"imageIndex":11},{"imageOffset":130612,"symbol":"_DPSNextEvent","symbolLocation":588,"imageIndex":11},{"imageOffset":10207956,"symbol":"-[NSApplication(NSEventRouting) _nextEventMatchingEventMask:untilDate:inMode:dequeue:]","symbolLocation":688,"imageIndex":11},{"imageOffset":10207200,"symbol":"-[NSApplication(NSEventRouting) nextEventMatchingMask:untilDate:inMode:dequeue:]","symbolLocation":72,"imageIndex":11},{"imageOffset":100224,"symbol":"-[NSApplication run]","symbolLocation":368,"imageIndex":11},{"imageOffset":18140,"symbol":"NSApplicationMain","symbolLocation":880,"imageIndex":11},{"imageOffset":1118288,"symbol":"specialized runApp(_:)","symbolLocation":168,"imageIndex":8},{"imageOffset":5023916,"symbol":"runApp<A>(_:)","symbolLocation":112,"imageIndex":8},{"imageOffset":7946224,"symbol":"static App.main()","symbolLocation":224,"imageIndex":8},{"imageOffset":125464,"sourceFile":"\/<compiler-generated>","symbol":"static ZaplrApp.$main()","symbolLocation":40,"imageIndex":1},{"imageOffset":142532,"sourceFile":"ZAPLRApp.swift","symbol":"__debug_main_executable_dylib_entry_point","symbolLocation":12,"imageIndex":1},{"imageOffset":36180,"symbol":"start","symbolLocation":7184,"imageIndex":12}],"id":9239434,"recursionInfoArray":[{"hottestElided":9,"coldestElided":16247,"depth":5419,"keyFrame":{"imageOffset":7402288,"symbol":"ConcatenatedTextStorage.resolve<A>(into:in:with:)","symbolLocation":92,"imageIndex":6}},{"hottestElided":16307,"coldestElided":16337,"depth":11,"keyFrame":{"imageOffset":11151452,"symbol":"LayoutEngineBox.sizeThatFits(_:)","symbolLocation":144,"imageIndex":6}}],"originalLength":16403,"triggered":true,"threadState":{"x":[{"value":11569119392,"symbolLocation":8,"symbol":"full type metadata for Text.Style"},{"value":0},{"value":9781855908,"symbolLocation":0,"symbol":"nominal type descriptor for Text.Style"},{"value":37272823328},{"value":0},{"value":1},{"value":8746448176,"symbolLocation":0,"symbol":"_swiftEmptyArrayStorage"},{"value":11569111648,"symbolLocation":0,"symbol":"type metadata for Text.Resolved"},{"value":536},{"value":536},{"value":6129975032},{"value":6129975296},{"value":544},{"value":26197949742637344},{"value":59392},{"value":94},{"value":6910036908,"symbolLocation":0,"symbol":"___chkstk_darwin"},{"value":11597644072},{"value":0},{"value":11569111648,"symbolLocation":0,"symbol":"type metadata for Text.Resolved"},{"value":6138300128},{"value":11604000616,"symbolLocation":0,"symbol":"protocol witness table for Text.Resolved"},{"value":6129976368},{"value":0},{"value":37316968352},{"value":104},{"value":0},{"value":8746448176,"symbolLocation":0,"symbol":"_swiftEmptyArrayStorage"},{"value":6129976360}],"flavor":"ARM_THREAD_STATE64","lr":{"value":9780076896},"cpsr":{"value":2147487744},"fp":{"value":6129976320},"sp":{"value":6129975568},"esr":{"value":2449473543,"description":"(Data Abort) byte read Translation fault"},"pc":{"value":6910036968,"matchesCrashFrame":1},"far":{"value":6129975288}},"queue":"com.apple.main-thread"},{"id":9239483,"name":"com.apple.NSEventThread","threadState":{"x":[{"value":268451845},{"value":21592279046},{"value":8589934592},{"value":98968931401728},{"value":0},{"value":98968931401728},{"value":2},{"value":4294967295},{"value":0},{"value":17179869184},{"value":0},{"value":2},{"value":0},{"value":0},{"value":23043},{"value":0},{"value":18446744073709551569},{"value":8755288032},{"value":0},{"value":4294967295},{"value":2},{"value":98968931401728},{"value":0},{"value":98968931401728},{"value":6142337160},{"value":8589934592},{"value":21592279046},{"value":18446744073709550527},{"value":4412409862}],"flavor":"ARM_THREAD_STATE64","lr":{"value":6909857832},"cpsr":{"value":4096},"fp":{"value":6142337008},"sp":{"value":6142336928},"esr":{"value":1442840704,"description":"(Syscall)"},"pc":{"value":6909783092},"far":{"value":0}},"frames":[{"imageOffset":3124,"symbol":"mach_msg2_trap","symbolLocation":8,"imageIndex":14},{"imageOffset":77864,"symbol":"mach_msg2_internal","symbolLocation":76,"imageIndex":14},{"imageOffset":39308,"symbol":"mach_msg_overwrite","symbolLocation":484,"imageIndex":14},{"imageOffset":4020,"symbol":"mach_msg","symbolLocation":24,"imageIndex":14},{"imageOffset":392080,"symbol":"__CFRunLoopServiceMachPort","symbolLocation":160,"imageIndex":9},{"imageOffset":386280,"symbol":"__CFRunLoopRun","symbolLocation":1188,"imageIndex":9},{"imageOffset":1147740,"symbol":"_CFRunLoopRunSpecificWithOptions","symbolLocation":532,"imageIndex":9},{"imageOffset":719288,"symbol":"_NSEventThread","symbolLocation":184,"imageIndex":11},{"imageOffset":27656,"symbol":"_pthread_start","symbolLocation":136,"imageIndex":5},{"imageOffset":7080,"symbol":"thread_start","symbolLocation":8,"imageIndex":5}]},{"id":9239498,"name":"CVDisplayLink","threadState":{"x":[{"value":260},{"value":0},{"value":0},{"value":0},{"value":0},{"value":65704},{"value":0},{"value":15649000},{"value":309274881},{"value":0},{"value":0},{"value":2},{"value":2},{"value":0},{"value":0},{"value":0},{"value":305},{"value":8755286160},{"value":0},{"value":37292703800},{"value":37292703864},{"value":1},{"value":15649000},{"value":0},{"value":0},{"value":309274881},{"value":309275136},{"value":9729577707445},{"value":0}],"flavor":"ARM_THREAD_STATE64","lr":{"value":6910058760},"cpsr":{"value":2684358656},"fp":{"value":6142913968},"sp":{"value":6142913824},"esr":{"value":1442840704,"description":"(Syscall)"},"pc":{"value":6909797624},"far":{"value":0}},"frames":[{"imageOffset":17656,"symbol":"__psynch_cvwait","symbolLocation":8,"imageIndex":14},{"imageOffset":28936,"symbol":"_pthread_cond_wait","symbolLocation":1028,"imageIndex":5},{"imageOffset":15164,"symbol":"CVDisplayLink::waitUntil(unsigned long long)","symbolLocation":336,"imageIndex":15},{"imageOffset":11300,"symbol":"CVDisplayLink::runIOThread()","symbolLocation":500,"imageIndex":15},{"imageOffset":27656,"symbol":"_pthread_start","symbolLocation":136,"imageIndex":5},{"imageOffset":7080,"symbol":"thread_start","symbolLocation":8,"imageIndex":5}]},{"id":9254012,"frames":[],"threadState":{"x":[{"value":6139473920},{"value":8663},{"value":6138937344},{"value":0},{"value":409604},{"value":18446744073709551615},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0}],"flavor":"ARM_THREAD_STATE64","lr":{"value":0},"cpsr":{"value":4096},"fp":{"value":0},"sp":{"value":6139473920},"esr":{"value":1442840704,"description":"(Syscall)"},"pc":{"value":6910036884},"far":{"value":0}}},{"id":9259508,"frames":[],"threadState":{"x":[{"value":6140047360},{"value":51719},{"value":6139510784},{"value":0},{"value":409604},{"value":18446744073709551615},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0}],"flavor":"ARM_THREAD_STATE64","lr":{"value":0},"cpsr":{"value":4096},"fp":{"value":0},"sp":{"value":6140047360},"esr":{"value":1442840704,"description":"(Syscall)"},"pc":{"value":6910036884},"far":{"value":0}}},{"id":9298802,"frames":[],"threadState":{"x":[{"value":6138900480},{"value":53055},{"value":6138363904},{"value":0},{"value":409604},{"value":18446744073709551615},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0}],"flavor":"ARM_THREAD_STATE64","lr":{"value":0},"cpsr":{"value":4096},"fp":{"value":0},"sp":{"value":6138900480},"esr":{"value":1442840704,"description":"(Syscall)"},"pc":{"value":6910036884},"far":{"value":0}}},{"id":9321325,"threadState":{"x":[{"value":268451845},{"value":21592279046},{"value":8589934592},{"value":385185552007168},{"value":0},{"value":385185552007168},{"value":2},{"value":4294967295},{"value":0},{"value":17179869184},{"value":0},{"value":2},{"value":0},{"value":0},{"value":89683},{"value":0},{"value":18446744073709551569},{"value":8755288032},{"value":0},{"value":4294967295},{"value":2},{"value":385185552007168},{"value":0},{"value":385185552007168},{"value":6141189848},{"value":8589934592},{"value":21592279046},{"value":18446744073709550527},{"value":4412409862}],"flavor":"ARM_THREAD_STATE64","lr":{"value":6909857832},"cpsr":{"value":4096},"fp":{"value":6141189696},"sp":{"value":6141189616},"esr":{"value":1442840704,"description":"(Syscall)"},"pc":{"value":6909783092},"far":{"value":0}},"queue":"com.apple.root.user-interactive-qos","frames":[{"imageOffset":3124,"symbol":"mach_msg2_trap","symbolLocation":8,"imageIndex":14},{"imageOffset":77864,"symbol":"mach_msg2_internal","symbolLocation":76,"imageIndex":14},{"imageOffset":39308,"symbol":"mach_msg_overwrite","symbolLocation":484,"imageIndex":14},{"imageOffset":4020,"symbol":"mach_msg","symbolLocation":24,"imageIndex":14},{"imageOffset":392080,"symbol":"__CFRunLoopServiceMachPort","symbolLocation":160,"imageIndex":9},{"imageOffset":386280,"symbol":"__CFRunLoopRun","symbolLocation":1188,"imageIndex":9},{"imageOffset":1147740,"symbol":"_CFRunLoopRunSpecificWithOptions","symbolLocation":532,"imageIndex":9},{"imageOffset":10784592,"symbol":"-[NSRunLoop(NSRunLoop) runMode:beforeDate:]","symbolLocation":212,"imageIndex":16},{"imageOffset":5613592,"symbol":"-[NSAnimation _runBlocking]","symbolLocation":412,"imageIndex":11},{"imageOffset":7004,"symbol":"_dispatch_call_block_and_release","symbolLocation":32,"imageIndex":17},{"imageOffset":113348,"symbol":"_dispatch_client_callout","symbolLocation":16,"imageIndex":17},{"imageOffset":231916,"symbol":"<deduplicated_symbol>","symbolLocation":32,"imageIndex":17},{"imageOffset":82236,"symbol":"_dispatch_root_queue_drain","symbolLocation":736,"imageIndex":17},{"imageOffset":83844,"symbol":"_dispatch_worker_thread2","symbolLocation":180,"imageIndex":17},{"imageOffset":11792,"symbol":"_pthread_wqthread","symbolLocation":232,"imageIndex":5},{"imageOffset":7068,"symbol":"start_wqthread","symbolLocation":8,"imageIndex":5}]},{"id":9417599,"frames":[],"threadState":{"x":[{"value":6144061440},{"value":119939},{"value":6143524864},{"value":0},{"value":409604},{"value":18446744073709551615},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0}],"flavor":"ARM_THREAD_STATE64","lr":{"value":0},"cpsr":{"value":4096},"fp":{"value":0},"sp":{"value":6144061440},"esr":{"value":1442840704,"description":"(Syscall)"},"pc":{"value":6910036884},"far":{"value":0}}},{"id":9418718,"frames":[],"threadState":{"x":[{"value":6140620800},{"value":165463},{"value":6140084224},{"value":0},{"value":409602},{"value":18446744073709551615},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0}],"flavor":"ARM_THREAD_STATE64","lr":{"value":0},"cpsr":{"value":4096},"fp":{"value":0},"sp":{"value":6140620800},"esr":{"value":1442840704,"description":"(Syscall)"},"pc":{"value":6910036884},"far":{"value":0}}}],
+  "usedImages" : [
+  {
+    "source" : "P",
+    "arch" : "arm64",
+    "base" : 4328538112,
+    "CFBundleShortVersionString" : "1.0",
+    "CFBundleIdentifier" : "com.rbaumier.Zaplr",
+    "size" : 16384,
+    "uuid" : "b8707709-04b1-3948-816a-05f46c0cba41",
+    "path" : "\/Applications\/ZAPLR.app\/Contents\/MacOS\/ZAPLR",
+    "name" : "ZAPLR",
+    "CFBundleVersion" : "1"
+  },
+  {
+    "source" : "P",
+    "arch" : "arm64",
+    "base" : 4330110976,
+    "size" : 540672,
+    "uuid" : "f8bdc724-f3d9-38af-9a36-1dd83d354a4c",
+    "path" : "\/Applications\/ZAPLR.app\/Contents\/MacOS\/ZAPLR.debug.dylib",
+    "name" : "ZAPLR.debug.dylib"
+  },
+  {
+    "source" : "P",
+    "arch" : "arm64",
+    "base" : 4329062400,
+    "size" : 294912,
+    "uuid" : "b58e6dd8-1522-336b-aafc-b71a20cdc3fb",
+    "path" : "\/Applications\/ZAPLR.app\/Contents\/Frameworks\/libzaplr_ax.dylib",
+    "name" : "libzaplr_ax.dylib"
+  },
+  {
+    "source" : "P",
+    "arch" : "arm64e",
+    "base" : 4491853824,
+    "CFBundleShortVersionString" : "341.8.3",
+    "CFBundleIdentifier" : "com.apple.AGXMetalG13X",
+    "size" : 7651328,
+    "uuid" : "197a3fc5-364c-3d93-ab0d-a793110f4f40",
+    "path" : "\/System\/Library\/Extensions\/AGXMetalG13X.bundle\/Contents\/MacOS\/AGXMetalG13X",
+    "name" : "AGXMetalG13X",
+    "CFBundleVersion" : "341.8.3"
+  },
+  {
+    "source" : "P",
+    "arch" : "arm64e",
+    "base" : 4472766464,
+    "size" : 49152,
+    "uuid" : "f8bd9069-8c4f-37ea-af9a-2b1060f54e4f",
+    "path" : "\/usr\/lib\/libobjc-trampolines.dylib",
+    "name" : "libobjc-trampolines.dylib"
+  },
+  {
+    "source" : "P",
+    "arch" : "arm64e",
+    "base" : 6910029824,
+    "size" : 51900,
+    "uuid" : "f37b8a66-9bab-32a0-b222-76d650a69d19",
+    "path" : "\/usr\/lib\/system\/libsystem_pthread.dylib",
+    "name" : "libsystem_pthread.dylib"
+  },
+  {
+    "source" : "P",
+    "arch" : "arm64e",
+    "base" : 9766694912,
+    "CFBundleShortVersionString" : "7.1.9.1.402",
+    "CFBundleIdentifier" : "com.apple.SwiftUICore",
+    "size" : 16148096,
+    "uuid" : "23754907-f013-373c-bdd2-6d12ad10712d",
+    "path" : "\/System\/Library\/Frameworks\/SwiftUICore.framework\/Versions\/A\/SwiftUICore",
+    "name" : "SwiftUICore",
+    "CFBundleVersion" : "7.1.9.1.402"
+  },
+  {
+    "source" : "P",
+    "arch" : "arm64e",
+    "base" : 7803256832,
+    "CFBundleShortVersionString" : "7.0.80",
+    "CFBundleIdentifier" : "com.apple.AttributeGraph",
+    "size" : 291136,
+    "uuid" : "9b8032f5-84ed-3fcf-b345-9d33bd215698",
+    "path" : "\/System\/Library\/PrivateFrameworks\/AttributeGraph.framework\/Versions\/A\/AttributeGraph",
+    "name" : "AttributeGraph",
+    "CFBundleVersion" : "7.0.80"
+  },
+  {
+    "source" : "P",
+    "arch" : "arm64e",
+    "base" : 7778885632,
+    "CFBundleShortVersionString" : "7.1.9.1.402",
+    "CFBundleIdentifier" : "com.apple.SwiftUI",
+    "size" : 24369088,
+    "uuid" : "da9e4197-4d0f-32b1-9fbe-faeec326264a",
+    "path" : "\/System\/Library\/Frameworks\/SwiftUI.framework\/Versions\/A\/SwiftUI",
+    "name" : "SwiftUI",
+    "CFBundleVersion" : "7.1.9.1.402"
+  },
+  {
+    "source" : "P",
+    "arch" : "arm64e",
+    "base" : 6910316544,
+    "CFBundleShortVersionString" : "6.9",
+    "CFBundleIdentifier" : "com.apple.CoreFoundation",
+    "size" : 5532160,
+    "uuid" : "099242ab-6fac-3cc4-8474-706973d74189",
+    "path" : "\/System\/Library\/Frameworks\/CoreFoundation.framework\/Versions\/A\/CoreFoundation",
+    "name" : "CoreFoundation",
+    "CFBundleVersion" : "4107"
+  },
+  {
+    "source" : "P",
+    "arch" : "arm64e",
+    "base" : 7122083840,
+    "CFBundleShortVersionString" : "2.1.1",
+    "CFBundleIdentifier" : "com.apple.HIToolbox",
+    "size" : 3155968,
+    "uuid" : "0408b8dc-048c-3886-aa1e-44fbd70e9736",
+    "path" : "\/System\/Library\/Frameworks\/Carbon.framework\/Versions\/A\/Frameworks\/HIToolbox.framework\/Versions\/A\/HIToolbox",
+    "name" : "HIToolbox"
+  },
+  {
+    "source" : "P",
+    "arch" : "arm64e",
+    "base" : 6981840896,
+    "CFBundleShortVersionString" : "6.9",
+    "CFBundleIdentifier" : "com.apple.AppKit",
+    "size" : 24178208,
+    "uuid" : "a18398f6-1995-39a5-b10e-433cb50a5429",
+    "path" : "\/System\/Library\/Frameworks\/AppKit.framework\/Versions\/C\/AppKit",
+    "name" : "AppKit",
+    "CFBundleVersion" : "2685.20.110.3"
+  },
+  {
+    "source" : "P",
+    "arch" : "arm64e",
+    "base" : 6906056704,
+    "size" : 651112,
+    "uuid" : "0b370235-e5de-3f28-b9a1-fb3dad42b317",
+    "path" : "\/usr\/lib\/dyld",
+    "name" : "dyld"
+  },
+  {
+    "size" : 0,
+    "source" : "A",
+    "base" : 0,
+    "uuid" : "00000000-0000-0000-0000-000000000000"
+  },
+  {
+    "source" : "P",
+    "arch" : "arm64e",
+    "base" : 6909779968,
+    "size" : 246960,
+    "uuid" : "5e7de3d9-6e8a-3cd7-aa53-523e7e474157",
+    "path" : "\/usr\/lib\/system\/libsystem_kernel.dylib",
+    "name" : "libsystem_kernel.dylib"
+  },
+  {
+    "source" : "P",
+    "arch" : "arm64e",
+    "base" : 7083794432,
+    "CFBundleShortVersionString" : "1.8",
+    "CFBundleIdentifier" : "com.apple.CoreVideo",
+    "size" : 538784,
+    "uuid" : "2b71a38f-4387-323c-ac2f-5065b9044475",
+    "path" : "\/System\/Library\/Frameworks\/CoreVideo.framework\/Versions\/A\/CoreVideo",
+    "name" : "CoreVideo",
+    "CFBundleVersion" : "726.1"
+  },
+  {
+    "source" : "P",
+    "arch" : "arm64e",
+    "base" : 6935797760,
+    "CFBundleShortVersionString" : "6.9",
+    "CFBundleIdentifier" : "com.apple.Foundation",
+    "size" : 16309344,
+    "uuid" : "1c92a5f9-aed4-3270-b6bc-d5b5a38e990a",
+    "path" : "\/System\/Library\/Frameworks\/Foundation.framework\/Versions\/C\/Foundation",
+    "name" : "Foundation",
+    "CFBundleVersion" : "4107"
+  },
+  {
+    "source" : "P",
+    "arch" : "arm64e",
+    "base" : 6908227584,
+    "size" : 290464,
+    "uuid" : "57fb5b7e-54d3-3c19-aa16-2c6470fed988",
+    "path" : "\/usr\/lib\/system\/libdispatch.dylib",
+    "name" : "libdispatch.dylib"
+  }
+],
+  "sharedCache" : {
+  "base" : 6904971264,
+  "size" : 5585453056,
+  "uuid" : "d6964fd6-816a-39a1-88ec-49cb87145dd1"
+},
+  "vmSummary" : "ReadOnly portion of Libraries: Total=1.7G resident=0K(0%) swapped_out_or_unallocated=1.7G(100%)\nWritable regions: Total=164.6M written=1138K(1%) resident=626K(0%) swapped_out=512K(0%) unallocated=163.5M(99%)\n\n                                VIRTUAL   REGION \nREGION TYPE                        SIZE    COUNT (non-coalesced) \n===========                     =======  ======= \nAccelerate framework               128K        1 \nActivity Tracing                   256K        1 \nAttributeGraph Data               1024K        1 \nCG image                            32K        2 \nColorSync                           32K        2 \nCoreAnimation                      640K       38 \nCoreGraphics                        96K        6 \nFoundation                         144K        3 \nImage IO                            96K        6 \nKernel Alloc Once                   32K        1 \nMALLOC                           145.4M       31 \nMALLOC guard page                 3456K        4 \nSTACK GUARD                       56.1M        9 \nStack                             12.2M        9 \nVM_ALLOCATE                       3248K       12 \n__AUTH                            5674K      631 \n__AUTH_CONST                      87.0M     1011 \n__CTF                               824        1 \n__DATA                            29.4M      963 \n__DATA_CONST                      32.4M     1021 \n__DATA_DIRTY                      8763K      875 \n__FONT_DATA                        2352        1 \n__INFO_FILTER                         8        1 \n__LINKEDIT                       595.1M        6 \n__LLVM_COV                          16K        1 \n__OBJC_RO                         78.2M        1 \n__OBJC_RW                         2566K        1 \n__TEXT                             1.2G     1043 \n__TPRO_CONST                       128K        2 \ndyld private memory                128K        1 \nmapped file                      486.4M       43 \npage table in kernel               626K        1 \nshared memory                     2016K       18 \n===========                     =======  ======= \nTOTAL                              2.7G     5747 \n",
+  "legacyInfo" : {
+  "threadTriggered" : {
+    "queue" : "com.apple.main-thread"
+  }
+},
+  "logWritingSignature" : "9c24d0601bed7b62431421cb3c242f07af056d26",
+  "trialInfo" : {
+  "rollouts" : [
+    {
+      "rolloutId" : "6761d0c9df60af01adb250fb",
+      "factorPackIds" : [
+
+      ],
+      "deploymentId" : 250000008
+    },
+    {
+      "rolloutId" : "644114de41e7236e6177f9bd",
+      "factorPackIds" : [
+
+      ],
+      "deploymentId" : 250000010
+    }
+  ],
+  "experiments" : [
+
+  ]
+}
+}
+
+

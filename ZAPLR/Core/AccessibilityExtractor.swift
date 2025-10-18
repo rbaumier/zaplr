@@ -298,8 +298,21 @@ class AccessibilityExtractor {
             return []
         }
 
-        // Get role
-        guard let role = getAttribute(element: element, attribute: kAXRoleAttribute) as? String else {
+        // MEGA-BATCH OPTIMIZATION: Fetch ALL attributes in ONE IPC call
+        // This reduces IPC calls from 3 per element to 1 per element (3x faster!)
+        // Cost of IPC roundtrip >> cost of fetching extra attributes
+        let attrs = getAttributes(element: element, attributes: [
+            kAXRoleAttribute,
+            kAXChildrenAttribute,
+            kAXTitleAttribute,
+            kAXValueAttribute,
+            kAXPositionAttribute,
+            kAXSizeAttribute,
+            kAXHiddenAttribute
+        ])
+
+        // Extract role from batched attributes
+        guard let role = attrs[kAXRoleAttribute] as? String else {
             return []
         }
 
@@ -358,49 +371,43 @@ class AccessibilityExtractor {
             return elements
         }
 
-        // Check if element is clickable
+        // Check if element is clickable (using role already fetched above)
         let clickableRoles = ["AXButton", "AXLink", "AXMenuItem", "AXPopUpButton",
                               "AXCheckBox", "AXRadioButton", "AXTextField", "AXTextArea",
                               "AXRow", "AXStaticText"]
 
         if clickableRoles.contains(role) {
-            // OPTIMIZATION: Batch all attribute retrieval in single IPC call (4x faster)
-            let attrs = getAttributes(element: element, attributes: [
-                kAXTitleAttribute,
-                kAXValueAttribute,
-                kAXPositionAttribute,
-                kAXSizeAttribute,
-                kAXHiddenAttribute  // Check visibility too
-            ])
+            // All attributes already fetched in the mega-batch above!
+            // No additional IPC call needed here
 
             // Check if element is hidden - skip early
             if let hidden = attrs[kAXHiddenAttribute] as? Bool, hidden {
-                return []  // Skip hidden elements entirely
-            }
-
-            // Try title first, then value (Finder uses value for file names)
-            var title = attrs[kAXTitleAttribute] as? String
-            if title == nil || title?.isEmpty == true {
-                title = attrs[kAXValueAttribute] as? String
-            }
-
-            if let title = title, !title.isEmpty {
-                var point = CGPoint.zero
-                var rectSize = CGSize.zero
-
-                if let position = attrs[kAXPositionAttribute] {
-                    AXValueGetValue(position as! AXValue, .cgPoint, &point)
+                // Don't return yet - we still need to recurse on children
+            } else {
+                // Try title first, then value (Finder uses value for file names)
+                var title = attrs[kAXTitleAttribute] as? String
+                if title == nil || title?.isEmpty == true {
+                    title = attrs[kAXValueAttribute] as? String
                 }
 
-                if let size = attrs[kAXSizeAttribute] {
-                    AXValueGetValue(size as! AXValue, .cgSize, &rectSize)
-                }
+                if let title = title, !title.isEmpty {
+                    var point = CGPoint.zero
+                    var rectSize = CGSize.zero
 
-                let frame = CGRect(origin: point, size: rectSize)
+                    if let position = attrs[kAXPositionAttribute] {
+                        AXValueGetValue(position as! AXValue, .cgPoint, &point)
+                    }
 
-                // Only add elements that are visible (have non-zero size and non-empty title)
-                if frame.width > 0 && frame.height > 0 {
-                    elements.append(UIElement(title: title, role: role, frame: frame, axElement: element))
+                    if let size = attrs[kAXSizeAttribute] {
+                        AXValueGetValue(size as! AXValue, .cgSize, &rectSize)
+                    }
+
+                    let frame = CGRect(origin: point, size: rectSize)
+
+                    // Only add elements that are visible (have non-zero size and non-empty title)
+                    if frame.width > 0 && frame.height > 0 {
+                        elements.append(UIElement(title: title, role: role, frame: frame, axElement: element))
+                    }
                 }
             }
         }
@@ -410,8 +417,8 @@ class AccessibilityExtractor {
             return elements
         }
 
-        // Recursively get children
-        if let children = getAttribute(element: element, attribute: kAXChildrenAttribute) as? [AXUIElement] {
+        // Recursively get children (already fetched in mega-batch above!)
+        if let children = attrs[kAXChildrenAttribute] as? [AXUIElement] {
             for child in children {
                 if Date().timeIntervalSince(startTime) > timeout {
                     break

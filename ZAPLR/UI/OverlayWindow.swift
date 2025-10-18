@@ -43,6 +43,7 @@ class OverlayWindowController: NSObject, ObservableObject {
     @Published var selectedIndex: Int = 0
     @Published var currentError: AccessibilityError?
     @Published var isVisible: Bool = false
+    @Published var isLoading: Bool = false
 
     private let extractor = AccessibilityExtractor()
     private let matcher = FuzzyMatcher()
@@ -107,6 +108,8 @@ class OverlayWindowController: NSObject, ObservableObject {
         if isVisible {
             debugLog("   → Rescan path (already visible)")
             searchQuery = ""
+            isLoading = true
+            results = []
 
             // Force a fresh extraction (bypass cache)
             extractor.invalidateCache()
@@ -124,16 +127,16 @@ class OverlayWindowController: NSObject, ObservableObject {
             Task {
                 let result = await extractor.extractElements(targetApp: targetForRescan)
 
-                switch result {
-                case .success(let elements):
-                    await MainActor.run {
+                await MainActor.run {
+                    isLoading = false
+
+                    switch result {
+                    case .success(let elements):
                         self.currentError = nil
                         self.allElements = elements
                         debugLog("🔄 Rescanned: \(elements.count) elements found from \(targetForRescan?.bundleIdentifier ?? "unknown")")
                         self.updateResults()
-                    }
-                case .failure(let error):
-                    await MainActor.run {
+                    case .failure(let error):
                         self.currentError = error
                     }
                 }
@@ -147,7 +150,13 @@ class OverlayWindowController: NSObject, ObservableObject {
         // Store the target app for future rescans
         currentTargetApp = targetApp
 
-        PerformanceProfiler.shared.start("4b_window_setup")
+        PerformanceProfiler.shared.start("4b_window_show_instant")
+
+        // INSTANT: Set loading state and clear previous data
+        isLoading = true
+        searchQuery = ""
+        results = []
+
         if window == nil {
             createWindow()
         }
@@ -155,7 +164,7 @@ class OverlayWindowController: NSObject, ObservableObject {
         // Center window on screen
         centerWindow()
 
-        // Show window immediately (even if loading)
+        // Show window immediately with loading state
         window?.makeKeyAndOrderFront(nil)
 
         // DON'T activate Zaplr - keep target app in focus so keyboard events work
@@ -163,34 +172,33 @@ class OverlayWindowController: NSObject, ObservableObject {
 
         // Install click outside monitor to close overlay
         installClickOutsideMonitor()
-        PerformanceProfiler.shared.end("4b_window_setup")
 
-        PerformanceProfiler.shared.start("4c_extraction_task")
-        // Extract elements
+        PerformanceProfiler.shared.end("4b_window_show_instant")
+        debugLog("⚡ Overlay shown instantly (loading state)")
+
+        // ASYNC: Extract elements in background
         Task {
             PerformanceProfiler.shared.start("5_extraction_async")
             let result = await extractor.extractElements(targetApp: targetApp)
             PerformanceProfiler.shared.end("5_extraction_async")
 
             PerformanceProfiler.shared.start("6_ui_update")
-            switch result {
-            case .success(let elements):
-                await MainActor.run {
+            await MainActor.run {
+                isLoading = false
+
+                switch result {
+                case .success(let elements):
                     self.currentError = nil
                     self.allElements = elements
                     print("Extracted \(elements.count) elements")
                     self.updateResults()
-                }
-            case .failure(let error):
-                await MainActor.run {
+                case .failure(let error):
                     self.currentError = error
                 }
             }
             PerformanceProfiler.shared.end("6_ui_update")
 
-            PerformanceProfiler.shared.end("4c_extraction_task")
             PerformanceProfiler.shared.end("4_overlay_show_total")
-
             debugLog(PerformanceProfiler.shared.report())
         }
     }
@@ -553,6 +561,16 @@ struct MainContentView: View {
                         controller.show()
                     }
                 )
+            } else if controller.isLoading {
+                // Loading state - show spinner
+                VStack(spacing: 12) {
+                    ProgressView()
+                        .scaleEffect(0.8)
+                    Text("Extracting elements...")
+                        .font(.system(size: 11))
+                        .foregroundColor(.secondary)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 SearchView(
                     searchQuery: $controller.searchQuery,

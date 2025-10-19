@@ -172,15 +172,8 @@ class OverlayWindowController: NSObject, ObservableObject {
         // Window already created by prewarmWindow() - just center and show it
         centerWindow()
 
-        // CRITICAL: Activate Zaplr first to ensure we receive keyboard events
-        // This must happen BEFORE makeKeyAndOrderFront to guarantee focus
-        debugLog("🎯 Activating Zaplr (frontmost before: \(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "nil"))")
-        NSApp.activate(ignoringOtherApps: true)
-        debugLog("🎯 Zaplr activated (frontmost now: \(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "nil"))")
-
-        // Then make window key - now guaranteed to receive keyboard input
+        // Show window without activating app
         window?.makeKeyAndOrderFront(nil)
-        debugLog("🪟 Window made key (isKeyWindow: \(window?.isKeyWindow ?? false), canBecomeKey: \(window?.canBecomeKey ?? false))")
 
         // Install click outside monitor to close overlay
         installClickOutsideMonitor()

@@ -34,54 +34,7 @@ struct SearchView: View {
             .padding(.horizontal, 20)  // Increased from 12 to 20
             .padding(.vertical, 12)
 
-            // Results list - BELOW search input (normal order)
-            if !results.isEmpty {
-                let limitedResults = Array(results.prefix(30))
-                // Normal order - index 0 (best match) at top
-                let rowHeight: CGFloat = 36
-                let padding: CGFloat = 8
-                let maxVisibleRows: CGFloat = 10
-                let actualRows = min(CGFloat(limitedResults.count), maxVisibleRows)
-                let listHeight = actualRows * rowHeight + padding * 2
-
-                ScrollViewReader { proxy in
-                    ScrollView {
-                        VStack(spacing: 4) {
-                            ForEach(Array(limitedResults.enumerated()), id: \.element.id) { index, result in
-                                ResultRow(
-                                    result: result,
-                                    isSelected: index == selectedIndex,
-                                    index: index
-                                )
-                                .frame(height: rowHeight)
-                                .onTapGesture {
-                                    onSelect(result)
-                                }
-                                .id(result.id)
-                            }
-                        }
-                        .padding(padding)
-                    }
-                    .frame(height: listHeight)
-                    .background(
-                        VisualEffectBlur(material: .hudWindow, blendingMode: .behindWindow)
-                    )
-                    .cornerRadius(8)
-                    .padding(.horizontal, 12)
-                    .padding(.bottom, 8)
-                    .onAppear {
-                        // Scroll to selected item when overlay opens
-                        if !results.isEmpty && selectedIndex < results.count {
-                            proxy.scrollTo(results[selectedIndex].id, anchor: .top)
-                        }
-                    }
-                    .onChange(of: selectedIndex) { newIndex in
-                        if !results.isEmpty && newIndex < results.count {
-                            proxy.scrollTo(results[newIndex].id, anchor: .center)
-                        }
-                    }
-                }
-            }
+            // Results list - HIDDEN (we only use visual labels on screen)
 
             Spacer()
         }

@@ -24,3 +24,10 @@ DerivedData/
 
 # macOS
 .DS_Store
+
+# Rust
+rust-extractor/target/
+*.profraw
+
+# Build artifacts
+ZAPLR/Frameworks/*.dylib

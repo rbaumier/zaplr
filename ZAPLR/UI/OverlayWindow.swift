@@ -282,17 +282,17 @@ class OverlayWindowController: NSObject, ObservableObject {
     func updateResults() {
         let startTime = CFAbsoluteTimeGetCurrent()
 
-        // With empty search: show ALL elements directly (no fuzzy matching), limited to 200
+        // With empty search: show ALL elements directly (no fuzzy matching), limited to 9
         if searchQuery.isEmpty {
-            debugLog("🔍 updateResults() - Empty query, showing up to 200 elements from \(allElements.count) total")
-            results = Array(allElements.prefix(200)).map { element in
+            debugLog("🔍 updateResults() - Empty query, showing up to 9 elements from \(allElements.count) total")
+            results = Array(allElements.prefix(9)).map { element in
                 SearchResult(element: element, score: 100, matchedIndices: [])
             }
         } else {
-            // Fuzzy matching when there's a search query, limited to 200
+            // Fuzzy matching when there's a search query, limited to 9
             let matchStart = CFAbsoluteTimeGetCurrent()
             let candidates = allElements.map { $0.searchableText }
-            let limit = 200
+            let limit = 9
             let matches = matcher.match(query: searchQuery, candidates: candidates, limit: limit)
             let matchTime = (CFAbsoluteTimeGetCurrent() - matchStart) * 1000
 
@@ -319,6 +319,7 @@ class OverlayWindowController: NSObject, ObservableObject {
         // Always reset selection to 0 (best match) when results change
         if !results.isEmpty {
             selectedIndex = 0
+            moveCursorToElement(results[selectedIndex].element)
         } else {
             selectedIndex = 0
         }
@@ -614,10 +615,20 @@ class OverlayWindowController: NSObject, ObservableObject {
         return false
     }
 
+    private func moveCursorToElement(_ element: UIElement) {
+        let centerPoint = CGPoint(
+            x: element.frame.origin.x + element.frame.width / 2,
+            y: element.frame.origin.y + element.frame.height / 2
+        )
+        CGWarpMouseCursorPosition(centerPoint)
+        debugLog("🖱️ Cursor moved to: \(centerPoint)")
+    }
+
     func moveSelection(by offset: Int) {
         guard !results.isEmpty else { return }
         selectedIndex = (selectedIndex + offset + results.count) % results.count
         updateHighlights()
+        moveCursorToElement(results[selectedIndex].element)
     }
 }
 

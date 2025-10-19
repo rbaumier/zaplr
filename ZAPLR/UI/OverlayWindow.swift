@@ -211,14 +211,42 @@ class OverlayWindowController: NSObject, ObservableObject {
     private func centerWindow() {
         guard let window = window, let screen = NSScreen.main else { return }
 
-        // Fixed overlay size - centered on screen
+        // Fixed overlay size - centered on target window or screen
         let overlayWidth: CGFloat = 600
         let overlayHeight: CGFloat = 500
 
-        let screenFrame = screen.visibleFrame
-        let x = screenFrame.midX - overlayWidth / 2
-        let y = screenFrame.midY - overlayHeight / 2
+        // Try to get the focused window frame from the target app
+        var targetFrame: CGRect? = nil
+        if let targetApp = currentTargetApp, let pid = targetApp.processIdentifier as pid_t? {
+            let app = AXUIElementCreateApplication(pid)
+            var focusedWindow: CFTypeRef?
+            let result = AXUIElementCopyAttributeValue(app, kAXFocusedWindowAttribute as CFString, &focusedWindow)
 
+            if result == .success, let window = focusedWindow {
+                var positionValue: CFTypeRef?
+                var sizeValue: CFTypeRef?
+
+                if AXUIElementCopyAttributeValue(window as! AXUIElement, kAXPositionAttribute as CFString, &positionValue) == .success,
+                   AXUIElementCopyAttributeValue(window as! AXUIElement, kAXSizeAttribute as CFString, &sizeValue) == .success {
+
+                    var position = CGPoint.zero
+                    var size = CGSize.zero
+
+                    if AXValueGetValue(positionValue as! AXValue, .cgPoint, &position),
+                       AXValueGetValue(sizeValue as! AXValue, .cgSize, &size) {
+                        targetFrame = CGRect(origin: position, size: size)
+                        debugLog("🎯 Target window frame: \(targetFrame!)")
+                    }
+                }
+            }
+        }
+
+        // Calculate center position
+        let referenceFrame = targetFrame ?? screen.visibleFrame
+        let x = referenceFrame.midX - overlayWidth / 2
+        let y = referenceFrame.midY - overlayHeight / 2
+
+        debugLog("📍 Centering overlay at (\(x), \(y)) - reference: \(targetFrame != nil ? "target window" : "screen")")
         window.setFrame(NSRect(x: x, y: y, width: overlayWidth, height: overlayHeight), display: true)
     }
 

@@ -10,6 +10,12 @@ struct SearchView: View {
     var onSelectWithModifiers: ((SearchResult, NSEvent.ModifierFlags) -> Void)?
     var onCancel: () -> Void
 
+    // Focus management
+    private enum Field: Hashable {
+        case searchInput
+    }
+    @FocusState private var focusedField: Field?
+
     var body: some View {
         VStack(spacing: 0) {
             // Search input - at TOP now (normal order)
@@ -26,6 +32,7 @@ struct SearchView: View {
                     }
                 }
             )
+            .focused($focusedField, equals: .searchInput)
             .frame(height: 44)
             .background(
                 VisualEffectBlur(material: .hudWindow, blendingMode: .behindWindow)
@@ -33,6 +40,10 @@ struct SearchView: View {
             .cornerRadius(8)
             .padding(.horizontal, 20)  // Increased from 12 to 20
             .padding(.vertical, 12)
+            .onAppear {
+                // Focus the search field when view appears
+                focusedField = .searchInput
+            }
 
             // Results list - HIDDEN (we only use visual labels on screen)
 
@@ -216,11 +227,7 @@ struct FocusableTextField: NSViewRepresentable {
         // This captures events BEFORE SwiftUI processes them
         context.coordinator.installEventMonitor(for: textField)
 
-        // Auto-focus when created
-        DispatchQueue.main.async {
-            textField.window?.makeFirstResponder(textField)
-        }
-
+        // Focus is now handled by @FocusState in SearchView
         return textField
     }
 

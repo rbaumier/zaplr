@@ -42,7 +42,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     let overlayController = OverlayWindowController()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        NSApp.setActivationPolicy(.accessory)
+        // Set to .regular to allow reliable keyboard focus
+        // LSUIElement in Info.plist prevents Dock icon
+        NSApp.setActivationPolicy(.regular)
 
         // Test Rust bridge connection
         let rustExtractor = RustExtractor()

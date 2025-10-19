@@ -172,7 +172,10 @@ class OverlayWindowController: NSObject, ObservableObject {
         // Window already created by prewarmWindow() - just center and show it
         centerWindow()
 
-        // Show window without activating app
+        // Activate app BEFORE showing window for reliable keyboard focus
+        NSApp.activate(ignoringOtherApps: true)
+
+        // Show window and make it key
         window?.makeKeyAndOrderFront(nil)
 
         // Install click outside monitor to close overlay

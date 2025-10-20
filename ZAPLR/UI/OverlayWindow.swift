@@ -313,10 +313,10 @@ class OverlayWindowController: NSObject, ObservableObject {
     func updateResults() {
         let startTime = CFAbsoluteTimeGetCurrent()
 
-        // With empty search: show ALL elements directly (no fuzzy matching), limited to 9
+        // With empty search: show ALL elements directly (no fuzzy matching, no limit)
         if searchQuery.isEmpty {
-            debugLog("🔍 updateResults() - Empty query, showing up to 9 elements from \(allElements.count) total")
-            results = Array(allElements.prefix(9)).map { element in
+            debugLog("🔍 updateResults() - Empty query, showing ALL \(allElements.count) elements")
+            results = allElements.map { element in
                 SearchResult(element: element, score: 100, matchedIndices: [])
             }
         } else {
@@ -679,15 +679,10 @@ struct MainContentView: View {
                     }
                 )
             } else if controller.isLoading {
-                // Loading state - show spinner
-                VStack(spacing: 12) {
-                    ProgressView()
-                        .scaleEffect(0.8)
-                    Text("Extracting elements...")
-                        .font(.system(size: 11))
-                        .foregroundColor(.secondary)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                // Loading state - show spinner only
+                ProgressView()
+                    .scaleEffect(0.8)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 SearchView(
                     searchQuery: $controller.searchQuery,

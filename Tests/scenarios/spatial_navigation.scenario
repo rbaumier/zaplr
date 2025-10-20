@@ -1,0 +1,30 @@
+# Spatial Navigation Test - Test arrow key navigation
+name: Spatial Navigation
+description: Tests navigating through results using arrow keys (up/down/left/right)
+
+# Open overlay
+hotkey
+wait 0.5
+verify_overlay_shown
+
+# Type to get multiple results
+type button
+wait 0.3
+
+# Navigate down
+press Down
+wait 0.2
+
+# Navigate down again
+press Down
+wait 0.2
+
+# Navigate up
+press Up
+wait 0.2
+
+# Select current element
+press Return
+wait 0.3
+
+verify_overlay_hidden

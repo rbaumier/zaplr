@@ -46,6 +46,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // LSUIElement in Info.plist prevents Dock icon
         NSApp.setActivationPolicy(.regular)
 
+        // Log app launch for testing
+        EventLogger.shared.log(.appLaunched)
+
         // Test Rust bridge connection
         let rustExtractor = RustExtractor()
         if rustExtractor.testConnection() {
@@ -64,6 +67,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         hotkeyManager.onHotkeyPressed = { [weak self] capturedApp in
+            EventLogger.shared.log(.hotkeyPressed)
             self?.showOverlay(targetApp: capturedApp)
         }
 
@@ -117,6 +121,15 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         debugLog("   Element: '\(element.title)' role: \(element.role)")
         debugLog("   clickType: \(clickType)")
         debugLog("   keepOpen: \(keepOpen)")
+
+        // Log element selection
+        let clickTypeString: String
+        switch clickType {
+        case .normal: clickTypeString = "normal"
+        case .cmdClick: clickTypeString = "cmdClick"
+        case .rightClick: clickTypeString = "rightClick"
+        }
+        EventLogger.shared.log(.elementSelected(title: element.title, clickType: clickTypeString, frame: element.frame))
 
         // Capture current target app BEFORE clicking
         let targetBeforeClick = overlayController.currentTargetApp
@@ -250,16 +263,36 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         // Arrow keys - spatial navigation
         if event.keyCode == 125 { // Down arrow
+            let fromIndex = overlayController.selectedIndex
             overlayController.moveSelectionSpatial(direction: .down)
+            let toIndex = overlayController.selectedIndex
+            if fromIndex != toIndex {
+                EventLogger.shared.log(.spatialNavigation(direction: "down", fromIndex: fromIndex, toIndex: toIndex))
+            }
             return nil
         } else if event.keyCode == 126 { // Up arrow
+            let fromIndex = overlayController.selectedIndex
             overlayController.moveSelectionSpatial(direction: .up)
+            let toIndex = overlayController.selectedIndex
+            if fromIndex != toIndex {
+                EventLogger.shared.log(.spatialNavigation(direction: "up", fromIndex: fromIndex, toIndex: toIndex))
+            }
             return nil
         } else if event.keyCode == 123 { // Left arrow
+            let fromIndex = overlayController.selectedIndex
             overlayController.moveSelectionSpatial(direction: .left)
+            let toIndex = overlayController.selectedIndex
+            if fromIndex != toIndex {
+                EventLogger.shared.log(.spatialNavigation(direction: "left", fromIndex: fromIndex, toIndex: toIndex))
+            }
             return nil
         } else if event.keyCode == 124 { // Right arrow
+            let fromIndex = overlayController.selectedIndex
             overlayController.moveSelectionSpatial(direction: .right)
+            let toIndex = overlayController.selectedIndex
+            if fromIndex != toIndex {
+                EventLogger.shared.log(.spatialNavigation(direction: "right", fromIndex: fromIndex, toIndex: toIndex))
+            }
             return nil
         }
 

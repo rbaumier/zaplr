@@ -27,6 +27,8 @@
 		B428ACCBC9FA40E1B70A1524 /* Shaders.metal in Sources */ = {isa = PBXBuildFile; fileRef = 6CBD95948DF6494FA66A4806 /* Shaders.metal */; };
 				E1999902000000000000001 /* PerformanceProfiler.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1999901000000000000001 /* PerformanceProfiler.swift */; };
 		9F8E7D6A5B4C3A2D1E0F8C7B /* SpatialNavigation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E7D6A5B4C3A2D1E0F8C7B9F /* SpatialNavigation.swift */; };
+				3A4A4615C3414EAE9FF97EFC /* TestEvent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79091697362E4FC6A83D8665 /* TestEvent.swift */; };
+		377157F883B844DBA1C9CE70 /* EventLogger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0603BCF8057C4D30AF64543E /* EventLogger.swift */; };
 		/* End PBXBuildFile section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -75,6 +77,8 @@
 		E1000018000000000000001 /* ZAPLRTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ZAPLRTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		E1999901000000000000001 /* PerformanceProfiler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PerformanceProfiler.swift; sourceTree = "<group>"; };
 		8E7D6A5B4C3A2D1E0F8C7B9F /* SpatialNavigation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpatialNavigation.swift; sourceTree = "<group>"; };
+				79091697362E4FC6A83D8665 /* TestEvent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TestEvent.swift; path = TestEvent.swift; sourceTree = "<group>"; };
+		0603BCF8057C4D30AF64543E /* EventLogger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = EventLogger.swift; path = EventLogger.swift; sourceTree = "<group>"; };
 		/* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -149,7 +153,9 @@
 				6DAB9A20FBA6F02CA1690B25 /* UIElement.swift */,
 				E1000016000000000000001 /* FuzzyMatcher.swift */,
 				8E7D6A5B4C3A2D1E0F8C7B9F /* SpatialNavigation.swift */,
-			);
+			
+				79091697362E4FC6A83D8665 /* TestEvent.swift */,
+				0603BCF8057C4D30AF64543E /* EventLogger.swift */,);
 			path = Core;
 			sourceTree = "<group>";
 		};
@@ -304,7 +310,9 @@
 				B428ACCBC9FA40E1B70A1524 /* Shaders.metal in Sources */,
 				E1999902000000000000001 /* PerformanceProfiler.swift in Sources */,
 				9F8E7D6A5B4C3A2D1E0F8C7B /* SpatialNavigation.swift in Sources */,
-			);
+			
+				3A4A4615C3414EAE9FF97EFC /* TestEvent.swift in Sources */,
+				377157F883B844DBA1C9CE70 /* EventLogger.swift in Sources */,);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		E1000024000000000000001 /* Sources */ = {

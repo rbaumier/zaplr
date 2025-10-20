@@ -79,6 +79,7 @@ class AccessibilityExtractor {
     func extractElements(targetApp: NSRunningApplication? = nil, timeout: TimeInterval = 0.5) async -> Result<[UIElement], AccessibilityError> {
         PerformanceProfiler.shared.start("5a_permission_check")
         guard checkAccessibilityPermission() else {
+            EventLogger.shared.log(.extractionFailed(error: "Permission denied"))
             return .failure(.permissionDenied)
         }
         PerformanceProfiler.shared.end("5a_permission_check")
@@ -86,6 +87,7 @@ class AccessibilityExtractor {
         PerformanceProfiler.shared.start("5b_app_resolution")
         // Use provided target app, or fall back to frontmost app
         guard let focusedApp = targetApp ?? NSWorkspace.shared.frontmostApplication else {
+            EventLogger.shared.log(.extractionFailed(error: "No focused app"))
             return .failure(.noFocusedApp)
         }
 
@@ -111,6 +113,9 @@ class AccessibilityExtractor {
 
         // Enhanced logging: Track target app for investigation
         debugLog("🎯 Target app: \(focusedApp.bundleIdentifier ?? "unknown") (\(focusedApp.localizedName ?? "Unknown"))")
+
+        // Log extraction start
+        EventLogger.shared.log(.extractionStarted(targetApp: focusedApp.bundleIdentifier ?? "unknown"))
 
         PerformanceProfiler.shared.start("5c_cache_lookup")
         // Check cache
@@ -251,6 +256,9 @@ class AccessibilityExtractor {
 
         let extractTime = (CFAbsoluteTimeGetCurrent() - extractStart) * 1000
         debugLog("⏱️ Extraction complete: \(elements.count) elements in \(String(format: "%.1f", extractTime))ms")
+
+        // Log extraction completion
+        EventLogger.shared.log(.extractionCompleted(elementsCount: elements.count, duration: extractTime / 1000.0))
 
         return .success(elements)
     }

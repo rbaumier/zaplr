@@ -1,0 +1,18 @@
+# Escape Key Test - Test closing overlay with Escape
+name: Escape Close
+description: Tests that pressing Escape closes the overlay
+
+# Open overlay
+hotkey
+wait 0.5
+verify_overlay_shown
+
+# Type something
+type test
+wait 0.2
+
+# Close with Escape
+press Escape
+wait 0.3
+
+verify_overlay_hidden

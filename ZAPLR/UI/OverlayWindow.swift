@@ -200,6 +200,11 @@ class OverlayWindowController: NSObject, ObservableObject {
                     self.allElements = elements
                     print("Extracted \(elements.count) elements")
                     self.updateResults()
+
+                    // Log overlay shown event with target app and element count
+                    let targetBundleID = self.currentTargetApp?.bundleIdentifier ?? "unknown"
+                    EventLogger.shared.log(.overlayShown(targetApp: targetBundleID, elementsCount: elements.count))
+
                 case .failure(let error):
                     self.currentError = error
                 }
@@ -292,6 +297,9 @@ class OverlayWindowController: NSObject, ObservableObject {
     }
 
     func hide() {
+        // Log overlay hidden event (reason needs to be determined by caller context)
+        EventLogger.shared.log(.overlayHidden(reason: "manual"))
+
         isVisible = false
         window?.orderOut(nil)
         highlightRenderer.hide()
@@ -381,6 +389,9 @@ class OverlayWindowController: NSObject, ObservableObject {
 
         let totalTime = (CFAbsoluteTimeGetCurrent() - startTime) * 1000
         debugLog("⏱️ updateResults() total: \(String(format: "%.1f", totalTime))ms")
+
+        // Log search query change event
+        EventLogger.shared.log(.searchQueryChanged(query: searchQuery, resultsCount: results.count))
 
         // Update highlights
         updateHighlights()
@@ -519,6 +530,9 @@ class OverlayWindowController: NSObject, ObservableObject {
         }
 
         debugLog("🔄 rescan() called - preserving search query: '\(searchQuery)'")
+
+        // Log rescan request
+        EventLogger.shared.log(.rescanRequested(preservedQuery: searchQuery))
 
         // Save current search query
         let savedQuery = searchQuery

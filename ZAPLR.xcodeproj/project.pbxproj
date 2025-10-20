@@ -26,6 +26,7 @@
 		E24B472BA2026CE2CDF4D694 /* UIElement.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DAB9A20FBA6F02CA1690B25 /* UIElement.swift */; };
 		B428ACCBC9FA40E1B70A1524 /* Shaders.metal in Sources */ = {isa = PBXBuildFile; fileRef = 6CBD95948DF6494FA66A4806 /* Shaders.metal */; };
 				E1999902000000000000001 /* PerformanceProfiler.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1999901000000000000001 /* PerformanceProfiler.swift */; };
+		9F8E7D6A5B4C3A2D1E0F8C7B /* SpatialNavigation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E7D6A5B4C3A2D1E0F8C7B9F /* SpatialNavigation.swift */; };
 		/* End PBXBuildFile section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -73,6 +74,7 @@
 		E1000016000000000000001 /* FuzzyMatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FuzzyMatcher.swift; sourceTree = "<group>"; };
 		E1000018000000000000001 /* ZAPLRTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ZAPLRTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		E1999901000000000000001 /* PerformanceProfiler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PerformanceProfiler.swift; sourceTree = "<group>"; };
+		8E7D6A5B4C3A2D1E0F8C7B9F /* SpatialNavigation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpatialNavigation.swift; sourceTree = "<group>"; };
 		/* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -146,6 +148,7 @@
 				D59B21768C825F07F918553C /* AccessibilityExtractor.swift */,
 				6DAB9A20FBA6F02CA1690B25 /* UIElement.swift */,
 				E1000016000000000000001 /* FuzzyMatcher.swift */,
+				8E7D6A5B4C3A2D1E0F8C7B9F /* SpatialNavigation.swift */,
 			);
 			path = Core;
 			sourceTree = "<group>";
@@ -300,6 +303,7 @@
 				8B9F3C4A1E5B4D89A3E7F209 /* ErrorView.swift in Sources */,
 				B428ACCBC9FA40E1B70A1524 /* Shaders.metal in Sources */,
 				E1999902000000000000001 /* PerformanceProfiler.swift in Sources */,
+				9F8E7D6A5B4C3A2D1E0F8C7B /* SpatialNavigation.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -346,10 +346,21 @@ class OverlayWindowController: NSObject, ObservableObject {
             }
         }
 
-        // Best match is at index 0 and should be selected by default
-        // Always reset selection to 0 (best match) when results change
+        // When no filter: select top-left element using spatial navigation
+        // When filtering: select best match (index 0)
         if !results.isEmpty {
-            selectedIndex = 0
+            if searchQuery.isEmpty {
+                // No filter: find top-left element (spatial navigation initial selection)
+                let elements = results.map { $0.element }
+                if let topLeftIndex = findNextElementIndex(from: elements, currentIndex: nil, in: .down) {
+                    selectedIndex = topLeftIndex
+                } else {
+                    selectedIndex = 0
+                }
+            } else {
+                // With filter: select best match
+                selectedIndex = 0
+            }
             moveCursorToElement(results[selectedIndex].element)
         } else {
             selectedIndex = 0
@@ -373,10 +384,11 @@ class OverlayWindowController: NSObject, ObservableObject {
         // When no filter: only show labels for icons, no highlights
         // When filtering: show highlights for all results
         if searchQuery.isEmpty {
-            // NO FILTER: Show ONLY labels for icons, no yellow borders
+            // NO FILTER: Show ONLY labels for icons, plus GREEN highlight for selected element
             for (index, result) in results.enumerated() {
                 let title = result.element.title
                 let checkStart = CFAbsoluteTimeGetCurrent()
+                let isSelected = index == selectedIndex
 
                 let isIcon: Bool
                 if let axElement = result.element.axElement {
@@ -391,7 +403,7 @@ class OverlayWindowController: NSObject, ObservableObject {
                 iconCheckTime += (CFAbsoluteTimeGetCurrent() - checkStart) * 1000
 
                 if isIcon {
-                    // Icon: create label-only highlight (no visible border)
+                    // Icon: create label-only highlight
                     let label: String
                     if index < 9 {
                         label = "⌘\(index + 1)"
@@ -400,18 +412,34 @@ class OverlayWindowController: NSObject, ObservableObject {
                         label = title.count > 30 ? String(title.prefix(30)) + "..." : title
                     }
 
-                    highlights.append(HighlightRenderer.Highlight(
-                        frame: result.element.frame,
-                        red: 1.0,
-                        green: 0.8,
-                        blue: 0.0,
-                        alpha: 0.0,  // Invisible border
-                        lineWidth: 0.0,  // No border
-                        connectionStart: .zero,
-                        connectionEnd: .zero,
-                        label: label,
-                        fillAlpha: 0.0  // No fill
-                    ))
+                    // If selected: show green border + fill, otherwise invisible
+                    if isSelected {
+                        highlights.append(HighlightRenderer.Highlight(
+                            frame: result.element.frame,
+                            red: 0.0,
+                            green: 1.0,
+                            blue: 0.0,
+                            alpha: 0.9,  // Green border
+                            lineWidth: 3.0,  // Thicker border for selected
+                            connectionStart: .zero,
+                            connectionEnd: .zero,
+                            label: label,
+                            fillAlpha: 0.2  // Green fill
+                        ))
+                    } else {
+                        highlights.append(HighlightRenderer.Highlight(
+                            frame: result.element.frame,
+                            red: 1.0,
+                            green: 0.8,
+                            blue: 0.0,
+                            alpha: 0.0,  // Invisible border
+                            lineWidth: 0.0,  // No border
+                            connectionStart: .zero,
+                            connectionEnd: .zero,
+                            label: label,
+                            fillAlpha: 0.0  // No fill
+                        ))
+                    }
                 }
                 // Elements with visible text: skip completely (no highlight, no label)
             }

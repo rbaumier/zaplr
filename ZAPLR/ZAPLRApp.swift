@@ -260,42 +260,16 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // Note: Return key (with/without modifiers) is now handled by FocusableTextField
         // in SearchView.swift via the onSubmitWithModifiers callback
 
-        // Cmd+1 through Cmd+9, then Cmd+A through Cmd+Z
+        // Cmd+1 through Cmd+9 shortcuts for quick selection
+        // Only intercept Cmd+number keys, let other Cmd shortcuts (Cmd+V, Cmd+C, etc.) pass through
         if event.modifierFlags.contains(.command) {
-            let keyMap: [UInt16: Int] = [
-                // Numbers 1-9
+            // Only handle Cmd+1 through Cmd+9 (number keys)
+            let numberKeyMap: [UInt16: Int] = [
                 18: 0, 19: 1, 20: 2, 21: 3, 23: 4,
-                22: 5, 26: 6, 28: 7, 25: 8,
-                // Letters A-Z (starting at index 9)
-                0: 9,   // A
-                11: 10,  // B
-                8: 11,   // C
-                2: 12,   // D
-                14: 13,  // E
-                3: 14,   // F
-                5: 15,   // G
-                4: 16,   // H
-                34: 17,  // I
-                38: 18,  // J
-                40: 19,  // K
-                37: 20,  // L
-                46: 21,  // M
-                45: 22,  // N
-                31: 23,  // O
-                35: 24,  // P
-                12: 25,  // Q
-                15: 26,  // R
-                1: 27,   // S
-                17: 28,  // T
-                32: 29,  // U
-                9: 30,   // V
-                13: 31,  // W
-                7: 32,   // X
-                16: 33,  // Y
-                6: 34    // Z
+                22: 5, 26: 6, 28: 7, 25: 8
             ]
 
-            if let index = keyMap[event.keyCode], index < overlayController.results.count {
+            if let index = numberKeyMap[event.keyCode], index < overlayController.results.count {
                 let result = overlayController.results[index]
                 let keepOpen = event.modifierFlags.contains(.shift)
                 overlayController.onElementSelected?(result.element, .normal, keepOpen)

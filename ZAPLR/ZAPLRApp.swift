@@ -248,12 +248,18 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // Only handle other keys if overlay has results
         guard overlayController.results.count > 0 else { return event }
 
-        // Arrow keys - normal navigation
-        if event.keyCode == 125 { // Down arrow key
-            overlayController.moveSelection(by: 1)  // Move down in list
+        // Arrow keys - spatial navigation
+        if event.keyCode == 125 { // Down arrow
+            overlayController.moveSelectionSpatial(direction: .down)
             return nil
-        } else if event.keyCode == 126 { // Up arrow key
-            overlayController.moveSelection(by: -1)  // Move up in list
+        } else if event.keyCode == 126 { // Up arrow
+            overlayController.moveSelectionSpatial(direction: .up)
+            return nil
+        } else if event.keyCode == 123 { // Left arrow
+            overlayController.moveSelectionSpatial(direction: .left)
+            return nil
+        } else if event.keyCode == 124 { // Right arrow
+            overlayController.moveSelectionSpatial(direction: .right)
             return nil
         }
 

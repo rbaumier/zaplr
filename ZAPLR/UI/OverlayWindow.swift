@@ -655,6 +655,30 @@ class OverlayWindowController: NSObject, ObservableObject {
         debugLog("🖱️ Cursor moved to: \(centerPoint)")
     }
 
+    /// Spatial navigation using 2D position
+    func moveSelectionSpatial(direction: NavigationDirection) {
+        guard !results.isEmpty else { return }
+
+        // Extract just the elements from results
+        let elements = results.map { $0.element }
+
+        // Find next index using spatial algorithm
+        if let nextIndex = findNextElementIndex(
+            from: elements,
+            currentIndex: selectedIndex,
+            in: direction
+        ) {
+            selectedIndex = nextIndex
+            updateHighlights()
+            moveCursorToElement(results[selectedIndex].element)
+
+            debugLog("🎯 Spatial nav \(direction): moved to index \(nextIndex)")
+        } else {
+            debugLog("⚠️ Spatial nav \(direction): no candidate found, staying at \(selectedIndex)")
+        }
+    }
+
+    /// Legacy linear navigation (kept for reference, can be removed later)
     func moveSelection(by offset: Int) {
         guard !results.isEmpty else { return }
         selectedIndex = (selectedIndex + offset + results.count) % results.count

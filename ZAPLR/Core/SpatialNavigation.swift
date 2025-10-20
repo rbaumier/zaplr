@@ -73,15 +73,56 @@ func findNextElementIndex(
 
         switch direction {
         case .down, .up:
+            // Vertical movement: distance along Y axis
             primaryAxisDistance = abs(currentElement.frame.midY - element.frame.midY)
-            secondaryAxisDistance = abs(currentElement.frame.midX - element.frame.midX)
+
+            // Horizontal alignment: check if rectangles overlap on X axis
+            let currentLeft = currentElement.frame.minX
+            let currentRight = currentElement.frame.maxX
+            let targetLeft = element.frame.minX
+            let targetRight = element.frame.maxX
+
+            // Calculate horizontal overlap
+            let overlapLeft = max(currentLeft, targetLeft)
+            let overlapRight = min(currentRight, targetRight)
+            let overlap = max(0, overlapRight - overlapLeft)
+
+            if overlap > 0 {
+                // Rectangles overlap: perfect alignment, distance = 0
+                secondaryAxisDistance = 0
+            } else {
+                // No overlap: distance between closest edges
+                secondaryAxisDistance = min(abs(currentRight - targetLeft), abs(targetRight - currentLeft))
+            }
+
         case .left, .right:
+            // Horizontal movement: distance along X axis
             primaryAxisDistance = abs(currentElement.frame.midX - element.frame.midX)
-            secondaryAxisDistance = abs(currentElement.frame.midY - element.frame.midY)
+
+            // Vertical alignment: check if rectangles overlap on Y axis
+            let currentTop = currentElement.frame.minY
+            let currentBottom = currentElement.frame.maxY
+            let targetTop = element.frame.minY
+            let targetBottom = element.frame.maxY
+
+            // Calculate vertical overlap
+            let overlapTop = max(currentTop, targetTop)
+            let overlapBottom = min(currentBottom, targetBottom)
+            let overlap = max(0, overlapBottom - overlapTop)
+
+            if overlap > 0 {
+                // Rectangles overlap: perfect alignment, distance = 0
+                secondaryAxisDistance = 0
+            } else {
+                // No overlap: distance between closest edges
+                secondaryAxisDistance = min(abs(currentBottom - targetTop), abs(targetBottom - currentTop))
+            }
         }
 
-        // Weighted score: alignment (2.5x) is more important than distance
-        let score = (primaryAxisDistance * 1.0) + (secondaryAxisDistance * 2.5)
+        // Weighted score: heavily prioritize alignment (10x for secondary axis)
+        // This ensures we move in clean lines (same row for left/right, same column for up/down)
+        // Only break alignment for much closer elements
+        let score = (primaryAxisDistance * 1.0) + (secondaryAxisDistance * 10.0)
 
         return (index: index, score: score)
     }

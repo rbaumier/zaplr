@@ -678,13 +678,6 @@ class OverlayWindowController: NSObject, ObservableObject {
         }
     }
 
-    /// Legacy linear navigation (kept for reference, can be removed later)
-    func moveSelection(by offset: Int) {
-        guard !results.isEmpty else { return }
-        selectedIndex = (selectedIndex + offset + results.count) % results.count
-        updateHighlights()
-        moveCursorToElement(results[selectedIndex].element)
-    }
 }
 
 struct MainContentView: View {

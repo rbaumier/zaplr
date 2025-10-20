@@ -310,15 +310,27 @@ class OverlayWindowController: NSObject, ObservableObject {
         // DON'T clear currentTargetApp - preserve it for next hotkey press
     }
 
+    // Helper function to check if an element is an icon (no visible text child)
+    private func isIconElement(_ element: UIElement) -> Bool {
+        if let axElement = element.axElement {
+            // Swift extraction - can check children
+            return !hasVisibleTextChildCached(element: axElement, matchingTitle: element.title)
+        } else {
+            // Rust extraction - assume icon if title is short (heuristic)
+            return element.title.count <= 3
+        }
+    }
+
     func updateResults() {
         let startTime = CFAbsoluteTimeGetCurrent()
 
-        // With empty search: show ALL elements directly (no fuzzy matching, no limit)
+        // With empty search: show ONLY ICONS (elements without visible text children)
         if searchQuery.isEmpty {
-            debugLog("🔍 updateResults() - Empty query, showing ALL \(allElements.count) elements")
-            results = allElements.map { element in
+            debugLog("🔍 updateResults() - Empty query, filtering icons from \(allElements.count) elements")
+            results = allElements.filter { isIconElement($0) }.map { element in
                 SearchResult(element: element, score: 100, matchedIndices: [])
             }
+            debugLog("🔍 updateResults() - Found \(results.count) icons")
         } else {
             // Fuzzy matching when there's a search query, limited to 9
             let matchStart = CFAbsoluteTimeGetCurrent()
@@ -354,6 +366,7 @@ class OverlayWindowController: NSObject, ObservableObject {
                 let elements = results.map { $0.element }
                 if let topLeftIndex = findNextElementIndex(from: elements, currentIndex: nil, in: .down) {
                     selectedIndex = topLeftIndex
+                    debugLog("🎯 Initial selection: index \(topLeftIndex), title: '\(results[topLeftIndex].element.title)', frame: \(results[topLeftIndex].element.frame)")
                 } else {
                     selectedIndex = 0
                 }
@@ -384,64 +397,50 @@ class OverlayWindowController: NSObject, ObservableObject {
         // When no filter: only show labels for icons, no highlights
         // When filtering: show highlights for all results
         if searchQuery.isEmpty {
-            // NO FILTER: Show ONLY labels for icons, plus GREEN highlight for selected element
+            // NO FILTER: Show labels for icons only (results already filtered to icons only)
+            // Green highlight for selected, invisible for others
             for (index, result) in results.enumerated() {
                 let title = result.element.title
-                let checkStart = CFAbsoluteTimeGetCurrent()
                 let isSelected = index == selectedIndex
 
-                let isIcon: Bool
-                if let axElement = result.element.axElement {
-                    // Swift extraction - can check children
-                    isIcon = !hasVisibleTextChildCached(element: axElement, matchingTitle: title)
+                // Create label
+                let label: String
+                if index < 9 {
+                    label = "⌘\(index + 1)"
                 } else {
-                    // Rust extraction - assume icon if title is short (heuristic)
-                    // Most text elements have longer titles than icon labels
-                    isIcon = title.count <= 3
+                    // Truncate long labels to 30 chars
+                    label = title.count > 30 ? String(title.prefix(30)) + "..." : title
                 }
 
-                iconCheckTime += (CFAbsoluteTimeGetCurrent() - checkStart) * 1000
-
-                if isIcon {
-                    // Icon: create label-only highlight
-                    let label: String
-                    if index < 9 {
-                        label = "⌘\(index + 1)"
-                    } else {
-                        // Truncate long labels to 30 chars
-                        label = title.count > 30 ? String(title.prefix(30)) + "..." : title
-                    }
-
-                    // If selected: show green border + fill, otherwise invisible
-                    if isSelected {
-                        highlights.append(HighlightRenderer.Highlight(
-                            frame: result.element.frame,
-                            red: 0.0,
-                            green: 1.0,
-                            blue: 0.0,
-                            alpha: 0.9,  // Green border
-                            lineWidth: 3.0,  // Thicker border for selected
-                            connectionStart: .zero,
-                            connectionEnd: .zero,
-                            label: label,
-                            fillAlpha: 0.2  // Green fill
-                        ))
-                    } else {
-                        highlights.append(HighlightRenderer.Highlight(
-                            frame: result.element.frame,
-                            red: 1.0,
-                            green: 0.8,
-                            blue: 0.0,
-                            alpha: 0.0,  // Invisible border
-                            lineWidth: 0.0,  // No border
-                            connectionStart: .zero,
-                            connectionEnd: .zero,
-                            label: label,
-                            fillAlpha: 0.0  // No fill
-                        ))
-                    }
+                // If selected: show green border + fill, otherwise invisible
+                if isSelected {
+                    debugLog("  ✅ Selected icon \(index): '\(title)' at \(result.element.frame)")
+                    highlights.append(HighlightRenderer.Highlight(
+                        frame: result.element.frame,
+                        red: 0.0,
+                        green: 1.0,
+                        blue: 0.0,
+                        alpha: 0.9,  // Green border
+                        lineWidth: 3.0,  // Thicker border for selected
+                        connectionStart: .zero,
+                        connectionEnd: .zero,
+                        label: label,
+                        fillAlpha: 0.2  // Green fill
+                    ))
+                } else {
+                    highlights.append(HighlightRenderer.Highlight(
+                        frame: result.element.frame,
+                        red: 1.0,
+                        green: 0.8,
+                        blue: 0.0,
+                        alpha: 0.0,  // Invisible border
+                        lineWidth: 0.0,  // No border
+                        connectionStart: .zero,
+                        connectionEnd: .zero,
+                        label: label,
+                        fillAlpha: 0.0  // No fill
+                    ))
                 }
-                // Elements with visible text: skip completely (no highlight, no label)
             }
         } else {
             // WITH FILTER: Show highlights with borders for all results

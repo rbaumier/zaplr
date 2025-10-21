@@ -66,6 +66,16 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         menuBarManager.onQuitClicked = {
             NSApp.terminate(nil)
         }
+        menuBarManager.onEnterLicenseClicked = { [weak self] in
+            self?.showLicenseWindowView()
+        }
+        menuBarManager.onRemoveLicenseClicked = { [weak self] in
+            LicenseManager.shared.clearLicenseKey()
+            Task { [weak self] in
+                self?.licenseStatus = await LicenseManager.shared.checkLicenseStatus()
+                self?.menuBarManager.updateLicenseStatus(self?.licenseStatus ?? .trialActive(daysRemaining: 15))
+            }
+        }
 
         if hotkeyManager.registerHotkey() {
             print("Hotkey registered successfully")
@@ -102,6 +112,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // Check license status on app launch
         Task { [weak self] in
             self?.licenseStatus = await LicenseManager.shared.checkLicenseStatus()
+            self?.menuBarManager.updateLicenseStatus(self?.licenseStatus ?? .trialActive(daysRemaining: 15))
             debugLog("📝 License status: \(self?.licenseStatus.displayMessage ?? "unknown")")
         }
     }
@@ -362,6 +373,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         let licenseView = LicenseWindow {
             Task { [weak self] in
                 self?.licenseStatus = await LicenseManager.shared.checkLicenseStatus()
+                self?.menuBarManager.updateLicenseStatus(self?.licenseStatus ?? .trialActive(daysRemaining: 15))
                 debugLog("📝 License updated: \(self?.licenseStatus.displayMessage ?? "unknown")")
             }
         }

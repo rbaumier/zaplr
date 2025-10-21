@@ -125,3 +125,59 @@ extension LicenseManager {
         return modDate
     }
 }
+
+extension LicenseManager {
+    func validateLicenseWithPolar(_ key: String) async -> LicenseStatus {
+        var request = URLRequest(url: URL(string: PolarConfig.validationURL)!)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+
+        let body: [String: Any] = [
+            "key": key,
+            "organization_id": PolarConfig.organizationID
+        ]
+
+        request.httpBody = try? JSONSerialization.data(withJSONObject: body)
+
+        do {
+            let (_, response) = try await URLSession.shared.data(for: request)
+
+            guard let httpResponse = response as? HTTPURLResponse else {
+                // Network error - use offline mode if possible
+                if let lastValidation = getLastValidationDate() {
+                    return .validOffline(lastValidated: lastValidation)
+                }
+                return .invalid(message: "Unable to validate license")
+            }
+
+            switch httpResponse.statusCode {
+            case 200:
+                recordValidation()
+                return .valid
+
+            case 403, 401:
+                return .invalid(message: "Invalid or revoked license")
+
+            case 429:
+                // Rate limited - use offline if possible
+                if let lastValidation = getLastValidationDate() {
+                    return .validOffline(lastValidated: lastValidation)
+                }
+                return .invalid(message: "Too many validation attempts")
+
+            default:
+                // Server error - permissive fallback
+                if let lastValidation = getLastValidationDate() {
+                    return .validOffline(lastValidated: lastValidation)
+                }
+                return .invalid(message: "Validation service unavailable")
+            }
+        } catch {
+            // Network error - offline mode
+            if let lastValidation = getLastValidationDate() {
+                return .validOffline(lastValidated: lastValidation)
+            }
+            return .invalid(message: "No internet connection")
+        }
+    }
+}

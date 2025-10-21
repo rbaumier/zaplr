@@ -7,6 +7,7 @@ interface Star {
   z: number;
   px: number;
   py: number;
+  color: 'orange' | 'blue';
 }
 
 export function HyperspeedBackground() {
@@ -28,11 +29,11 @@ export function HyperspeedBackground() {
     window.addEventListener('resize', setCanvasSize);
 
     // Stars configuration
-    const numStars = 800;
+    const numStars = 1000;
     const stars: Star[] = [];
     const centerX = canvas.width / 2;
     const centerY = canvas.height / 2;
-    const speed = 0.015;
+    const speed = 0.035; // Increased speed for faster effect
 
     // Initialize stars
     for (let i = 0; i < numStars; i++) {
@@ -41,7 +42,8 @@ export function HyperspeedBackground() {
         y: Math.random() * canvas.height - centerY,
         z: Math.random() * canvas.width,
         px: 0,
-        py: 0
+        py: 0,
+        color: Math.random() > 0.5 ? 'orange' : 'blue'
       });
     }
 
@@ -58,6 +60,7 @@ export function HyperspeedBackground() {
           star.z = canvas.width;
           star.x = Math.random() * canvas.width - centerX;
           star.y = Math.random() * canvas.height - centerY;
+          star.color = Math.random() > 0.5 ? 'orange' : 'blue';
         }
 
         const k = 128 / star.z;
@@ -68,14 +71,19 @@ export function HyperspeedBackground() {
           star.px !== 0 &&
           (px >= 0 && px <= canvas.width && py >= 0 && py <= canvas.height)
         ) {
-          const size = (1 - star.z / canvas.width) * 2;
+          const size = (1 - star.z / canvas.width) * 2.5;
           const opacity = 1 - star.z / canvas.width;
+
+          // Define colors (orange: rgb(251, 146, 60), blue: rgb(96, 165, 250))
+          const colors = star.color === 'orange'
+            ? { r: 251, g: 146, b: 60 }
+            : { r: 96, g: 165, b: 250 };
 
           // Create gradient for trail effect
           const gradient = ctx.createLinearGradient(star.px, star.py, px, py);
-          gradient.addColorStop(0, `rgba(251, 146, 60, ${opacity * 0.1})`);
-          gradient.addColorStop(0.5, `rgba(251, 146, 60, ${opacity * 0.5})`);
-          gradient.addColorStop(1, `rgba(251, 146, 60, ${opacity})`);
+          gradient.addColorStop(0, `rgba(${colors.r}, ${colors.g}, ${colors.b}, ${opacity * 0.1})`);
+          gradient.addColorStop(0.5, `rgba(${colors.r}, ${colors.g}, ${colors.b}, ${opacity * 0.6})`);
+          gradient.addColorStop(1, `rgba(${colors.r}, ${colors.g}, ${colors.b}, ${opacity})`);
 
           ctx.strokeStyle = gradient;
           ctx.lineWidth = size;
@@ -88,9 +96,9 @@ export function HyperspeedBackground() {
 
           // Add glow effect for close stars
           if (star.z < canvas.width * 0.3) {
-            ctx.fillStyle = `rgba(251, 146, 60, ${opacity * 0.8})`;
+            ctx.fillStyle = `rgba(${colors.r}, ${colors.g}, ${colors.b}, ${opacity * 0.9})`;
             ctx.beginPath();
-            ctx.arc(px, py, size, 0, Math.PI * 2);
+            ctx.arc(px, py, size * 1.2, 0, Math.PI * 2);
             ctx.fill();
           }
         }

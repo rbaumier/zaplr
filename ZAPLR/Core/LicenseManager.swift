@@ -82,3 +82,31 @@ class LicenseManager {
         return days
     }
 }
+
+extension LicenseManager {
+    private enum Keys {
+        static let licenseKey = "license_key"
+    }
+
+    func saveLicenseKey(_ key: String) {
+        UserDefaults.standard.set(key, forKey: Keys.licenseKey)
+    }
+
+    func getLicenseKey() -> String? {
+        return UserDefaults.standard.string(forKey: Keys.licenseKey)
+    }
+
+    func clearLicenseKey() {
+        UserDefaults.standard.removeObject(forKey: Keys.licenseKey)
+    }
+
+    func validateLicenseKeyFormat(_ key: String) -> Bool {
+        // Format: ZAPLR_xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
+        let pattern = "^ZAPLR_[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+        guard let regex = try? NSRegularExpression(pattern: pattern) else {
+            return false
+        }
+        let range = NSRange(key.startIndex..., in: key)
+        return regex.firstMatch(in: key, range: range) != nil
+    }
+}

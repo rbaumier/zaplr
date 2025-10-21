@@ -37,3 +37,46 @@ enum LicenseStatus {
         }
     }
 }
+
+class LicenseManager {
+    static let shared = LicenseManager()
+    private init() {}
+
+    private var appSupportDir: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+    }
+
+    private var zaplrDir: URL {
+        appSupportDir.appendingPathComponent("ZAPLR")
+    }
+
+    private var validationFile: URL {
+        zaplrDir.appendingPathComponent(".do_not_remove")
+    }
+
+    private func ensureAppSupportDirectoryExists() {
+        if !FileManager.default.fileExists(atPath: zaplrDir.path) {
+            try? FileManager.default.createDirectory(at: zaplrDir, withIntermediateDirectories: true)
+        }
+    }
+
+    private func getTrialStartDate() -> Date? {
+        ensureAppSupportDirectoryExists()
+
+        guard let attrs = try? FileManager.default.attributesOfItem(atPath: zaplrDir.path),
+              let creationDate = attrs[.creationDate] as? Date else {
+            return nil
+        }
+
+        return creationDate
+    }
+
+    private func getDaysSinceTrialStart() -> Int? {
+        guard let startDate = getTrialStartDate() else {
+            return nil
+        }
+
+        let days = Calendar.current.dateComponents([.day], from: startDate, to: Date()).day
+        return days
+    }
+}

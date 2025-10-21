@@ -32,7 +32,10 @@
 				6ACBF5F46A504EC297F24D95 /* PolarConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB887DB0D5BA435C994CE697 /* PolarConfig.swift */; };
 		C7A03E9A975F4FEAB69140A1 /* LicenseManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE9BEF20521243FBA25E3565 /* LicenseManager.swift */; };
 						D842E99CB983434FA5960072 /* LicenseWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60680451EEEC4F6FBC2ABA0F /* LicenseWindow.swift */; };
-/* End PBXBuildFile section */
+		82424F509A92484089F126D7 /* TrialExpiredPopup.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4C4B80D6A364DE9ACE9284A /* TrialExpiredPopup.swift */; };
+		CEA0BB2819974B1EAEF54AF4 /* TestEvent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59CF181FE7A348408B4447F3 /* TestEvent.swift */; };
+		537C8CB203304A40B72465CF /* EventLogger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40EEB9E920524B729AD238D3 /* EventLogger.swift */; };
+		/* End PBXBuildFile section */
 
 /* Begin PBXCopyFilesBuildPhase section */
 		A7055E3A8ECF43749B3117AE /* Embed Libraries */ = {
@@ -87,7 +90,10 @@
 				0D8BCD88EE9644ACA3A36A03 /* TestEvent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TestEvent.swift; path = Core/TestEvent.swift; sourceTree = "<group>"; };
 		759E77F51EDA418287A30699 /* EventLogger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = EventLogger.swift; path = Core/EventLogger.swift; sourceTree = "<group>"; };
 						60680451EEEC4F6FBC2ABA0F /* LicenseWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LicenseWindow.swift; sourceTree = "<group>"; };
-/* End PBXFileReference section */
+		D4C4B80D6A364DE9ACE9284A /* TrialExpiredPopup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrialExpiredPopup.swift; sourceTree = "<group>"; };
+		59CF181FE7A348408B4447F3 /* TestEvent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TestEvent.swift; path = Core/TestEvent.swift; sourceTree = "<group>"; };
+		40EEB9E920524B729AD238D3 /* EventLogger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = EventLogger.swift; path = Core/EventLogger.swift; sourceTree = "<group>"; };
+		/* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		E1000005000000000000001 /* Frameworks */ = {
@@ -167,7 +173,9 @@
 				AE9BEF20521243FBA25E3565 /* LicenseManager.swift */,
 				CB887DB0D5BA435C994CE697 /* PolarConfig.swift */,
 				0D8BCD88EE9644ACA3A36A03 /* TestEvent.swift */,
-				759E77F51EDA418287A30699 /* EventLogger.swift */,);
+				759E77F51EDA418287A30699 /* EventLogger.swift */,
+				59CF181FE7A348408B4447F3 /* TestEvent.swift */,
+				40EEB9E920524B729AD238D3 /* EventLogger.swift */,);
 			path = Core;
 			sourceTree = "<group>";
 		};
@@ -175,6 +183,7 @@
 			isa = PBXGroup;
 			children = (
 				60680451EEEC4F6FBC2ABA0F /* LicenseWindow.swift */,
+				D4C4B80D6A364DE9ACE9284A /* TrialExpiredPopup.swift */,
 				4F11741D7DCB47FD911E1B00 /* SearchView.swift */,
 				588E3F097C6F46BCB72F2F47 /* OverlayWindow.swift */,
 				4C2D8F7B9A6E4F18B1C5A3E2 /* ErrorView.swift */,
@@ -310,6 +319,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				D842E99CB983434FA5960072 /* LicenseWindow.swift in Sources */,
+				82424F509A92484089F126D7 /* TrialExpiredPopup.swift in Sources */,
 				58F3CDABE9DBD2E292E8D9CF /* MenuBarManager.swift in Sources */,
 				5AF3F4252B2EA05E3F5A75F5 /* HotkeyManager.swift in Sources */,
 				A949F44A4CACCD819C4DDB29 /* AccessibilityExtractor.swift in Sources */,
@@ -329,7 +339,9 @@
 				377157F883B844DBA1C9CE70 /* EventLogger.swift in Sources */,
 				C7A03E9A975F4FEAB69140A1 /* LicenseManager.swift in Sources */,
 				6ACBF5F46A504EC297F24D95 /* PolarConfig.swift in Sources */,
-				252B19418A254CDD9513480A /* LicenseWindow.swift in Sources */,);
+				252B19418A254CDD9513480A /* LicenseWindow.swift in Sources */,
+				CEA0BB2819974B1EAEF54AF4 /* TestEvent.swift in Sources */,
+				537C8CB203304A40B72465CF /* EventLogger.swift in Sources */,);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		E1000024000000000000001 /* Sources */ = {

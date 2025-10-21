@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		F0B5CB7175DD4CEEAF23DEFB /* LicenseSystemTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17D1F0A630EE4EDBA5904724 /* LicenseSystemTests.swift */; };
 		EEBC73E97CAF4135A1011322 /* libzaplr_ax.dylib in Frameworks */ = {isa = PBXBuildFile; fileRef = 39B9A2196D8B451888CEDEEF /* libzaplr_ax.dylib */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 		32110DB54E1140929565E666 /* libzaplr_ax.dylib in Embed Libraries */ = {isa = PBXBuildFile; fileRef = 39B9A2196D8B451888CEDEEF /* libzaplr_ax.dylib */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 		A2A336C8D7BF4924A00C8251 /* RustBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 845F57C6F68B43188CF3FE87 /* RustBridge.swift */; };
@@ -59,6 +60,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		17D1F0A630EE4EDBA5904724 /* LicenseSystemTests.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = LicenseSystemTests.swift; sourceTree = "<group>"; };
 		39B9A2196D8B451888CEDEEF /* libzaplr_ax.dylib */ = {isa = PBXFileReference; lastKnownFileType = compiled.mach-o.dylib; name = libzaplr_ax.dylib; path = Frameworks/libzaplr_ax.dylib; sourceTree = "<group>"; };
 		845F57C6F68B43188CF3FE87 /* RustBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RustBridge.swift; sourceTree = "<group>"; };
 		3C7FB3C77ED1B292C09936B6 /* AccessibilityExtractorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessibilityExtractorTests.swift; sourceTree = "<group>"; };

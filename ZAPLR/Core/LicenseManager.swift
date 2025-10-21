@@ -110,3 +110,18 @@ extension LicenseManager {
         return regex.firstMatch(in: key, range: range) != nil
     }
 }
+
+extension LicenseManager {
+    func recordValidation() {
+        ensureAppSupportDirectoryExists()
+        try? "".write(to: validationFile, atomically: true, encoding: .utf8)
+    }
+
+    func getLastValidationDate() -> Date? {
+        guard let attrs = try? FileManager.default.attributesOfItem(atPath: validationFile.path),
+              let modDate = attrs[.modificationDate] as? Date else {
+            return nil
+        }
+        return modDate
+    }
+}

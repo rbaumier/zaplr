@@ -57,6 +57,8 @@ class LicenseManager {
     private func ensureAppSupportDirectoryExists() {
         if !FileManager.default.fileExists(atPath: zaplrDir.path) {
             try? FileManager.default.createDirectory(at: zaplrDir, withIntermediateDirectories: true)
+            // Create marker file on first run
+            try? "".write(to: validationFile, atomically: true, encoding: .utf8)
         }
     }
 

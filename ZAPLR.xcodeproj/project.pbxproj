@@ -30,6 +30,7 @@
 				3A4A4615C3414EAE9FF97EFC /* TestEvent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79091697362E4FC6A83D8665 /* TestEvent.swift */; };
 		377157F883B844DBA1C9CE70 /* EventLogger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0603BCF8057C4D30AF64543E /* EventLogger.swift */; };
 				6ACBF5F46A504EC297F24D95 /* PolarConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB887DB0D5BA435C994CE697 /* PolarConfig.swift */; };
+		C7A03E9A975F4FEAB69140A1 /* LicenseManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE9BEF20521243FBA25E3565 /* LicenseManager.swift */; };
 		/* End PBXBuildFile section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -81,6 +82,7 @@
 				79091697362E4FC6A83D8665 /* TestEvent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TestEvent.swift; path = TestEvent.swift; sourceTree = "<group>"; };
 		0603BCF8057C4D30AF64543E /* EventLogger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = EventLogger.swift; path = EventLogger.swift; sourceTree = "<group>"; };
 				CB887DB0D5BA435C994CE697 /* PolarConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PolarConfig.swift; path = PolarConfig.swift; sourceTree = "<group>"; };
+		AE9BEF20521243FBA25E3565 /* LicenseManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LicenseManager.swift; path = LicenseManager.swift; sourceTree = "<group>"; };
 		/* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -158,6 +160,7 @@
 			
 				79091697362E4FC6A83D8665 /* TestEvent.swift */,
 				0603BCF8057C4D30AF64543E /* EventLogger.swift */,
+				AE9BEF20521243FBA25E3565 /* LicenseManager.swift */,
 				CB887DB0D5BA435C994CE697 /* PolarConfig.swift */,);
 			path = Core;
 			sourceTree = "<group>";
@@ -316,6 +319,7 @@
 			
 				3A4A4615C3414EAE9FF97EFC /* TestEvent.swift in Sources */,
 				377157F883B844DBA1C9CE70 /* EventLogger.swift in Sources */,
+				C7A03E9A975F4FEAB69140A1 /* LicenseManager.swift in Sources */,
 				6ACBF5F46A504EC297F24D95 /* PolarConfig.swift in Sources */,);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

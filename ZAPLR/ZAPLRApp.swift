@@ -41,6 +41,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     let hotkeyManager = HotkeyManager()
     let overlayController = OverlayWindowController()
 
+    // License state
+    var licenseStatus: LicenseStatus = .trialActive(daysRemaining: 15)
+    var showLicenseWindow = false
+    var showTrialExpiredPopup = false
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Set to .regular to allow reliable keyboard focus
         // LSUIElement in Info.plist prevents Dock icon
@@ -68,7 +73,17 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         hotkeyManager.onHotkeyPressed = { [weak self] capturedApp in
             EventLogger.shared.log(.hotkeyPressed)
-            self?.showOverlay(targetApp: capturedApp)
+
+            // Block hotkey if license is expired or invalid
+            guard let self = self else { return }
+            if self.licenseStatus.isBlocked {
+                debugLog("🚫 Hotkey blocked - license expired/invalid")
+                self.showTrialExpiredPopup = true
+                self.showTrialExpiredPopupWindow()
+                return
+            }
+
+            self.showOverlay(targetApp: capturedApp)
         }
 
         overlayController.onElementSelected = { [weak self] element, clickType, keepOpen in
@@ -82,6 +97,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // Setup local event monitor for arrow keys and cmd+numbers
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             return self?.handleKeyEvent(event) ?? event
+        }
+
+        // Check license status on app launch
+        Task { [weak self] in
+            self?.licenseStatus = await LicenseManager.shared.checkLicenseStatus()
+            debugLog("📝 License status: \(self?.licenseStatus.displayMessage ?? "unknown")")
         }
     }
 
@@ -317,5 +338,40 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         return event
+    }
+
+    // MARK: - License Window Management
+
+    private func showTrialExpiredPopupWindow() {
+        let popup = TrialExpiredPopup {
+            self.showTrialExpiredPopup = false
+            self.showLicenseWindow = true
+            self.showLicenseWindowView()
+        }
+
+        let hostingController = NSHostingController(rootView: popup)
+        let window = NSWindow(contentViewController: hostingController)
+        window.title = "Trial Expired"
+        window.styleMask = [.titled, .closable]
+        window.center()
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    private func showLicenseWindowView() {
+        let licenseView = LicenseWindow {
+            Task { [weak self] in
+                self?.licenseStatus = await LicenseManager.shared.checkLicenseStatus()
+                debugLog("📝 License updated: \(self?.licenseStatus.displayMessage ?? "unknown")")
+            }
+        }
+
+        let hostingController = NSHostingController(rootView: licenseView)
+        let window = NSWindow(contentViewController: hostingController)
+        window.title = "Enter License"
+        window.styleMask = [.titled, .closable]
+        window.center()
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
     }
 }

@@ -290,7 +290,6 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				A2A336C8D7BF4924A00C8251 /* RustBridge.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -328,6 +327,7 @@
 				759E77F51EDA418287A30601 /* EventLogger.swift in Sources */,
 				C7A03E9A975F4FEAB69140A1 /* LicenseManager.swift in Sources */,
 				6ACBF5F46A504EC297F24D95 /* PolarConfig.swift in Sources */,
+				A2A336C8D7BF4924A00C8251 /* RustBridge.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

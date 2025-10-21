@@ -3,7 +3,8 @@ import { AnimatedSection, AnimatedSlideIn, AnimatedScale, Stagger, StaggerItem }
 import { AnimatedButton } from '@/components/AnimatedButton';
 import { TextReveal, GradientText } from '@/components/AnimatedText';
 import { AnimatedCard } from '@/components/AnimatedCard';
-import { FloatingIcon, ParticleBackground, GridBackground } from '@/components/FloatingElements';
+import { FloatingIcon } from '@/components/FloatingElements';
+import { HyperspeedBackground } from '@/components/HyperspeedBackground';
 import { motion } from 'framer-motion';
 
 export function Home() {
@@ -11,10 +12,9 @@ export function Home() {
     <div className="min-h-screen bg-[#0a0a0a] text-white">
       {/* Hero Section */}
       <section className="min-h-screen flex flex-col items-center justify-center px-6 relative overflow-hidden">
-        <ParticleBackground />
-        <GridBackground />
+        <HyperspeedBackground />
 
-        <div className="absolute inset-0 overflow-hidden">
+        <div className="absolute inset-0 overflow-hidden pointer-events-none">
           <motion.div
             className="absolute top-1/4 left-1/4 w-96 h-96 bg-orange-500/10 rounded-full blur-3xl"
             animate={{

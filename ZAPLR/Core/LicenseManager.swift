@@ -181,3 +181,25 @@ extension LicenseManager {
         }
     }
 }
+
+extension LicenseManager {
+    func checkLicenseStatus() async -> LicenseStatus {
+        // Check if license key exists
+        if let licenseKey = getLicenseKey() {
+            return await validateLicenseWithPolar(licenseKey)
+        }
+
+        // No license - check trial
+        guard let daysElapsed = getDaysSinceTrialStart() else {
+            // Couldn't determine trial start - allow usage (permissive)
+            return .trialActive(daysRemaining: 15)
+        }
+
+        let trialDays = 15
+        if daysElapsed < trialDays {
+            return .trialActive(daysRemaining: trialDays - daysElapsed)
+        } else {
+            return .trialExpired
+        }
+    }
+}

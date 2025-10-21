@@ -1,6 +1,12 @@
 import Foundation
 
 enum LicenseStatus {
+    private static let dateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        return formatter
+    }()
+
     case trialActive(daysRemaining: Int)
     case trialExpired
     case valid
@@ -19,15 +25,13 @@ enum LicenseStatus {
     var displayMessage: String {
         switch self {
         case .trialActive(let days):
-            return "Trial: \(days) days remaining"
+            return days == 1 ? "Trial: 1 day remaining" : "Trial: \(days) days remaining"
         case .trialExpired:
             return "Trial expired"
         case .valid:
             return "Licensed"
         case .validOffline(let date):
-            let formatter = DateFormatter()
-            formatter.dateStyle = .medium
-            return "Licensed (offline, last validated: \(formatter.string(from: date)))"
+            return "Licensed (offline, last validated: \(Self.dateFormatter.string(from: date)))"
         case .invalid(let message):
             return message
         }

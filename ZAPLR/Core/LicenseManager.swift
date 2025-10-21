@@ -54,7 +54,7 @@ class LicenseManager {
         zaplrDir.appendingPathComponent(".do_not_remove")
     }
 
-    private func ensureAppSupportDirectoryExists() {
+    func ensureAppSupportDirectoryExists() {
         if !FileManager.default.fileExists(atPath: zaplrDir.path) {
             try? FileManager.default.createDirectory(at: zaplrDir, withIntermediateDirectories: true)
             // Create marker file on first run
@@ -62,7 +62,7 @@ class LicenseManager {
         }
     }
 
-    private func getTrialStartDate() -> Date? {
+    func getTrialStartDate() -> Date? {
         ensureAppSupportDirectoryExists()
 
         guard let attrs = try? FileManager.default.attributesOfItem(atPath: zaplrDir.path),
@@ -73,7 +73,7 @@ class LicenseManager {
         return creationDate
     }
 
-    private func getDaysSinceTrialStart() -> Int? {
+    func getDaysSinceTrialStart() -> Int? {
         guard let startDate = getTrialStartDate() else {
             return nil
         }
@@ -84,7 +84,7 @@ class LicenseManager {
 }
 
 extension LicenseManager {
-    private enum Keys {
+    enum Keys {
         static let licenseKey = "license_key"
     }
 

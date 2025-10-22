@@ -2,12 +2,41 @@ import SwiftUI
 import Carbon
 
 struct ShortcutsPreferencesView: View {
-    @AppStorage("triggerHotkeyKeyCode") private var triggerKeyCode: UInt32 = 3 // F
-    @AppStorage("triggerHotkeyModifiers") private var triggerModifiers: UInt32 = UInt32(cmdKey | shiftKey | optionKey | controlKey)
-    @AppStorage("refreshHotkeyKeyCode") private var refreshKeyCode: UInt32 = 15 // R
-    @AppStorage("refreshHotkeyModifiers") private var refreshModifiers: UInt32 = UInt32(cmdKey | shiftKey | optionKey | controlKey)
+    @AppStorage("triggerHotkeyKeyCode") private var triggerKeyCodeInt: Int = 3 // F
+    @AppStorage("triggerHotkeyModifiers") private var triggerModifiersInt: Int = Int(cmdKey | shiftKey | optionKey | controlKey)
+    @AppStorage("refreshHotkeyKeyCode") private var refreshKeyCodeInt: Int = 15 // R
+    @AppStorage("refreshHotkeyModifiers") private var refreshModifiersInt: Int = Int(cmdKey | shiftKey | optionKey | controlKey)
 
     var onShortcutChanged: () -> Void
+
+    // Computed properties for conversion
+    private var triggerKeyCode: Binding<UInt32> {
+        Binding(
+            get: { UInt32(triggerKeyCodeInt) },
+            set: { triggerKeyCodeInt = Int($0); onShortcutChanged() }
+        )
+    }
+
+    private var triggerModifiers: Binding<UInt32> {
+        Binding(
+            get: { UInt32(triggerModifiersInt) },
+            set: { triggerModifiersInt = Int($0); onShortcutChanged() }
+        )
+    }
+
+    private var refreshKeyCode: Binding<UInt32> {
+        Binding(
+            get: { UInt32(refreshKeyCodeInt) },
+            set: { refreshKeyCodeInt = Int($0); onShortcutChanged() }
+        )
+    }
+
+    private var refreshModifiers: Binding<UInt32> {
+        Binding(
+            get: { UInt32(refreshModifiersInt) },
+            set: { refreshModifiersInt = Int($0); onShortcutChanged() }
+        )
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
@@ -18,19 +47,15 @@ struct ShortcutsPreferencesView: View {
             VStack(alignment: .leading, spacing: 16) {
                 HotkeyRecorderView(
                     label: "Trigger Overlay:",
-                    keyCode: $triggerKeyCode,
-                    modifiers: $triggerModifiers
+                    keyCode: triggerKeyCode,
+                    modifiers: triggerModifiers
                 )
-                .onChange(of: triggerKeyCode) { _ in onShortcutChanged() }
-                .onChange(of: triggerModifiers) { _ in onShortcutChanged() }
 
                 HotkeyRecorderView(
                     label: "Refresh Scan:",
-                    keyCode: $refreshKeyCode,
-                    modifiers: $refreshModifiers
+                    keyCode: refreshKeyCode,
+                    modifiers: refreshModifiers
                 )
-                .onChange(of: refreshKeyCode) { _ in onShortcutChanged() }
-                .onChange(of: refreshModifiers) { _ in onShortcutChanged() }
             }
             .padding()
             .background(Color.gray.opacity(0.05))

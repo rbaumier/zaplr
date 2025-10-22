@@ -434,18 +434,24 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func setupHotkeys() {
-        let triggerKeyCode = UserDefaults.standard.object(forKey: "triggerHotkeyKeyCode") as? UInt32 ?? 3
-        let triggerModifiers = UserDefaults.standard.object(forKey: "triggerHotkeyModifiers") as? UInt32 ?? UInt32(cmdKey | shiftKey | optionKey | controlKey)
-        let refreshKeyCode = UserDefaults.standard.object(forKey: "refreshHotkeyKeyCode") as? UInt32 ?? 15
-        let refreshModifiers = UserDefaults.standard.object(forKey: "refreshHotkeyModifiers") as? UInt32 ?? UInt32(cmdKey | shiftKey | optionKey | controlKey)
+        let triggerKeyCode = UInt32(UserDefaults.standard.integer(forKey: "triggerHotkeyKeyCode"))
+        let triggerModifiers = UInt32(UserDefaults.standard.integer(forKey: "triggerHotkeyModifiers"))
+        let refreshKeyCode = UInt32(UserDefaults.standard.integer(forKey: "refreshHotkeyKeyCode"))
+        let refreshModifiers = UInt32(UserDefaults.standard.integer(forKey: "refreshHotkeyModifiers"))
 
-        if hotkeyManager.registerHotkey(keyCode: triggerKeyCode, modifiers: triggerModifiers) {
+        // Use defaults if not set
+        let finalTriggerKeyCode = triggerKeyCode != 0 ? triggerKeyCode : 3
+        let finalTriggerModifiers = triggerModifiers != 0 ? triggerModifiers : UInt32(cmdKey | shiftKey | optionKey | controlKey)
+        let finalRefreshKeyCode = refreshKeyCode != 0 ? refreshKeyCode : 15
+        let finalRefreshModifiers = refreshModifiers != 0 ? refreshModifiers : UInt32(cmdKey | shiftKey | optionKey | controlKey)
+
+        if hotkeyManager.registerHotkey(keyCode: finalTriggerKeyCode, modifiers: finalTriggerModifiers) {
             debugLog("✅ Trigger hotkey registered")
         } else {
             debugLog("❌ Trigger hotkey registration failed")
         }
 
-        if hotkeyManager.registerRefreshHotkey(keyCode: refreshKeyCode, modifiers: refreshModifiers) {
+        if hotkeyManager.registerRefreshHotkey(keyCode: finalRefreshKeyCode, modifiers: finalRefreshModifiers) {
             debugLog("✅ Refresh hotkey registered")
         } else {
             debugLog("❌ Refresh hotkey registration failed")
@@ -453,13 +459,19 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func reloadHotkeys() {
-        let triggerKeyCode = UserDefaults.standard.object(forKey: "triggerHotkeyKeyCode") as? UInt32 ?? 3
-        let triggerModifiers = UserDefaults.standard.object(forKey: "triggerHotkeyModifiers") as? UInt32 ?? UInt32(cmdKey | shiftKey | optionKey | controlKey)
-        let refreshKeyCode = UserDefaults.standard.object(forKey: "refreshHotkeyKeyCode") as? UInt32 ?? 15
-        let refreshModifiers = UserDefaults.standard.object(forKey: "refreshHotkeyModifiers") as? UInt32 ?? UInt32(cmdKey | shiftKey | optionKey | controlKey)
+        let triggerKeyCode = UInt32(UserDefaults.standard.integer(forKey: "triggerHotkeyKeyCode"))
+        let triggerModifiers = UInt32(UserDefaults.standard.integer(forKey: "triggerHotkeyModifiers"))
+        let refreshKeyCode = UInt32(UserDefaults.standard.integer(forKey: "refreshHotkeyKeyCode"))
+        let refreshModifiers = UInt32(UserDefaults.standard.integer(forKey: "refreshHotkeyModifiers"))
 
-        _ = hotkeyManager.updateTriggerHotkey(keyCode: triggerKeyCode, modifiers: triggerModifiers)
-        _ = hotkeyManager.updateRefreshHotkey(keyCode: refreshKeyCode, modifiers: refreshModifiers)
+        // Use defaults if not set
+        let finalTriggerKeyCode = triggerKeyCode != 0 ? triggerKeyCode : 3
+        let finalTriggerModifiers = triggerModifiers != 0 ? triggerModifiers : UInt32(cmdKey | shiftKey | optionKey | controlKey)
+        let finalRefreshKeyCode = refreshKeyCode != 0 ? refreshKeyCode : 15
+        let finalRefreshModifiers = refreshModifiers != 0 ? refreshModifiers : UInt32(cmdKey | shiftKey | optionKey | controlKey)
+
+        _ = hotkeyManager.updateTriggerHotkey(keyCode: finalTriggerKeyCode, modifiers: finalTriggerModifiers)
+        _ = hotkeyManager.updateRefreshHotkey(keyCode: finalRefreshKeyCode, modifiers: finalRefreshModifiers)
 
         debugLog("🔄 Hotkeys reloaded")
     }

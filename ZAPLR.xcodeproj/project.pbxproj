@@ -34,7 +34,13 @@
 		C7A03E9A975F4FEAB69140A1 /* LicenseManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE9BEF20521243FBA25E3565 /* LicenseManager.swift */; };
 						D842E99CB983434FA5960072 /* LicenseWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60680451EEEC4F6FBC2ABA0F /* LicenseWindow.swift */; };
 		82424F509A92484089F126D7 /* TrialExpiredPopup.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4C4B80D6A364DE9ACE9284A /* TrialExpiredPopup.swift */; };
-		/* End PBXBuildFile section */
+		
+		FAA4272CAF954F8FAD8ADDB4 /* HotkeyRecorderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC4704E4DED74851B7852F25 /* HotkeyRecorderView.swift */; };
+		4699E703EA5E4BF0B0C48C8F /* LicensePreferencesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42AB56CFDDEC4D07A75D16EF /* LicensePreferencesView.swift */; };
+		1BBDD3FA2AE04E1B98CC31C5 /* PreferencesSidebar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E2383D448054FBF88A899D9 /* PreferencesSidebar.swift */; };
+		66E36704574842209FBBEEE2 /* PreferencesWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CFFE6EC41EA4958A889E3F0 /* PreferencesWindow.swift */; };
+		E8593074F1BF4D01B097B1EB /* ShortcutsPreferencesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E46EFFAC1BB421794E701EB /* ShortcutsPreferencesView.swift */; };
+/* End PBXBuildFile section */
 
 /* Begin PBXCopyFilesBuildPhase section */
 		A7055E3A8ECF43749B3117AE /* Embed Libraries */ = {
@@ -89,7 +95,13 @@
 		AE9BEF20521243FBA25E3565 /* LicenseManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LicenseManager.swift; path = LicenseManager.swift; sourceTree = "<group>"; };
 						60680451EEEC4F6FBC2ABA0F /* LicenseWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LicenseWindow.swift; sourceTree = "<group>"; };
 		D4C4B80D6A364DE9ACE9284A /* TrialExpiredPopup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrialExpiredPopup.swift; sourceTree = "<group>"; };
-		/* End PBXFileReference section */
+		
+		CC4704E4DED74851B7852F25 /* HotkeyRecorderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotkeyRecorderView.swift; sourceTree = "<group>"; };
+		42AB56CFDDEC4D07A75D16EF /* LicensePreferencesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LicensePreferencesView.swift; sourceTree = "<group>"; };
+		1E2383D448054FBF88A899D9 /* PreferencesSidebar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreferencesSidebar.swift; sourceTree = "<group>"; };
+		9CFFE6EC41EA4958A889E3F0 /* PreferencesWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreferencesWindow.swift; sourceTree = "<group>"; };
+		0E46EFFAC1BB421794E701EB /* ShortcutsPreferencesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutsPreferencesView.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		E1000005000000000000001 /* Frameworks */ = {
@@ -180,7 +192,12 @@
 				588E3F097C6F46BCB72F2F47 /* OverlayWindow.swift */,
 				4C2D8F7B9A6E4F18B1C5A3E2 /* ErrorView.swift */,
 			
-				E1121B33342040F6B284CA1D /* LicenseWindow.swift */,);
+				E1121B33342040F6B284CA1D /* LicenseWindow.swift */,
+				CC4704E4DED74851B7852F25 /* HotkeyRecorderView.swift */,
+				42AB56CFDDEC4D07A75D16EF /* LicensePreferencesView.swift */,
+				1E2383D448054FBF88A899D9 /* PreferencesSidebar.swift */,
+				9CFFE6EC41EA4958A889E3F0 /* PreferencesWindow.swift */,
+				0E46EFFAC1BB421794E701EB /* ShortcutsPreferencesView.swift */,);
 			path = UI;
 			sourceTree = "<group>";
 		};
@@ -330,7 +347,12 @@
 				C7A03E9A975F4FEAB69140A1 /* LicenseManager.swift in Sources */,
 				6ACBF5F46A504EC297F24D95 /* PolarConfig.swift in Sources */,
 				A2A336C8D7BF4924A00C8251 /* RustBridge.swift in Sources */,
-			);
+			
+				FAA4272CAF954F8FAD8ADDB4 /* HotkeyRecorderView.swift in Sources */,
+				4699E703EA5E4BF0B0C48C8F /* LicensePreferencesView.swift in Sources */,
+				1BBDD3FA2AE04E1B98CC31C5 /* PreferencesSidebar.swift in Sources */,
+				66E36704574842209FBBEEE2 /* PreferencesWindow.swift in Sources */,
+				E8593074F1BF4D01B097B1EB /* ShortcutsPreferencesView.swift in Sources */,);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		E1000024000000000000001 /* Sources */ = {

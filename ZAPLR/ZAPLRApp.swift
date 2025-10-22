@@ -180,40 +180,16 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         )
         debugLog("   Clicking at center: \(clickPoint)")
 
-        // For Cmd+click and right-click, ALWAYS use mouse simulation (AXPress doesn't support modifiers)
-        // Also use mouse simulation for web links (AXLink) as AXPress doesn't reliably activate them
-        let isWebLink = element.role == "AXLink"
-        let shouldUseAXPress = (clickType == .normal) && (element.axElement != nil) && !isWebLink
+        // Always use mouse simulation for consistent behavior
+        // AXPress doesn't work reliably for web links and toggle buttons
+        debugLog("   Using mouse simulation for consistent click behavior")
 
-        if shouldUseAXPress, let axElement = element.axElement {
-            debugLog("   Using AXUIElement for normal click")
-            let result = AXUIElementPerformAction(axElement, kAXPressAction as CFString)
-            debugLog("   AXPress result: \(result.rawValue)")
-
-            if result == .success {
-                // Success - restore target and close
-                self.overlayController.currentTargetApp = targetBeforeClick
-                if !keepOpen {
-                    self.overlayController.hide()
-                }
-                return
-            }
-
-            debugLog("   AXPress failed, falling back to mouse simulation")
-        } else {
-            if element.axElement == nil {
-                debugLog("   No AXUIElement (Rust extraction), using mouse simulation")
-            } else {
-                debugLog("   Special click type (\(clickType)), using mouse simulation")
-            }
-        }
-
-        // Fallback: Use mouse click simulation (works for all cases)
+        // Use mouse click simulation (works for all cases)
         switch clickType {
         case .normal:
-            // Determine if we need single or double click
+            // Only Finder needs double-click for files/folders
             let isFinder = targetBeforeClick?.bundleIdentifier == "com.apple.finder"
-            let needsDoubleClick = isFinder && !isWebLink
+            let needsDoubleClick = isFinder
 
             if needsDoubleClick {
                 debugLog("   Simulating double-click for Finder")

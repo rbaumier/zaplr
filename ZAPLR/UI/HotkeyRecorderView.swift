@@ -12,23 +12,30 @@ struct HotkeyRecorderView: View {
     var body: some View {
         HStack {
             Text(label)
-                .frame(width: 120, alignment: .leading)
+                .frame(width: 160, alignment: .leading)
 
-            Text(displayString)
-                .font(.system(.body, design: .monospaced))
-                .frame(minWidth: 150, alignment: .leading)
-                .padding(8)
-                .background(Color.gray.opacity(0.1))
-                .cornerRadius(4)
+            HStack(spacing: 8) {
+                Text(displayString)
+                    .font(.system(.body, design: .monospaced))
+                    .frame(minWidth: 150, alignment: .leading)
+                    .padding(8)
+                    .background(Color.gray.opacity(0.1))
+                    .cornerRadius(4)
+                    .onTapGesture {
+                        if !isRecording {
+                            startRecording()
+                        }
+                    }
 
-            Button(isRecording ? "Recording..." : "Record") {
-                if isRecording {
-                    stopRecording()
-                } else {
-                    startRecording()
+                if !isRecording && keyCode != 0 {
+                    Button(action: clearHotkey) {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundColor(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Clear shortcut")
                 }
             }
-            .disabled(isRecording)
         }
     }
 
@@ -36,7 +43,15 @@ struct HotkeyRecorderView: View {
         if isRecording {
             return "Press keys..."
         }
+        if keyCode == 0 {
+            return "Record"
+        }
         return formatHotkey(keyCode: keyCode, modifiers: modifiers)
+    }
+
+    private func clearHotkey() {
+        keyCode = 0
+        modifiers = 0
     }
 
     private func formatHotkey(keyCode: UInt32, modifiers: UInt32) -> String {

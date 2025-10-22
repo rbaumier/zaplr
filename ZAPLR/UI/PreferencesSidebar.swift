@@ -1,8 +1,8 @@
 import SwiftUI
 
 enum PreferenceSection: String, CaseIterable, Identifiable {
-    case license = "License"
     case shortcuts = "Shortcuts"
+    case license = "License"
 
     var id: String { rawValue }
 

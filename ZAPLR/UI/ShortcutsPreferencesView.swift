@@ -46,13 +46,13 @@ struct ShortcutsPreferencesView: View {
 
             VStack(alignment: .leading, spacing: 16) {
                 HotkeyRecorderView(
-                    label: "Trigger Overlay:",
+                    label: "Show search input:",
                     keyCode: triggerKeyCode,
                     modifiers: triggerModifiers
                 )
 
                 HotkeyRecorderView(
-                    label: "Refresh Scan:",
+                    label: "Refresh window scan:",
                     keyCode: refreshKeyCode,
                     modifiers: refreshModifiers
                 )
@@ -60,10 +60,6 @@ struct ShortcutsPreferencesView: View {
             .padding()
             .background(Color.gray.opacity(0.05))
             .cornerRadius(8)
-
-            Text("Click Record to set a new shortcut. Press any key combination with modifier keys.")
-                .font(.caption)
-                .foregroundColor(.secondary)
 
             Spacer()
         }

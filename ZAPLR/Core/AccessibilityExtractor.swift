@@ -76,7 +76,7 @@ class AccessibilityExtractor {
         return AXIsProcessTrusted()
     }
 
-    func extractElements(targetApp: NSRunningApplication? = nil, timeout: TimeInterval = 0.5) async -> Result<[UIElement], AccessibilityError> {
+    func extractElements(targetApp: NSRunningApplication? = nil, timeout: TimeInterval = 5.0) async -> Result<[UIElement], AccessibilityError> {
         PerformanceProfiler.shared.start("5a_permission_check")
         guard checkAccessibilityPermission() else {
             EventLogger.shared.log(.extractionFailed(error: "Permission denied"))
@@ -322,6 +322,7 @@ class AccessibilityExtractor {
 
         // Extract role from batched attributes
         guard let role = attrs[kAXRoleAttribute] as? String else {
+            debugLog("   ⚠️ Element has no role attribute - skipping")
             return []
         }
 
@@ -330,11 +331,13 @@ class AccessibilityExtractor {
         let ignoredRoles = [
             "AXMenuBar", "AXMenu", "AXMenuItem", "AXMenuBarItem",  // Menu elements (original)
             "AXScrollBar",           // Scroll bars
-            "AXSplitter", "AXSplitGroup",  // View splitters
+            "AXSplitter",            // View splitters (draggable dividers)
+            // Note: AXSplitGroup removed - it's the main content container in Finder!
             "AXToolbar"              // Toolbars (rarely contain interesting clickables)
         ]
 
         if ignoredRoles.contains(role) {
+            debugLog("   ✂️ IGNORED: \(role) (semantic pruning)")
             return []
         }
 
@@ -353,16 +356,14 @@ class AccessibilityExtractor {
                 // If element doesn't intersect window, skip entire subtree!
                 // This is the KEY optimization - stops recursion into invisible branches
                 if !windowFrame.intersects(elementFrame) && elementFrame != .zero {
-                    // debugLog("✂️ Pruned off-screen element: \(role) at \(elementFrame)")
+                    debugLog("   ✂️ PRUNED: \(role) off-screen at \(elementFrame) (window: \(windowFrame))")
                     return []
                 }
             }
         }
 
-        // Log every element type we encounter (first 50 only to avoid spam)
-        if elements.count < 50 {
-            debugLog("🔎 Checking element: role=\(role)")
-        }
+        // Log every element type we encounter (for Finder debugging)
+        debugLog("🔎 Checking element: role=\(role), depth=\(depth)")
 
         // Debug: log when we find a WebArea
         if role == "AXWebArea" {
@@ -456,11 +457,27 @@ class AccessibilityExtractor {
 
         // Recursively get children (already fetched in mega-batch above!)
         if let children = attrs[kAXChildrenAttribute] as? [AXUIElement] {
-            for child in children {
+            if children.count > 0 {
+                debugLog("   → Element \(role) has \(children.count) children, recursing...")
+                // NEW: Log ALL child roles BEFORE processing to identify which ones are being filtered
+                for (i, child) in children.enumerated() {
+                    if let childRole = getAttribute(element: child, attribute: kAXRoleAttribute) as? String {
+                        debugLog("      📋 Child \(i+1)/\(children.count): \(childRole)")
+                    } else {
+                        debugLog("      ⚠️ Child \(i+1)/\(children.count): NO ROLE!")
+                    }
+                }
+            }
+            for (index, child) in children.enumerated() {
                 if Date().timeIntervalSince(startTime) > timeout {
+                    debugLog("   ⏱️ Timeout reached at depth \(depth)")
                     break
                 }
                 elements.append(contentsOf: await extractElementsRecursive(from: child, windowFrame: windowFrame, timeout: timeout - Date().timeIntervalSince(startTime), depth: depth + 1))
+            }
+        } else {
+            if role != "AXStaticText" {  // Don't log for common leaf nodes
+                debugLog("   → Element \(role) has no children")
             }
         }
 

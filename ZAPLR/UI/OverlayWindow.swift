@@ -414,9 +414,15 @@ class OverlayWindowController: NSObject, ObservableObject {
                 let title = result.element.title
                 let isSelected = index == selectedIndex
 
-                // Create label
-                let label: String
-                if index < 9 {
+                // Create label - but not in Finder where file/folder names are already visible
+                let label: String?
+                let isFinder = currentTargetApp?.bundleIdentifier == "com.apple.finder"
+
+                if isFinder {
+                    // Finder: file/folder names are already visible, no labels needed
+                    label = nil
+                } else if index < 9 {
+                    // Other apps: show keyboard shortcut for quick access
                     label = "⌘\(index + 1)"
                 } else {
                     // Truncate long labels to 30 chars

@@ -505,7 +505,7 @@ export const Hyperspeed = ({
       init() {
         this.initPasses();
         const options = this.options;
-        this.road.init();
+        // this.road.init();
         this.leftCarLights.init();
 
         this.leftCarLights.mesh.position.setX(
@@ -582,7 +582,7 @@ export const Hyperspeed = ({
         this.rightCarLights.update(time);
         this.leftCarLights.update(time);
         this.leftSticks.update(time);
-        this.road.update(time);
+        // this.road.update(time);
 
         let updateCamera = false;
         const fovChange = lerp(this.camera.fov, this.fovTarget, lerpPercentage);

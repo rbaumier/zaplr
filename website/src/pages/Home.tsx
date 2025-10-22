@@ -24,7 +24,7 @@ export function Home() {
   return (
     <div className="min-h-screen bg-[#0a0a0a] text-white">
       {/* Hero Section */}
-      <section className="flex overflow-hidden relative flex-col justify-center items-center px-6 min-h-screen">
+      <section className="flex overflow-hidden relative flex-col justify-center min-h-screen">
         <Hyperspeed
           effectOptions={{
             onSpeedUp: () => {},
@@ -39,7 +39,7 @@ export function Home() {
             speedUp: 2,
             carLightsFade: 0.4,
             totalSideLightSticks: 20,
-            lightPairsPerRoadWay: 40,
+            lightPairsPerRoadWay: 60,
             shoulderLinesWidthPercentage: 0.05,
             brokenLinesWidthPercentage: 0.1,
             brokenLinesLengthPercentage: 0.5,
@@ -58,103 +58,79 @@ export function Home() {
               background: 0x000000,
               shoulderLines: 0xffffff,
               brokenLines: 0xffffff,
-              leftCars: [0xd856bf, 0x6750a2, 0xc247ac],
+              leftCars: [0xff7b00, 0xff6600, 0xffa500],
               rightCars: [0x03b3c3, 0x0e5ea5, 0x324555],
               sticks: 0x03b3c3,
             },
           }}
         />
-        <div className="overflow-hidden absolute inset-0 pointer-events-none">
-          <motion.div
-            className="absolute top-1/4 left-1/4 w-96 h-96 rounded-full blur-3xl bg-orange-500/10"
-            animate={{
-              scale: [1, 1.2, 1],
-              opacity: [0.3, 0.5, 0.3],
-            }}
-            transition={{
-              duration: 4,
-              repeat: Infinity,
-              ease: "easeInOut",
-            }}
-          />
-          <motion.div
-            className="absolute right-1/4 bottom-1/4 w-96 h-96 rounded-full blur-3xl bg-blue-400/10"
-            animate={{
-              scale: [1.2, 1, 1.2],
-              opacity: [0.5, 0.3, 0.5],
-            }}
-            transition={{
-              duration: 4,
-              repeat: Infinity,
-              ease: "easeInOut",
-              delay: 1,
-            }}
-          />
-        </div>
 
         <div className="relative z-10 mx-auto max-w-5xl text-center">
-          <div className="flex justify-center mb-8">
-            <img
-              src="https://i.ibb.co/spHn2DNY/logo-zaplr.png"
-              alt="Zaplr"
-              className="object-contain w-20 h-20"
-            />
+          <div className="px-8 py-12 rounded-3xl border shadow-2xl backdrop-blur-xl bg-white/5 border-white/10">
+            <div className="flex justify-center mb-8">
+              <img
+                src="https://i.ibb.co/spHn2DNY/logo-zaplr.png"
+                alt="Zaplr"
+                className="object-contain w-20 h-20"
+              />
+            </div>
+
+            <TextReveal delay={0.3}>
+              <h1 className="mb-6 text-5xl font-bold tracking-tight text-white md:text-6xl lg:text-7xl">
+                Ditch the mouse
+                <br />
+                <GradientText className="text-transparent bg-clip-text from-orange-500 to-orange-400 bg-linear-to-r">
+                  Browse at the speed of thought
+                </GradientText>
+              </h1>
+            </TextReveal>
+
+            <TextReveal delay={0.5}>
+              <p className="mx-auto mb-12 max-w-3xl text-xl leading-relaxed text-gray-300 md:text-2xl">
+                Zaplr lets you click any element with your keyboard,{" "}
+                <em className="font-bold">really fast.</em>
+              </p>
+            </TextReveal>
+
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.7, duration: 0.6 }}
+              className="flex flex-col gap-4 items-center"
+            >
+              <AnimatedButton
+                href="/downloads/ZAPLR.dmg"
+                download
+                className="flex gap-3 items-center px-10 py-5 text-lg font-semibold text-white bg-orange-500 rounded-xl transition-all duration-200 group hover:bg-orange-600 hover:shadow-2xl hover:shadow-orange-500/50"
+              >
+                <Download className="w-6 h-6" />
+                Download for macOS
+                <span className="opacity-0 transition-opacity group-hover:opacity-100">
+                  →
+                </span>
+              </AnimatedButton>
+
+              <motion.a
+                href="https://buy.polar.sh/polar_cl_FGpXAKU9cWL9suVKwA4Tvl3VnpiZY76RfWegY4Ru7mW"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-sm font-medium text-gray-400 underline transition-colors hover:text-orange-400"
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+              >
+                Already have the app? Buy a license
+              </motion.a>
+            </motion.div>
+
+            <TextReveal delay={0.9}>
+              <p className="mt-6 text-sm text-gray-500">
+                For macOS 13.0+ | 15-day free trial
+              </p>
+            </TextReveal>
           </div>
-
-          <TextReveal delay={0.3}>
-            <h1 className="mb-6 text-6xl font-bold tracking-tight text-white md:text-7xl lg:text-8xl">
-              Click with your Keyboard.
-              <br />
-              <GradientText className="text-transparent bg-clip-text bg-gradient-to-r from-orange-500 to-orange-400">
-                At the speed of thought.
-              </GradientText>
-            </h1>
-          </TextReveal>
-
-          <TextReveal delay={0.5}>
-            <p className="mx-auto mb-12 max-w-3xl text-xl leading-relaxed text-gray-300 md:text-2xl">
-              Zaplr is a command palette for macOS that lets you click any
-              interface element without ever touching your mouse. Navigate your
-              apps with total fluidity.
-            </p>
-          </TextReveal>
-
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.7, duration: 0.6 }}
-            className="flex flex-col gap-4 items-center"
-          >
-            <AnimatedButton
-              href="/downloads/ZAPLR.dmg"
-              download
-              className="flex gap-3 items-center px-10 py-5 text-lg font-semibold text-white bg-orange-500 rounded-xl transition-all duration-200 group hover:bg-orange-600 hover:shadow-2xl hover:shadow-orange-500/50"
-            >
-              <Download className="w-6 h-6" />
-              Download for macOS
-              <span className="opacity-0 transition-opacity group-hover:opacity-100">
-                →
-              </span>
-            </AnimatedButton>
-
-            <motion.a
-              href="https://buy.polar.sh/polar_cl_FGpXAKU9cWL9suVKwA4Tvl3VnpiZY76RfWegY4Ru7mW"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-sm font-medium text-gray-400 underline transition-colors hover:text-orange-400"
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-            >
-              Already have the app? Buy a license
-            </motion.a>
-          </motion.div>
-
-          <TextReveal delay={0.9}>
-            <p className="mt-6 text-sm text-gray-500">
-              For macOS 13.0+ | 15-day free trial
-            </p>
-          </TextReveal>
         </div>
+
+        <div className="absolute inset-x-0 bottom-0 h-1/2 from-transparent via-[#0a0a0ab7] to-[#0a0a0a] bg-linear-to-b"></div>
       </section>
 
       {/* Problem Section */}

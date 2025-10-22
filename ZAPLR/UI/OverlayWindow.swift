@@ -499,10 +499,8 @@ class OverlayWindowController: NSObject, ObservableObject {
     }
 
     func selectElement(_ result: SearchResult, keepOpen: Bool) {
+        // Call callback - overlay visibility managed by clickElement
         onElementSelected?(result.element, .normal, keepOpen)
-        if !keepOpen {
-            hide()
-        }
     }
 
     func selectElementWithModifiers(_ result: SearchResult, modifiers: NSEvent.ModifierFlags) {

@@ -181,7 +181,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         debugLog("   Clicking at center: \(clickPoint)")
 
         // For Cmd+click and right-click, ALWAYS use mouse simulation (AXPress doesn't support modifiers)
-        let shouldUseAXPress = (clickType == .normal) && (element.axElement != nil)
+        // Also use mouse simulation for web links (AXLink) as AXPress doesn't reliably activate them
+        let isWebLink = element.role == "AXLink"
+        let shouldUseAXPress = (clickType == .normal) && (element.axElement != nil) && !isWebLink
 
         if shouldUseAXPress, let axElement = element.axElement {
             debugLog("   Using AXUIElement for normal click")
@@ -190,9 +192,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
             if result == .success {
                 // Success - restore target and close
-                overlayController.currentTargetApp = targetBeforeClick
+                self.overlayController.currentTargetApp = targetBeforeClick
                 if !keepOpen {
-                    overlayController.hide()
+                    self.overlayController.hide()
                 }
                 return
             }
@@ -209,26 +211,46 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // Fallback: Use mouse click simulation (works for all cases)
         switch clickType {
         case .normal:
-            debugLog("   Simulating double-click")
+            // Determine if we need single or double click
+            let isFinder = targetBeforeClick?.bundleIdentifier == "com.apple.finder"
+            let needsDoubleClick = isFinder && !isWebLink
 
-            // Simulate double-click (Finder needs double-click, but works for all apps)
-            let event = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: clickPoint, mouseButton: .left)
-            event?.setIntegerValueField(.mouseEventClickState, value: 1)
-            event?.flags = .init() // Clear any modifier flags
+            if needsDoubleClick {
+                debugLog("   Simulating double-click for Finder")
 
-            // First click
-            event?.post(tap: .cghidEventTap)
-            event?.type = .leftMouseUp
-            event?.post(tap: .cghidEventTap)
+                // Simulate double-click (Finder needs double-click for files/folders)
+                let event = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: clickPoint, mouseButton: .left)
+                event?.setIntegerValueField(.mouseEventClickState, value: 1)
+                event?.flags = .init() // Clear any modifier flags
 
-            // Second click
-            event?.setIntegerValueField(.mouseEventClickState, value: 2)
-            event?.type = .leftMouseDown
-            event?.post(tap: .cghidEventTap)
-            event?.type = .leftMouseUp
-            event?.post(tap: .cghidEventTap)
+                // First click
+                event?.post(tap: .cghidEventTap)
+                event?.type = .leftMouseUp
+                event?.post(tap: .cghidEventTap)
 
-            debugLog("   Double-click sent")
+                // Second click
+                event?.setIntegerValueField(.mouseEventClickState, value: 2)
+                event?.type = .leftMouseDown
+                event?.post(tap: .cghidEventTap)
+                event?.type = .leftMouseUp
+                event?.post(tap: .cghidEventTap)
+
+                debugLog("   Double-click sent")
+            } else {
+                debugLog("   Simulating single-click")
+
+                // Simulate single-click (for browsers, apps, web links, etc.)
+                let event = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: clickPoint, mouseButton: .left)
+                event?.setIntegerValueField(.mouseEventClickState, value: 1)
+                event?.flags = .init() // Clear any modifier flags
+
+                // Single click
+                event?.post(tap: .cghidEventTap)
+                event?.type = .leftMouseUp
+                event?.post(tap: .cghidEventTap)
+
+                debugLog("   Single-click sent")
+            }
 
         case .cmdClick:
             debugLog("   Simulating Cmd+click")
@@ -262,12 +284,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         // Re-store the target app
-        overlayController.currentTargetApp = targetBeforeClick
-        debugLog("   Target restored after click: \(overlayController.currentTargetApp?.bundleIdentifier ?? "nil")")
+        self.overlayController.currentTargetApp = targetBeforeClick
+        debugLog("   Target restored after click: \(self.overlayController.currentTargetApp?.bundleIdentifier ?? "nil")")
 
         // Close overlay unless keepOpen is true
         if !keepOpen {
-            overlayController.hide()
+            self.overlayController.hide()
         }
     }
 

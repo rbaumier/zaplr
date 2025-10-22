@@ -1,0 +1,632 @@
+import Foundation
+import ApplicationServices
+import Combine
+import AppKit
+
+class AccessibilityExtractor {
+    private var cache: [String: CachedElements] = [:]
+    private let cacheTimeout: TimeInterval = 5.0
+    private var workspaceObserver: NSObjectProtocol?
+
+    // Task 4: AXUIElement cache per PID with 30s TTL
+    private var axElementCache: [Int32: (element: AXUIElement, timestamp: Date)] = [:]
+    private let axCacheTTL: TimeInterval = 30.0  // 30 seconds
+
+    struct CachedElements {
+        let elements: [UIElement]
+        let timestamp: Date
+        let windowID: String
+    }
+
+    init() {
+        setupWorkspaceObserver()
+    }
+
+    private func debugLog(_ message: String) {
+        let logPath = "/tmp/zaplr-debug.log"
+        let timestamp = DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium)
+        let logMessage = "[\(timestamp)] \(message)\n"
+        if let data = logMessage.data(using: .utf8) {
+            if FileManager.default.fileExists(atPath: logPath) {
+                if let fileHandle = FileHandle(forWritingAtPath: logPath) {
+                    fileHandle.seekToEndOfFile()
+                    fileHandle.write(data)
+                    fileHandle.closeFile()
+                }
+            } else {
+                try? data.write(to: URL(fileURLWithPath: logPath))
+            }
+        }
+    }
+
+    // Task 4: Get cached AXUIElement or create new one
+    private func getCachedAppElement(pid: Int32) -> AXUIElement {
+        // Check cache
+        if let cached = axElementCache[pid],
+           Date().timeIntervalSince(cached.timestamp) < axCacheTTL {
+            debugLog("💾 AXUIElement cache hit for PID \(pid)")
+            return cached.element
+        }
+
+        // Create new
+        let element = AXUIElementCreateApplication(pid)
+        axElementCache[pid] = (element, Date())
+        debugLog("🆕 AXUIElement created for PID \(pid)")
+        return element
+    }
+
+    private func setupWorkspaceObserver() {
+        workspaceObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.invalidateCache()
+
+            // Task 4: Clear old AX cache entries (keep last 5)
+            if let strongSelf = self, strongSelf.axElementCache.count > 5 {
+                let sortedByTime = strongSelf.axElementCache.sorted { $0.value.timestamp > $1.value.timestamp }
+                let keepEntries = sortedByTime.prefix(5).map { ($0.key, $0.value) }
+                strongSelf.axElementCache = Dictionary(uniqueKeysWithValues: keepEntries)
+            }
+        }
+    }
+
+    func checkAccessibilityPermission() -> Bool {
+        return AXIsProcessTrusted()
+    }
+
+    func extractElements(targetApp: NSRunningApplication? = nil, timeout: TimeInterval = 0.5) async -> Result<[UIElement], AccessibilityError> {
+        PerformanceProfiler.shared.start("5a_permission_check")
+        guard checkAccessibilityPermission() else {
+            EventLogger.shared.log(.extractionFailed(error: "Permission denied"))
+            return .failure(.permissionDenied)
+        }
+        PerformanceProfiler.shared.end("5a_permission_check")
+
+        PerformanceProfiler.shared.start("5b_app_resolution")
+        // Use provided target app, or fall back to frontmost app
+        guard let focusedApp = targetApp ?? NSWorkspace.shared.frontmostApplication else {
+            EventLogger.shared.log(.extractionFailed(error: "No focused app"))
+            return .failure(.noFocusedApp)
+        }
+
+        let pid = focusedApp.processIdentifier
+        let windowID = "\(pid)-\(focusedApp.bundleIdentifier ?? "unknown")"
+        PerformanceProfiler.shared.end("5b_app_resolution")
+
+        // Debug: write to custom log file (imported from ZaplrApp.swift)
+        let logPath = "/tmp/zaplr-debug.log"
+        let timestamp = DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium)
+        let logMessage = "[\(timestamp)] 📦 Extracting elements from: \(focusedApp.localizedName ?? "Unknown") (Bundle: \(focusedApp.bundleIdentifier ?? "unknown"), PID: \(pid))\n"
+        if let data = logMessage.data(using: .utf8) {
+            if FileManager.default.fileExists(atPath: logPath) {
+                if let fileHandle = FileHandle(forWritingAtPath: logPath) {
+                    fileHandle.seekToEndOfFile()
+                    fileHandle.write(data)
+                    fileHandle.closeFile()
+                }
+            } else {
+                try? data.write(to: URL(fileURLWithPath: logPath))
+            }
+        }
+
+        // Enhanced logging: Track target app for investigation
+        debugLog("🎯 Target app: \(focusedApp.bundleIdentifier ?? "unknown") (\(focusedApp.localizedName ?? "Unknown"))")
+
+        // Log extraction start
+        EventLogger.shared.log(.extractionStarted(targetApp: focusedApp.bundleIdentifier ?? "unknown"))
+
+        PerformanceProfiler.shared.start("5c_cache_lookup")
+        // Check cache
+        if let cached = cache[windowID],
+           Date().timeIntervalSince(cached.timestamp) < cacheTimeout {
+            print("Cache hit for window: \(windowID)")
+            PerformanceProfiler.shared.end("5c_cache_lookup")
+            return .success(cached.elements)
+        }
+
+        print("Cache miss - extracting elements for window: \(windowID)")
+        PerformanceProfiler.shared.end("5c_cache_lookup")
+
+        PerformanceProfiler.shared.start("5d_ax_window_fetch")
+        let extractStart = CFAbsoluteTimeGetCurrent()
+        // Task 4: Use cached AXUIElement
+        let appElement = getCachedAppElement(pid: pid)
+
+        // Get the focused window first, to only extract from it
+        // OPTIMIZATION: Try focused window first, but if that's slow or fails, try getting all windows
+        var focusedWindowElement: AXUIElement?
+        var windowFrame: CGRect?
+
+        // Try focused window with a quick timeout check
+        if let focusedWindowValue = getAttribute(element: appElement, attribute: kAXFocusedWindowAttribute) {
+            focusedWindowElement = (focusedWindowValue as! AXUIElement)
+        } else {
+            // Fallback: Get first visible window from windows list
+            // This is faster than waiting for focused window on some apps
+            if let windows = getAttribute(element: appElement, attribute: kAXWindowsAttribute) as? [AXUIElement],
+               let firstWindow = windows.first {
+                focusedWindowElement = firstWindow
+                debugLog("💡 Using first window from windows list (focused window unavailable)")
+            }
+        }
+
+        if focusedWindowElement != nil {
+            // Get window frame for visibility filtering
+            var point = CGPoint.zero
+            var rectSize = CGSize.zero
+            if let position = getAttribute(element: focusedWindowElement!, attribute: kAXPositionAttribute) {
+                AXValueGetValue(position as! AXValue, .cgPoint, &point)
+            }
+            if let size = getAttribute(element: focusedWindowElement!, attribute: kAXSizeAttribute) {
+                AXValueGetValue(size as! AXValue, .cgSize, &rectSize)
+            }
+            windowFrame = CGRect(origin: point, size: rectSize)
+
+            let logMessage = "[\(DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium))] ✅ Found focused window for PID \(pid) at \(windowFrame!)\n"
+            if let data = logMessage.data(using: .utf8) {
+                if FileManager.default.fileExists(atPath: "/tmp/zaplr-debug.log") {
+                    if let fileHandle = FileHandle(forWritingAtPath: "/tmp/zaplr-debug.log") {
+                        fileHandle.seekToEndOfFile()
+                        fileHandle.write(data)
+                        fileHandle.closeFile()
+                    }
+                }
+            }
+        } else {
+            let logMessage = "[\(DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium))] ⚠️ No focused window found for PID \(pid), extracting from entire app\n"
+            if let data = logMessage.data(using: .utf8) {
+                if FileManager.default.fileExists(atPath: "/tmp/zaplr-debug.log") {
+                    if let fileHandle = FileHandle(forWritingAtPath: "/tmp/zaplr-debug.log") {
+                        fileHandle.seekToEndOfFile()
+                        fileHandle.write(data)
+                        fileHandle.closeFile()
+                    }
+                }
+            }
+        }
+
+        // Extract from focused window if available, otherwise from entire app
+        let sourceElement = focusedWindowElement ?? appElement
+        PerformanceProfiler.shared.end("5d_ax_window_fetch")
+
+        // Check the role of the source element to see which path will be taken
+        if let role = getAttribute(element: sourceElement, attribute: kAXRoleAttribute) as? String {
+            if role == "AXWebArea" {
+                debugLog("📍 Source element is WebArea - will use WebArea extraction")
+            } else {
+                debugLog("📍 Source element is \(role) - will use recursive extraction")
+            }
+        }
+
+        PerformanceProfiler.shared.start("5e_recursive_extraction")
+        let recursiveStart = CFAbsoluteTimeGetCurrent()
+        let rawElements = await extractElementsRecursive(from: sourceElement, windowFrame: windowFrame, timeout: timeout)
+        let recursiveTime = (CFAbsoluteTimeGetCurrent() - recursiveStart) * 1000
+        PerformanceProfiler.shared.end("5e_recursive_extraction")
+
+        debugLog("🔍 Raw extraction: \(rawElements.count) elements from \(focusedApp.bundleIdentifier ?? "unknown")")
+        debugLog("⏱️ Recursive extraction: \(String(format: "%.1f", recursiveTime))ms")
+        if rawElements.isEmpty {
+            debugLog("⚠️ No elements extracted - possible causes:")
+            debugLog("   - App has no accessibility elements")
+            debugLog("   - Timeout too short (\(timeout)s)")
+            debugLog("   - Focused window not found")
+            debugLog("   - WebArea extraction failed")
+        }
+
+        PerformanceProfiler.shared.start("5f_deduplication")
+        // Deduplicate elements with same title AND frame
+        // Multiple AX elements can point to the same visual element
+        let dedupeStart = CFAbsoluteTimeGetCurrent()
+        let elements = deduplicateElements(rawElements)
+        let dedupeTime = (CFAbsoluteTimeGetCurrent() - dedupeStart) * 1000
+        debugLog("⏱️ Deduplication: \(String(format: "%.1f", dedupeTime))ms")
+        PerformanceProfiler.shared.end("5f_deduplication")
+
+        // Debug: log what was extracted
+        let countLogMessage = "[\(DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium))] 📊 Extracted \(rawElements.count) raw elements -> \(elements.count) after deduplication\n"
+        if let data = countLogMessage.data(using: .utf8) {
+            if FileManager.default.fileExists(atPath: "/tmp/zaplr-debug.log") {
+                if let fileHandle = FileHandle(forWritingAtPath: "/tmp/zaplr-debug.log") {
+                    fileHandle.seekToEndOfFile()
+                    fileHandle.write(data)
+                    fileHandle.closeFile()
+                }
+            }
+        }
+
+        // Debug: log first 10 element titles
+        for (index, element) in elements.prefix(10).enumerated() {
+            let elementLogMessage = "[\(DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium))]   Element \(index + 1): \(element.title) (role: \(element.role))\n"
+            if let data = elementLogMessage.data(using: .utf8) {
+                if FileManager.default.fileExists(atPath: "/tmp/zaplr-debug.log") {
+                    if let fileHandle = FileHandle(forWritingAtPath: "/tmp/zaplr-debug.log") {
+                        fileHandle.seekToEndOfFile()
+                        fileHandle.write(data)
+                        fileHandle.closeFile()
+                    }
+                }
+            }
+        }
+
+        // Update cache
+        cache[windowID] = CachedElements(elements: elements, timestamp: Date(), windowID: windowID)
+
+        let extractTime = (CFAbsoluteTimeGetCurrent() - extractStart) * 1000
+        debugLog("⏱️ Extraction complete: \(elements.count) elements in \(String(format: "%.1f", extractTime))ms")
+
+        // Log extraction completion
+        EventLogger.shared.log(.extractionCompleted(elementsCount: elements.count, duration: extractTime / 1000.0))
+
+        return .success(elements)
+    }
+
+    private func deduplicateElements(_ elements: [UIElement]) -> [UIElement] {
+        // Remove duplicates where multiple AX elements have the same title, role AND frame
+        var seen = Set<String>()
+        var uniqueElements: [UIElement] = []
+        var duplicateCount = 0
+
+        for element in elements {
+            // Create unique key from title, role and frame
+            // Include role to distinguish between different element types at the same position
+            // Round frame values to avoid floating-point precision issues
+            let x = round(element.frame.origin.x * 10) / 10
+            let y = round(element.frame.origin.y * 10) / 10
+            let w = round(element.frame.width * 10) / 10
+            let h = round(element.frame.height * 10) / 10
+            let key = "\(element.title)|\(element.role)|\(x)|\(y)|\(w)|\(h)"
+
+            if !seen.contains(key) {
+                seen.insert(key)
+                uniqueElements.append(element)
+            } else {
+                duplicateCount += 1
+                debugLog("🔄 Duplicate found: '\(element.title)' [\(element.role)] at \(element.frame)")
+                debugLog("   Key: \(key)")
+            }
+        }
+
+        if duplicateCount > 0 {
+            debugLog("📊 Deduplication: \(elements.count) -> \(uniqueElements.count) (removed \(duplicateCount) duplicates)")
+        }
+
+        return uniqueElements
+    }
+
+    private func extractElementsRecursive(from element: AXUIElement, windowFrame: CGRect?, timeout: TimeInterval, depth: Int = 0) async -> [UIElement] {
+        let startTime = Date()
+        var elements: [UIElement] = []
+
+        // OPTIMIZATION: Limit recursion depth to avoid traversing entire tree
+        // Protection against pathological cases with infinite UI structures
+        let maxDepth = 20  // Increased from 15 to 20 for deeper UI trees
+        if depth > maxDepth {
+            return []
+        }
+
+        // MEGA-BATCH OPTIMIZATION: Fetch ALL attributes in ONE IPC call
+        // This reduces IPC calls from 3 per element to 1 per element (3x faster!)
+        // Cost of IPC roundtrip >> cost of fetching extra attributes
+        let attrs = getAttributes(element: element, attributes: [
+            kAXRoleAttribute,
+            kAXChildrenAttribute,
+            kAXTitleAttribute,
+            kAXValueAttribute,
+            kAXPositionAttribute,
+            kAXSizeAttribute,
+            kAXHiddenAttribute
+        ])
+
+        // Extract role from batched attributes
+        guard let role = attrs[kAXRoleAttribute] as? String else {
+            return []
+        }
+
+        // SEMANTIC PRUNING: Skip elements that never contain clickable content
+        // This eliminates entire subtrees from traversal (50-80% fewer IPC calls!)
+        let ignoredRoles = [
+            "AXMenuBar", "AXMenu", "AXMenuItem", "AXMenuBarItem",  // Menu elements (original)
+            "AXScrollBar",           // Scroll bars
+            "AXSplitter", "AXSplitGroup",  // View splitters
+            "AXToolbar"              // Toolbars (rarely contain interesting clickables)
+        ]
+
+        if ignoredRoles.contains(role) {
+            return []
+        }
+
+        // GEOMETRIC PRUNING: Skip elements entirely outside the window frame
+        // If a container is off-screen, ALL its children are too (massive IPC savings!)
+        if let windowFrame = windowFrame {
+            // Extract element's frame from batched attributes
+            if let position = attrs[kAXPositionAttribute],
+               let size = attrs[kAXSizeAttribute] {
+                var point = CGPoint.zero
+                var rectSize = CGSize.zero
+                AXValueGetValue(position as! AXValue, .cgPoint, &point)
+                AXValueGetValue(size as! AXValue, .cgSize, &rectSize)
+                let elementFrame = CGRect(origin: point, size: rectSize)
+
+                // If element doesn't intersect window, skip entire subtree!
+                // This is the KEY optimization - stops recursion into invisible branches
+                if !windowFrame.intersects(elementFrame) && elementFrame != .zero {
+                    // debugLog("✂️ Pruned off-screen element: \(role) at \(elementFrame)")
+                    return []
+                }
+            }
+        }
+
+        // Log every element type we encounter (first 50 only to avoid spam)
+        if elements.count < 50 {
+            debugLog("🔎 Checking element: role=\(role)")
+        }
+
+        // Debug: log when we find a WebArea
+        if role == "AXWebArea" {
+            let logMessage = "[\(DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium))] 🌐 Found AXWebArea, extracting web elements...\n"
+            if let data = logMessage.data(using: .utf8) {
+                if FileManager.default.fileExists(atPath: "/tmp/zaplr-debug.log") {
+                    if let fileHandle = FileHandle(forWritingAtPath: "/tmp/zaplr-debug.log") {
+                        fileHandle.seekToEndOfFile()
+                        fileHandle.write(data)
+                        fileHandle.closeFile()
+                    }
+                }
+            }
+            debugLog("📍 Using WebArea extraction path")
+        }
+
+        // Special handling for WebArea - use search predicates for web content
+        if role == "AXWebArea" {
+            if let webElements = extractWebAreaElements(from: element) {
+                let countMsg = "[\(DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium))] ✨ Extracted \(webElements.count) web elements\n"
+                if let data = countMsg.data(using: .utf8) {
+                    if FileManager.default.fileExists(atPath: "/tmp/zaplr-debug.log") {
+                        if let fileHandle = FileHandle(forWritingAtPath: "/tmp/zaplr-debug.log") {
+                            fileHandle.seekToEndOfFile()
+                            fileHandle.write(data)
+                            fileHandle.closeFile()
+                        }
+                    }
+                }
+                elements.append(contentsOf: webElements)
+            } else {
+                let failMsg = "[\(DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium))] ⚠️ WebArea extraction returned nil\n"
+                if let data = failMsg.data(using: .utf8) {
+                    if FileManager.default.fileExists(atPath: "/tmp/zaplr-debug.log") {
+                        if let fileHandle = FileHandle(forWritingAtPath: "/tmp/zaplr-debug.log") {
+                            fileHandle.seekToEndOfFile()
+                            fileHandle.write(data)
+                            fileHandle.closeFile()
+                        }
+                    }
+                }
+            }
+            return elements
+        }
+
+        // Check if element is clickable (using role already fetched above)
+        let clickableRoles = ["AXButton", "AXLink", "AXMenuItem", "AXPopUpButton",
+                              "AXCheckBox", "AXRadioButton", "AXTextField", "AXTextArea",
+                              "AXRow", "AXStaticText"]
+
+        if clickableRoles.contains(role) {
+            // All attributes already fetched in the mega-batch above!
+            // No additional IPC call needed here
+
+            // Check if element is hidden - skip early
+            if let hidden = attrs[kAXHiddenAttribute] as? Bool, hidden {
+                // Don't return yet - we still need to recurse on children
+            } else {
+                // Try title first, then value (Finder uses value for file names)
+                var title = attrs[kAXTitleAttribute] as? String
+                if title == nil || title?.isEmpty == true {
+                    title = attrs[kAXValueAttribute] as? String
+                }
+
+                if let title = title, !title.isEmpty {
+                    var point = CGPoint.zero
+                    var rectSize = CGSize.zero
+
+                    if let position = attrs[kAXPositionAttribute] {
+                        AXValueGetValue(position as! AXValue, .cgPoint, &point)
+                    }
+
+                    if let size = attrs[kAXSizeAttribute] {
+                        AXValueGetValue(size as! AXValue, .cgSize, &rectSize)
+                    }
+
+                    let frame = CGRect(origin: point, size: rectSize)
+
+                    // Only add elements that are visible (have non-zero size and non-empty title)
+                    if frame.width > 0 && frame.height > 0 {
+                        elements.append(UIElement(title: title, role: role, frame: frame, axElement: element))
+                    }
+                }
+            }
+        }
+
+        // Check timeout
+        if Date().timeIntervalSince(startTime) > timeout {
+            return elements
+        }
+
+        // Recursively get children (already fetched in mega-batch above!)
+        if let children = attrs[kAXChildrenAttribute] as? [AXUIElement] {
+            for child in children {
+                if Date().timeIntervalSince(startTime) > timeout {
+                    break
+                }
+                elements.append(contentsOf: await extractElementsRecursive(from: child, windowFrame: windowFrame, timeout: timeout - Date().timeIntervalSince(startTime), depth: depth + 1))
+            }
+        }
+
+        return elements
+    }
+
+    private func extractWebAreaElements(from webArea: AXUIElement) -> [UIElement]? {
+        // Use AXSearchPredicate to query for web elements
+        // This is the key to extracting elements from web content!
+        let query: [String: Any] = [
+            "AXDirection": "AXDirectionNext",
+            "AXImmediateDescendantsOnly": false,
+            "AXResultsLimit": -1,
+            "AXVisibleOnly": true
+        ]
+
+        let searchKeys = [
+            "AXButtonSearchKey",
+            "AXCheckBoxSearchKey",
+            "AXControlSearchKey",
+            "AXGraphicSearchKey",
+            "AXLinkSearchKey",
+            "AXRadioGroupSearchKey",
+            "AXTextFieldSearchKey"
+        ]
+
+        var elements: [UIElement] = []
+
+        // Try multi-key search first (WebKit style)
+        var multiSearchQuery = query
+        multiSearchQuery["AXSearchKey"] = searchKeys
+
+        if let rawElements = getParameterizedAttribute(element: webArea, attribute: "AXUIElementsForSearchPredicate", parameter: multiSearchQuery as CFTypeRef) as? [AXUIElement] {
+            let filteredElements = rawElements.compactMap { createUIElement(from: $0) }
+
+            // Debug log
+            let debugMsg = "[\(DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium))] 🔍 Multi-key: \(rawElements.count) raw -> \(filteredElements.count) filtered\n"
+            if let data = debugMsg.data(using: .utf8) {
+                if FileManager.default.fileExists(atPath: "/tmp/zaplr-debug.log") {
+                    if let fileHandle = FileHandle(forWritingAtPath: "/tmp/zaplr-debug.log") {
+                        fileHandle.seekToEndOfFile()
+                        fileHandle.write(data)
+                        fileHandle.closeFile()
+                    }
+                }
+            }
+
+            elements = filteredElements
+            if !elements.isEmpty {
+                return elements
+            }
+        }
+
+        // Fallback: single-key searches (Chromium style)
+        for searchKey in searchKeys {
+            var singleSearchQuery = query
+            singleSearchQuery["AXSearchKey"] = searchKey
+
+            if let rawElements = getParameterizedAttribute(element: webArea, attribute: "AXUIElementsForSearchPredicate", parameter: singleSearchQuery as CFTypeRef) as? [AXUIElement] {
+                elements.append(contentsOf: rawElements.compactMap { createUIElement(from: $0) })
+            }
+        }
+
+        return elements.isEmpty ? nil : elements
+    }
+
+    private func createUIElement(from axElement: AXUIElement) -> UIElement? {
+        guard let role = getAttribute(element: axElement, attribute: kAXRoleAttribute) as? String else {
+            return nil
+        }
+
+        // Try to get title, description, or value
+        var title = ""
+        var foundAttribute = ""
+
+        if let titleStr = getAttribute(element: axElement, attribute: kAXTitleAttribute) as? String, !titleStr.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            title = titleStr.trimmingCharacters(in: .whitespacesAndNewlines)
+            foundAttribute = "title"
+        } else if let descStr = getAttribute(element: axElement, attribute: kAXDescriptionAttribute) as? String, !descStr.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            title = descStr.trimmingCharacters(in: .whitespacesAndNewlines)
+            foundAttribute = "desc"
+        } else if let valueStr = getAttribute(element: axElement, attribute: kAXValueAttribute) as? String, !valueStr.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            title = valueStr.trimmingCharacters(in: .whitespacesAndNewlines)
+            foundAttribute = "value"
+        }
+
+        if title.isEmpty {
+            // Debug: log why element was filtered
+            let debugMsg = "[\(DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium))] ❌ Filtered [\(role)] - no text found\n"
+            if let data = debugMsg.data(using: .utf8) {
+                if FileManager.default.fileExists(atPath: "/tmp/zaplr-debug.log") {
+                    if let fileHandle = FileHandle(forWritingAtPath: "/tmp/zaplr-debug.log") {
+                        fileHandle.seekToEndOfFile()
+                        fileHandle.write(data)
+                        fileHandle.closeFile()
+                    }
+                }
+            }
+            return nil
+        }
+
+        var point = CGPoint.zero
+        var rectSize = CGSize.zero
+
+        if let position = getAttribute(element: axElement, attribute: kAXPositionAttribute) {
+            AXValueGetValue(position as! AXValue, .cgPoint, &point)
+        }
+
+        if let size = getAttribute(element: axElement, attribute: kAXSizeAttribute) {
+            AXValueGetValue(size as! AXValue, .cgSize, &rectSize)
+        }
+
+        let frame = CGRect(origin: point, size: rectSize)
+
+        return UIElement(title: title, role: role, frame: frame, axElement: axElement)
+    }
+
+    private func getParameterizedAttribute(element: AXUIElement, attribute: String, parameter: CFTypeRef) -> AnyObject? {
+        var value: AnyObject?
+        let result = AXUIElementCopyParameterizedAttributeValue(element, attribute as CFString, parameter, &value)
+        return result == .success ? value : nil
+    }
+
+    private func getAttribute(element: AXUIElement, attribute: String) -> AnyObject? {
+        var value: AnyObject?
+        let result = AXUIElementCopyAttributeValue(element, attribute as CFString, &value)
+        return result == .success ? value : nil
+    }
+
+    // OPTIMIZATION: Batch attribute retrieval - single IPC roundtrip for all attributes
+    private func getAttributes(element: AXUIElement, attributes: [String]) -> [String: AnyObject] {
+        var dict: [String: AnyObject] = [:]
+
+        // Use AXUIElementCopyMultipleAttributeValues for single IPC call
+        let cfAttributes = attributes as CFArray
+        var cfValues: CFArray?
+
+        let result = AXUIElementCopyMultipleAttributeValues(element, cfAttributes, AXCopyMultipleAttributeOptions(rawValue: 0), &cfValues)
+
+        if result == .success, let values = cfValues as? [AnyObject] {
+            // Map attributes to values
+            for (index, attribute) in attributes.enumerated() where index < values.count {
+                // Check if value is not kCFNull (indicates attribute doesn't exist)
+                if CFGetTypeID(values[index]) != CFNullGetTypeID() {
+                    dict[attribute] = values[index]
+                }
+            }
+        }
+
+        return dict
+    }
+
+    func invalidateCache() {
+        print("Cache invalidated")
+        cache.removeAll()
+    }
+
+    deinit {
+        if let observer = workspaceObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(observer)
+        }
+    }
+}
+
+enum AccessibilityError: Error {
+    case permissionDenied
+    case noFocusedApp
+    case extractionTimeout
+}

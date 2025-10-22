@@ -310,6 +310,12 @@ class OverlayWindowController: NSObject, ObservableObject {
             clickOutsideMonitor = nil
         }
 
+        // Restore focus to the target app
+        if let targetApp = currentTargetApp {
+            targetApp.activate(options: .activateIgnoringOtherApps)
+            debugLog("   ✅ Focus restored to: \(targetApp.bundleIdentifier ?? "unknown")")
+        }
+
         // Clear search and results
         searchQuery = ""
         results = []

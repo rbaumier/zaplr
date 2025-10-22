@@ -11,7 +11,6 @@ import {
 import { AnimatedButton } from "@/components/AnimatedButton";
 import { AnimatedCard } from "@/components/AnimatedCard";
 import {
-  AnimatedScale,
   AnimatedSection,
   AnimatedSlideIn,
   Stagger,
@@ -19,15 +18,52 @@ import {
 } from "@/components/AnimatedSection";
 import { GradientText, TextReveal } from "@/components/AnimatedText";
 import { FloatingIcon } from "@/components/FloatingElements";
-import { HyperspeedBackground } from "@/components/HyperspeedBackground";
+import { Hyperspeed } from "@/components/Hyperspeed";
 
 export function Home() {
   return (
     <div className="min-h-screen bg-[#0a0a0a] text-white">
       {/* Hero Section */}
       <section className="flex overflow-hidden relative flex-col justify-center items-center px-6 min-h-screen">
-        <HyperspeedBackground />
-
+        <Hyperspeed
+          effectOptions={{
+            onSpeedUp: () => {},
+            onSlowDown: () => {},
+            distortion: "turbulentDistortion",
+            length: 400,
+            roadWidth: 10,
+            islandWidth: 2,
+            lanesPerRoad: 4,
+            fov: 90,
+            fovSpeedUp: 150,
+            speedUp: 2,
+            carLightsFade: 0.4,
+            totalSideLightSticks: 20,
+            lightPairsPerRoadWay: 40,
+            shoulderLinesWidthPercentage: 0.05,
+            brokenLinesWidthPercentage: 0.1,
+            brokenLinesLengthPercentage: 0.5,
+            lightStickWidth: [0.12, 0.5],
+            lightStickHeight: [1.3, 1.7],
+            movingAwaySpeed: [60, 80],
+            movingCloserSpeed: [-120, -160],
+            carLightsLength: [400 * 0.03, 400 * 0.2],
+            carLightsRadius: [0.05, 0.14],
+            carWidthPercentage: [0.3, 0.5],
+            carShiftX: [-0.8, 0.8],
+            carFloorSeparation: [0, 5],
+            colors: {
+              roadColor: 0x080808,
+              islandColor: 0x0a0a0a,
+              background: 0x000000,
+              shoulderLines: 0xffffff,
+              brokenLines: 0xffffff,
+              leftCars: [0xd856bf, 0x6750a2, 0xc247ac],
+              rightCars: [0x03b3c3, 0x0e5ea5, 0x324555],
+              sticks: 0x03b3c3,
+            },
+          }}
+        />
         <div className="overflow-hidden absolute inset-0 pointer-events-none">
           <motion.div
             className="absolute top-1/4 left-1/4 w-96 h-96 rounded-full blur-3xl bg-orange-500/10"
@@ -57,23 +93,13 @@ export function Home() {
         </div>
 
         <div className="relative z-10 mx-auto max-w-5xl text-center">
-          <AnimatedScale delay={0.2}>
-            <div className="flex justify-center mb-8">
-              <motion.img
-                src="https://i.ibb.co/spHn2DNY/logo-zaplr.png"
-                alt="Zaplr"
-                className="object-contain w-20 h-20"
-                animate={{
-                  rotateY: [0, 360],
-                }}
-                transition={{
-                  duration: 20,
-                  repeat: Infinity,
-                  ease: "linear",
-                }}
-              />
-            </div>
-          </AnimatedScale>
+          <div className="flex justify-center mb-8">
+            <img
+              src="https://i.ibb.co/spHn2DNY/logo-zaplr.png"
+              alt="Zaplr"
+              className="object-contain w-20 h-20"
+            />
+          </div>
 
           <TextReveal delay={0.3}>
             <h1 className="mb-6 text-6xl font-bold tracking-tight text-white md:text-7xl lg:text-8xl">

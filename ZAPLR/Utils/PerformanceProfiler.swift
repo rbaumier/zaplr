@@ -3,14 +3,19 @@ import Foundation
 class PerformanceProfiler {
     private var timings: [String: TimeInterval] = [:]
     private var startTimes: [String: CFAbsoluteTime] = [:]
+    private let lock = NSLock()  // Thread-safety lock
 
     static let shared = PerformanceProfiler()
 
     func start(_ key: String) {
+        lock.lock()
+        defer { lock.unlock() }
         startTimes[key] = CFAbsoluteTimeGetCurrent()
     }
 
     func end(_ key: String) {
+        lock.lock()
+        defer { lock.unlock() }
         guard let startTime = startTimes[key] else { return }
         let elapsed = (CFAbsoluteTimeGetCurrent() - startTime) * 1000
         timings[key] = elapsed
@@ -19,6 +24,8 @@ class PerformanceProfiler {
     }
 
     func report() -> String {
+        lock.lock()
+        defer { lock.unlock() }
         var report = "\n┌────── PERFORMANCE REPORT ──────┐\n"
         let sortedTimings = timings.sorted { $0.value > $1.value }
         for (key, ms) in sortedTimings {
@@ -32,6 +39,8 @@ class PerformanceProfiler {
     }
 
     func reset() {
+        lock.lock()
+        defer { lock.unlock() }
         timings.removeAll()
         startTimes.removeAll()
     }

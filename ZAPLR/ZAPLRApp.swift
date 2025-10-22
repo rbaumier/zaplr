@@ -1,4 +1,5 @@
 import SwiftUI
+import Carbon
 
 // Custom logger that writes to file
 func debugLog(_ message: String) {
@@ -27,6 +28,14 @@ struct ZaplrApp: App {
         Settings {
             EmptyView()
         }
+        .commands {
+            CommandGroup(replacing: .appSettings) {
+                Button("Preferences...") {
+                    appDelegate.openPreferences()
+                }
+                .keyboardShortcut(",", modifiers: .command)
+            }
+        }
     }
 }
 
@@ -45,6 +54,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     var licenseStatus: LicenseStatus = .trialActive(daysRemaining: 15)
     var showLicenseWindow = false
     var showTrialExpiredPopup = false
+
+    // Preferences window
+    var preferencesWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Set to .regular to allow reliable keyboard focus
@@ -76,10 +88,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.menuBarManager.updateLicenseStatus(self?.licenseStatus ?? .trialActive(daysRemaining: 15))
             }
         }
-
-        if hotkeyManager.registerHotkey() {
-            print("Hotkey registered successfully")
+        menuBarManager.onPreferencesClicked = { [weak self] in
+            self?.openPreferences()
         }
+
+        setupHotkeys()
 
         hotkeyManager.onHotkeyPressed = { [weak self] capturedApp in
             EventLogger.shared.log(.hotkeyPressed)
@@ -94,6 +107,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             }
 
             self.showOverlay(targetApp: capturedApp)
+        }
+
+        hotkeyManager.onRefreshPressed = { [weak self] in
+            debugLog("🔄 Refresh hotkey pressed")
+            self?.refreshAccessibilityScan()
         }
 
         overlayController.onElementSelected = { [weak self] element, clickType, keepOpen in
@@ -383,5 +401,76 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         window.center()
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    // MARK: - Preferences Window Management
+
+    @objc func openPreferences() {
+        // If window already exists and is visible, bring it to front
+        if let window = preferencesWindow, window.isVisible {
+            window.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+            return
+        }
+
+        let contentView = PreferencesWindow(onShortcutChanged: { [weak self] in
+            self?.reloadHotkeys()
+        })
+
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 700, height: 500),
+            styleMask: [.titled, .closable, .resizable],
+            backing: .buffered,
+            defer: false
+        )
+        window.center()
+        window.title = "Preferences"
+        window.contentView = NSHostingView(rootView: contentView)
+        window.setFrameAutosaveName("PreferencesWindow")
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+
+        preferencesWindow = window
+    }
+
+    private func setupHotkeys() {
+        let triggerKeyCode = UserDefaults.standard.object(forKey: "triggerHotkeyKeyCode") as? UInt32 ?? 3
+        let triggerModifiers = UserDefaults.standard.object(forKey: "triggerHotkeyModifiers") as? UInt32 ?? UInt32(cmdKey | shiftKey | optionKey | controlKey)
+        let refreshKeyCode = UserDefaults.standard.object(forKey: "refreshHotkeyKeyCode") as? UInt32 ?? 15
+        let refreshModifiers = UserDefaults.standard.object(forKey: "refreshHotkeyModifiers") as? UInt32 ?? UInt32(cmdKey | shiftKey | optionKey | controlKey)
+
+        if hotkeyManager.registerHotkey(keyCode: triggerKeyCode, modifiers: triggerModifiers) {
+            debugLog("✅ Trigger hotkey registered")
+        } else {
+            debugLog("❌ Trigger hotkey registration failed")
+        }
+
+        if hotkeyManager.registerRefreshHotkey(keyCode: refreshKeyCode, modifiers: refreshModifiers) {
+            debugLog("✅ Refresh hotkey registered")
+        } else {
+            debugLog("❌ Refresh hotkey registration failed")
+        }
+    }
+
+    private func reloadHotkeys() {
+        let triggerKeyCode = UserDefaults.standard.object(forKey: "triggerHotkeyKeyCode") as? UInt32 ?? 3
+        let triggerModifiers = UserDefaults.standard.object(forKey: "triggerHotkeyModifiers") as? UInt32 ?? UInt32(cmdKey | shiftKey | optionKey | controlKey)
+        let refreshKeyCode = UserDefaults.standard.object(forKey: "refreshHotkeyKeyCode") as? UInt32 ?? 15
+        let refreshModifiers = UserDefaults.standard.object(forKey: "refreshHotkeyModifiers") as? UInt32 ?? UInt32(cmdKey | shiftKey | optionKey | controlKey)
+
+        _ = hotkeyManager.updateTriggerHotkey(keyCode: triggerKeyCode, modifiers: triggerModifiers)
+        _ = hotkeyManager.updateRefreshHotkey(keyCode: refreshKeyCode, modifiers: refreshModifiers)
+
+        debugLog("🔄 Hotkeys reloaded")
+    }
+
+    private func refreshAccessibilityScan() {
+        // If overlay is currently visible, rescan it
+        if overlayController.isVisible {
+            debugLog("🔄 Rescanning overlay (overlay visible)")
+            overlayController.rescan()
+        } else {
+            debugLog("ℹ️ Refresh hotkey pressed but overlay not visible (no action)")
+        }
     }
 }

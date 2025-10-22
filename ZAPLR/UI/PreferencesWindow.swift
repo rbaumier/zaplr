@@ -9,25 +9,27 @@ struct PreferencesWindow: View {
         VStack(spacing: 0) {
             // Custom tab bar
             HStack(spacing: 0) {
+                Spacer()
                 ForEach([PreferenceSection.shortcuts, PreferenceSection.license], id: \.self) { section in
                     Button(action: {
                         selectedSection = section
                     }) {
-                        HStack(spacing: 6) {
+                        VStack(spacing: 4) {
                             Image(systemName: section.icon)
-                                .font(.system(size: 14))
+                                .font(.system(size: 18))
                             Text(section.rawValue)
-                                .font(.system(size: 13))
+                                .font(.system(size: 11))
                         }
-                        .frame(maxWidth: .infinity)
+                        .padding(.horizontal, 16)
                         .padding(.vertical, 8)
                         .background(selectedSection == section ? Color.accentColor.opacity(0.1) : Color.clear)
                         .foregroundColor(selectedSection == section ? .accentColor : .secondary)
+                        .cornerRadius(6)
                     }
                     .buttonStyle(.plain)
                 }
+                Spacer()
             }
-            .padding(.horizontal, 8)
             .padding(.top, 8)
 
             Divider()

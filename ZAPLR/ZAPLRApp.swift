@@ -406,14 +406,20 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - Preferences Window Management
 
     @objc func openPreferences() {
+        debugLog("🔧 openPreferences() called")
+
         // If window already exists and is visible, bring it to front
         if let window = preferencesWindow, window.isVisible {
+            debugLog("🪟 Preferences window already exists, bringing to front")
             window.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
             return
         }
 
+        debugLog("🪟 Creating new preferences window")
+
         let contentView = PreferencesWindow(onShortcutChanged: { [weak self] in
+            debugLog("🔄 Shortcut changed callback")
             self?.reloadHotkeys()
         })
 
@@ -426,10 +432,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         window.center()
         window.title = "Preferences"
         window.contentView = NSHostingView(rootView: contentView)
+
+        debugLog("🪟 Window created, showing...")
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
 
         preferencesWindow = window
+        debugLog("🪟 Preferences window shown")
     }
 
     private func setupHotkeys() {

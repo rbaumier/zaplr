@@ -21,12 +21,12 @@ struct HotkeyRecorderView: View {
 
             HStack(spacing: 8) {
                 Text(displayString)
-                    .font(.system(.body, design: .monospaced))
-                    .tracking(2) // Espace les caractères
+                    .font(.system(size: 14, design: .monospaced))
+                    .tracking(isRecording || keyCode == 0 ? 0 : 2) // Espace seulement pour les shortcuts
                     .frame(minWidth: 150, alignment: .leading)
                     .padding(8)
                     .background(Color.gray.opacity(0.1))
-                    .cornerRadius(6) // Plus arrondi
+                    .cornerRadius(6)
                     .onTapGesture {
                         if !isRecording {
                             startRecording()
@@ -68,17 +68,18 @@ struct HotkeyRecorderView: View {
     }
 
     private func formatHotkey(keyCode: UInt32, modifiers: UInt32) -> String {
-        var result = ""
+        var modifierSymbols = ""
 
-        if modifiers & UInt32(controlKey) != 0 { result += "⌃" }
-        if modifiers & UInt32(optionKey) != 0 { result += "⌥" }
-        if modifiers & UInt32(shiftKey) != 0 { result += "⇧" }
-        if modifiers & UInt32(cmdKey) != 0 { result += "⌘" }
+        if modifiers & UInt32(controlKey) != 0 { modifierSymbols += "⌃" }
+        if modifiers & UInt32(optionKey) != 0 { modifierSymbols += "⌥" }
+        if modifiers & UInt32(shiftKey) != 0 { modifierSymbols += "⇧" }
+        if modifiers & UInt32(cmdKey) != 0 { modifierSymbols += "⌘" }
 
         // Convert keyCode to character
         let keyChar = keyCodeToString(keyCode)
-        result += " \(keyChar)"
-        return result
+
+        // Return with larger modifiers
+        return modifierSymbols + " " + keyChar
     }
 
     private func keyCodeToString(_ code: UInt32) -> String {

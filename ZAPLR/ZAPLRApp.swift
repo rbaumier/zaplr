@@ -418,15 +418,14 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         })
 
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 700, height: 500),
-            styleMask: [.titled, .closable, .resizable],
+            contentRect: NSRect(x: 0, y: 0, width: 500, height: 300),
+            styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false
         )
         window.center()
         window.title = "Preferences"
         window.contentView = NSHostingView(rootView: contentView)
-        window.setFrameAutosaveName("PreferencesWindow")
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
 

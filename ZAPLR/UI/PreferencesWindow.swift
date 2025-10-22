@@ -6,20 +6,19 @@ struct PreferencesWindow: View {
     var onShortcutChanged: () -> Void
 
     var body: some View {
-        NavigationSplitView(columnVisibility: .constant(.all)) {
-            PreferencesSidebar(selection: $selectedSection)
-                .navigationSplitViewColumnWidth(min: 180, ideal: 180, max: 180)
-        } detail: {
-            Group {
-                switch selectedSection {
-                case .license:
-                    LicensePreferencesView()
-                case .shortcuts:
-                    ShortcutsPreferencesView(onShortcutChanged: onShortcutChanged)
+        TabView(selection: $selectedSection) {
+            ShortcutsPreferencesView(onShortcutChanged: onShortcutChanged)
+                .tabItem {
+                    Label("Shortcuts", systemImage: "keyboard")
                 }
-            }
+                .tag(PreferenceSection.shortcuts)
+
+            LicensePreferencesView()
+                .tabItem {
+                    Label("License", systemImage: "key.fill")
+                }
+                .tag(PreferenceSection.license)
         }
-        .navigationSplitViewStyle(.balanced)
-        .frame(minWidth: 600, minHeight: 400)
+        .frame(width: 500, height: 300)
     }
 }

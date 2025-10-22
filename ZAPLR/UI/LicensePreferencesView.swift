@@ -131,10 +131,10 @@ struct LicensePreferencesView: View {
 
             case .trialActive(let days):
                 HStack(spacing: 4) {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundColor(.orange)
+                    Image(systemName: "clock.fill")
+                        .foregroundColor(.secondary)
                     Text("Trial (\(days) day\(days == 1 ? "" : "s") remaining)")
-                        .foregroundColor(.orange)
+                        .foregroundColor(.secondary)
                 }
 
             case .trialExpired:

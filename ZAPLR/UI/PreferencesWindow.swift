@@ -9,13 +9,15 @@ struct PreferencesWindow: View {
         TabView(selection: $selectedSection) {
             ShortcutsPreferencesView(onShortcutChanged: onShortcutChanged)
                 .tabItem {
-                    Label("Shortcuts", systemImage: "keyboard")
+                    Image(systemName: "keyboard.fill")
+                    Text("Shortcuts")
                 }
                 .tag(PreferenceSection.shortcuts)
 
             LicensePreferencesView()
                 .tabItem {
-                    Label("License", systemImage: "key.fill")
+                    Image(systemName: "key.fill")
+                    Text("License")
                 }
                 .tag(PreferenceSection.license)
         }

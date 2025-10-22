@@ -2,12 +2,17 @@ import SwiftUI
 import Carbon
 
 struct HotkeyRecorderView: View {
+    let id: String
     let label: String
     @Binding var keyCode: UInt32
     @Binding var modifiers: UInt32
+    @Binding var activeRecordingId: String?
 
-    @State private var isRecording = false
     @State private var eventMonitor: Any?
+
+    private var isRecording: Bool {
+        activeRecordingId == id
+    }
 
     var body: some View {
         HStack {
@@ -17,17 +22,25 @@ struct HotkeyRecorderView: View {
             HStack(spacing: 8) {
                 Text(displayString)
                     .font(.system(.body, design: .monospaced))
+                    .tracking(2) // Espace les caractères
                     .frame(minWidth: 150, alignment: .leading)
                     .padding(8)
                     .background(Color.gray.opacity(0.1))
-                    .cornerRadius(4)
+                    .cornerRadius(6) // Plus arrondi
                     .onTapGesture {
                         if !isRecording {
                             startRecording()
                         }
                     }
 
-                if !isRecording && keyCode != 0 {
+                if isRecording {
+                    Button(action: stopRecording) {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundColor(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Cancel (ESC)")
+                } else if keyCode != 0 {
                     Button(action: clearHotkey) {
                         Image(systemName: "xmark.circle.fill")
                             .foregroundColor(.secondary)
@@ -107,7 +120,7 @@ struct HotkeyRecorderView: View {
     }
 
     private func startRecording() {
-        isRecording = true
+        activeRecordingId = id
 
         eventMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             // Handle ESC to cancel
@@ -134,7 +147,9 @@ struct HotkeyRecorderView: View {
     }
 
     private func stopRecording() {
-        isRecording = false
+        if activeRecordingId == id {
+            activeRecordingId = nil
+        }
         if let monitor = eventMonitor {
             NSEvent.removeMonitor(monitor)
             eventMonitor = nil

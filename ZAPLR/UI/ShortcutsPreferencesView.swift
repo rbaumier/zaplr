@@ -7,6 +7,8 @@ struct ShortcutsPreferencesView: View {
     @AppStorage("refreshHotkeyKeyCode") private var refreshKeyCodeInt: Int = 15 // R
     @AppStorage("refreshHotkeyModifiers") private var refreshModifiersInt: Int = Int(cmdKey | shiftKey | optionKey | controlKey)
 
+    @State private var activeRecordingId: String? = nil
+
     var onShortcutChanged: () -> Void
 
     // Computed properties for conversion
@@ -46,15 +48,19 @@ struct ShortcutsPreferencesView: View {
 
             VStack(alignment: .leading, spacing: 16) {
                 HotkeyRecorderView(
+                    id: "trigger",
                     label: "Show search input:",
                     keyCode: triggerKeyCode,
-                    modifiers: triggerModifiers
+                    modifiers: triggerModifiers,
+                    activeRecordingId: $activeRecordingId
                 )
 
                 HotkeyRecorderView(
+                    id: "refresh",
                     label: "Refresh window scan:",
                     keyCode: refreshKeyCode,
-                    modifiers: refreshModifiers
+                    modifiers: refreshModifiers,
+                    activeRecordingId: $activeRecordingId
                 )
             }
             .padding()

@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		4F547365FF4943E7B02D5DAB /* GeneralPreferencesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FDC230CC0AC4A24AA790E2B /* GeneralPreferencesView.swift */; };
+		E73E228C587F4326959142E2 /* AboutPreferencesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70B37F5A1C5A4BF19BB2CFDF /* AboutPreferencesView.swift */; };
 		F0B5CB7175DD4CEEAF23DEFB /* LicenseSystemTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17D1F0A630EE4EDBA5904724 /* LicenseSystemTests.swift */; };
 		EEBC73E97CAF4135A1011322 /* libzaplr_ax.dylib in Frameworks */ = {isa = PBXBuildFile; fileRef = 39B9A2196D8B451888CEDEEF /* libzaplr_ax.dylib */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 		32110DB54E1140929565E666 /* libzaplr_ax.dylib in Embed Libraries */ = {isa = PBXBuildFile; fileRef = 39B9A2196D8B451888CEDEEF /* libzaplr_ax.dylib */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
@@ -66,6 +68,8 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		5FDC230CC0AC4A24AA790E2B /* GeneralPreferencesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeneralPreferencesView.swift; sourceTree = "<group>"; };
+		70B37F5A1C5A4BF19BB2CFDF /* AboutPreferencesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutPreferencesView.swift; sourceTree = "<group>"; };
 		17D1F0A630EE4EDBA5904724 /* LicenseSystemTests.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = LicenseSystemTests.swift; sourceTree = "<group>"; };
 		39B9A2196D8B451888CEDEEF /* libzaplr_ax.dylib */ = {isa = PBXFileReference; lastKnownFileType = compiled.mach-o.dylib; name = libzaplr_ax.dylib; path = Frameworks/libzaplr_ax.dylib; sourceTree = "<group>"; };
 		845F57C6F68B43188CF3FE87 /* RustBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RustBridge.swift; sourceTree = "<group>"; };
@@ -186,6 +190,8 @@
 		E1000029000000000000001 /* UI */ = {
 			isa = PBXGroup;
 			children = (
+				5FDC230CC0AC4A24AA790E2B /* GeneralPreferencesView.swift */,
+				70B37F5A1C5A4BF19BB2CFDF /* AboutPreferencesView.swift */,
 				60680451EEEC4F6FBC2ABA0F /* LicenseWindow.swift */,
 				D4C4B80D6A364DE9ACE9284A /* TrialExpiredPopup.swift */,
 				4F11741D7DCB47FD911E1B00 /* SearchView.swift */,
@@ -326,6 +332,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				4F547365FF4943E7B02D5DAB /* GeneralPreferencesView.swift in Sources */,
+				E73E228C587F4326959142E2 /* AboutPreferencesView.swift in Sources */,
 				D842E99CB983434FA5960072 /* LicenseWindow.swift in Sources */,
 				82424F509A92484089F126D7 /* TrialExpiredPopup.swift in Sources */,
 				58F3CDABE9DBD2E292E8D9CF /* MenuBarManager.swift in Sources */,

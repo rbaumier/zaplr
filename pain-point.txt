@@ -1,0 +1,5 @@
+- twitter: cliquer sur un tweet
+- twitter: les labels en bas d'un tweet se chevauchent
+- slack: mettre des emojis sur un post
+- si on fait alt+tab pour changer d'app (et on peut refaire le hotkey et avoir 2 overlays en meme temps, le overlay reste, on devrait le cacher avec l'input aussi 
+- selectionner du text

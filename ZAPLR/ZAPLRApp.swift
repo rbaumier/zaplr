@@ -408,40 +408,58 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     @objc func openPreferences() {
         debugLog("🔧 openPreferences() called")
 
-        // If window already exists and is visible, bring it to front
-        if let window = preferencesWindow, window.isVisible {
-            debugLog("🪟 Preferences window already exists, bringing to front")
+        // Use DispatchQueue.main.async to ensure we're on main thread
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else { return }
+
+            // If window already exists and is visible, bring it to front
+            if let window = self.preferencesWindow, window.isVisible {
+                debugLog("🪟 Preferences window already exists, bringing to front")
+                window.makeKeyAndOrderFront(nil)
+                NSApp.activate(ignoringOtherApps: true)
+                return
+            }
+
+            debugLog("🪟 Creating new preferences window")
+
+            let contentView = PreferencesWindow(
+                onShortcutChanged: { [weak self] in
+                    debugLog("🔄 Shortcut changed callback")
+                    self?.reloadHotkeys()
+                },
+                onMenuBarVisibilityChanged: { [weak self] visible in
+                    debugLog("🔄 Menu bar visibility changed: \(visible)")
+                    self?.menuBarManager.setVisible(visible)
+                }
+            )
+
+            let window = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 500, height: 400),
+                styleMask: [.titled, .closable],
+                backing: .buffered,
+                defer: false
+            )
+            window.center()
+            window.title = "Preferences"
+            window.contentView = NSHostingView(rootView: contentView)
+            window.isReleasedWhenClosed = false
+
+            debugLog("🪟 Window created, showing...")
             window.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
-            return
+
+            self.preferencesWindow = window
+            debugLog("🪟 Preferences window shown")
         }
-
-        debugLog("🪟 Creating new preferences window")
-
-        let contentView = PreferencesWindow(onShortcutChanged: { [weak self] in
-            debugLog("🔄 Shortcut changed callback")
-            self?.reloadHotkeys()
-        })
-
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 500, height: 300),
-            styleMask: [.titled, .closable],
-            backing: .buffered,
-            defer: false
-        )
-        window.center()
-        window.title = "Preferences"
-        window.contentView = NSHostingView(rootView: contentView)
-
-        debugLog("🪟 Window created, showing...")
-        window.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
-
-        preferencesWindow = window
-        debugLog("🪟 Preferences window shown")
     }
 
     private func setupHotkeys() {
+        // Setup event handler ONCE
+        if !hotkeyManager.setupEventHandler() {
+            debugLog("❌ Event handler setup failed")
+            return
+        }
+
         let triggerKeyCode = UInt32(UserDefaults.standard.integer(forKey: "triggerHotkeyKeyCode"))
         let triggerModifiers = UInt32(UserDefaults.standard.integer(forKey: "triggerHotkeyModifiers"))
         let refreshKeyCode = UInt32(UserDefaults.standard.integer(forKey: "refreshHotkeyKeyCode"))

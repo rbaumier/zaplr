@@ -21,7 +21,7 @@ struct HotkeyRecorderView: View {
 
             HStack(spacing: 8) {
                 Text(displayString)
-                    .font(.system(size: 14, design: .monospaced))
+                    .font(.system(size: 16, design: .monospaced))
                     .tracking(isRecording || keyCode == 0 ? 0 : 2) // Espace seulement pour les shortcuts
                     .frame(minWidth: 150, alignment: .leading)
                     .padding(8)
@@ -35,7 +35,8 @@ struct HotkeyRecorderView: View {
 
                 if isRecording {
                     Button(action: stopRecording) {
-                        Image(systemName: "xmark.circle.fill")
+                        Text("⎋")
+                            .font(.system(size: 14))
                             .foregroundColor(.secondary)
                     }
                     .buttonStyle(.plain)

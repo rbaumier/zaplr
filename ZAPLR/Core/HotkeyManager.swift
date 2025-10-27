@@ -12,7 +12,8 @@ class HotkeyManager {
     private let hotkeyID = EventHotKeyID(signature: OSType(0x48545459), id: 1) // 'HTKY'
     private let refreshHotkeyID = EventHotKeyID(signature: OSType(0x48544B52), id: 2) // 'HTKR'
 
-    func registerHotkey(keyCode: UInt32 = 3, modifiers: UInt32 = UInt32(cmdKey | shiftKey | optionKey | controlKey)) -> Bool {
+    func setupEventHandler() -> Bool {
+        // Install event handler ONCE - handles all hotkeys
         var eventType = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
 
         let handler: EventHandlerUPP = { (nextHandler, event, userData) -> OSStatus in
@@ -65,6 +66,11 @@ class HotkeyManager {
             return false
         }
 
+        return true
+    }
+
+    func registerHotkey(keyCode: UInt32 = 3, modifiers: UInt32 = UInt32(cmdKey | shiftKey | optionKey | controlKey)) -> Bool {
+        debugLog("🔧 Registering trigger hotkey: keyCode=\(keyCode), modifiers=\(modifiers)")
         let registerStatus = RegisterEventHotKey(
             keyCode,
             modifiers,
@@ -75,10 +81,11 @@ class HotkeyManager {
         )
 
         guard registerStatus == noErr else {
-            print("Failed to register hotkey: \(registerStatus)")
+            debugLog("❌ Failed to register hotkey: status=\(registerStatus)")
             return false
         }
 
+        debugLog("✅ Trigger hotkey registered: keyCode=\(keyCode), modifiers=\(modifiers)")
         return true
     }
 

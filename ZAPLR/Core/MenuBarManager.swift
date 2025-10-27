@@ -15,11 +15,45 @@ class MenuBarManager {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
 
         if let button = statusItem?.button {
-            button.image = NSImage(systemSymbolName: "keyboard", accessibilityDescription: "Zaplr")
+            // Create custom 'Z' icon for menubar
+            let image = NSImage(size: NSSize(width: 18, height: 18))
+            image.lockFocus()
+
+            let textAttributes: [NSAttributedString.Key: Any] = [
+                .font: NSFont.systemFont(ofSize: 16, weight: .bold),
+                .foregroundColor: NSColor.controlTextColor
+            ]
+
+            let text = "Z"
+            let textSize = text.size(withAttributes: textAttributes)
+            let textRect = NSRect(
+                x: (18 - textSize.width) / 2,
+                y: (18 - textSize.height) / 2 - 1,
+                width: textSize.width,
+                height: textSize.height
+            )
+
+            text.draw(in: textRect, withAttributes: textAttributes)
+            image.unlockFocus()
+
+            button.image = image
             button.image?.isTemplate = true
         }
 
         updateMenu()
+    }
+
+    func setVisible(_ visible: Bool) {
+        if visible {
+            if statusItem == nil {
+                setup()
+            }
+        } else {
+            if let statusItem = statusItem {
+                NSStatusBar.system.removeStatusItem(statusItem)
+                self.statusItem = nil
+            }
+        }
     }
 
     func updateLicenseStatus(_ status: LicenseStatus) {

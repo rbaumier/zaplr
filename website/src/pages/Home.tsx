@@ -17,8 +17,10 @@ import {
   StaggerItem,
 } from "@/components/AnimatedSection";
 import { GradientText, TextReveal } from "@/components/AnimatedText";
+import { Aurora } from "@/components/Aurora";
 import { FloatingIcon } from "@/components/FloatingElements";
 import { Hyperspeed } from "@/components/Hyperspeed";
+import { VideoWithGradient } from "@/components/VideoWithGradient";
 
 export function Home() {
   return (
@@ -132,174 +134,193 @@ export function Home() {
 
         <div className="absolute inset-x-0 bottom-0 h-1/2 from-transparent via-[#0a0a0ab7] to-[#0a0a0a] bg-linear-to-b"></div>
       </section>
-
       {/* Problem Section */}
       <AnimatedSection className="relative px-6 py-32">
-        <div className="mx-auto max-w-6xl">
+        <div className="mx-auto max-w-7xl">
           <div className="mb-16 text-center">
             <TextReveal>
               <h2 className="mb-6 text-5xl font-bold text-white md:text-6xl">
-                Other tools break your flow.
+                Doesn't break your flow.
                 <br />
-                <span className="text-orange-500">We restore it.</span>
+                <span className="text-orange-500">Enhance it.</span>
               </h2>
             </TextReveal>
             <TextReveal delay={0.2}>
               <p className="mx-auto max-w-4xl text-xl leading-relaxed text-gray-300">
-                Label-based tools force you to play "Where's Waldo?" with every
-                action. You scan the screen, find a letter, match it, and type.
-                That micro-delay pulls you out of your zone. Zaplr eliminates
-                this friction. You type what you see, and it works.
+                Existing tools show{" "}
+                <span className="[&>span]:p-0.5 [&>span]:rounded-sm [&>span]:font-semibold [&>span]:text-black [&>span]:bg-yellow-500">
+                  <span>AX</span> <span>YY</span> <span>ZZ</span>
+                </span>{" "}
+                labels on the screen. <br />
+                It makes you think and add cognitive load.
+                <br />
+                <strong>Zaplr eliminates this</strong>.
               </p>
             </TextReveal>
           </div>
 
-          <div className="grid gap-8 mt-20 md:grid-cols-2">
+          <div className="space-y-8 mt-20 max-w-4xl mx-auto">
             <AnimatedCard
               delay={0.2}
               className="p-8 bg-gradient-to-br rounded-2xl border from-red-900/20 to-red-950/20 border-red-800/30"
             >
-              <div className="mb-4 text-sm font-semibold tracking-wider text-red-400 uppercase">
-                Traditional Tools
+              <div className="mb-6 text-sm font-semibold tracking-wider text-red-400 uppercase text-center">
+                ❌ Traditional Tools
               </div>
-              <div className="flex justify-center items-center mb-6 rounded-xl border border-gray-800 aspect-video bg-gray-900/50">
-                <div className="p-4 text-sm text-center text-gray-600">
-                  [GIF: Interface covered with yellow labels [f], [j], [k] with
-                  visible user hesitation]
-                </div>
-              </div>
+              <VideoWithGradient
+                src="/records/cognitive-load.mp4"
+                className=""
+              />
               <Stagger>
-                {[
-                  "Visual scanning breaks concentration",
-                  "Labels change every time",
-                  "Cognitive overhead on dense interfaces",
-                ].map((item, i) => (
-                  <StaggerItem key={i}>
-                    <li className="flex gap-3 items-start text-gray-400">
-                      <span className="mt-1 text-red-500">✗</span>
-                      <span>{item}</span>
-                    </li>
-                  </StaggerItem>
-                ))}
+                <div className="flex justify-center mt-5">
+                  <div className="">
+                    {[
+                      "Visual scanning breaks concentration",
+                      "Labels change every time",
+                      "Cognitive overhead",
+                    ].map((item, i) => (
+                      <StaggerItem key={i}>
+                        <div className="flex gap-3 items-start text-gray-400 mt-2">
+                          <span className="text-red-500">✗</span>
+                          <span>{item}</span>
+                        </div>
+                      </StaggerItem>
+                    ))}
+                  </div>
+                </div>
               </Stagger>
             </AnimatedCard>
 
             <AnimatedCard
               delay={0.4}
-              className="p-8 bg-gradient-to-br rounded-2xl border from-orange-900/20 to-orange-950/20 border-orange-800/30"
+              className="p-8 bg-gradient-to-br rounded-2xl border from-green-900/20 to-green-950/20 border-green-800/30"
             >
-              <div className="mb-4 text-sm font-semibold tracking-wider text-orange-400 uppercase">
-                Zaplr
+              <div className="mb-6 text-sm font-semibold tracking-wider text-green-400 uppercase text-center">
+                ✅ Zaplr
               </div>
-              <div className="flex justify-center items-center mb-6 rounded-xl border border-gray-800 aspect-video bg-gray-900/50">
-                <div className="p-4 text-sm text-center text-gray-600">
-                  [GIF: Instant action with fuzzy search, no hesitation]
-                </div>
-              </div>
+              <VideoWithGradient src="/records/intuitive.mp4" className="" />
               <Stagger>
-                {[
-                  "Type what you think, instantly",
-                  "Natural search that understands intent",
-                  "Zero cognitive overhead",
-                ].map((item, i) => (
-                  <StaggerItem key={i}>
-                    <li className="flex gap-3 items-start text-gray-300">
-                      <span className="mt-1 text-orange-500">✓</span>
-                      <span>{item}</span>
-                    </li>
-                  </StaggerItem>
-                ))}
+                <div className="flex justify-center mt-5">
+                  <div>
+                    {[
+                      "Type what you think, instantly",
+                      "Natural search that understands intent",
+                      "Zero cognitive overhead",
+                    ].map((item, i) => (
+                      <StaggerItem key={i}>
+                        <div className="flex gap-3 items-start text-gray-300 mt-2">
+                          <span className="mt-1 text-green-500">✓</span>
+                          <span>{item}</span>
+                        </div>
+                      </StaggerItem>
+                    ))}
+                  </div>
+                </div>
               </Stagger>
             </AnimatedCard>
           </div>
         </div>
       </AnimatedSection>
-
-      {/* Features Section */}
-      <section className="px-6 py-32">
-        <div className="mx-auto max-w-7xl">
+      <section className="px-6 py-32 relative">
+        {/* Aurora Background */}
+        <div className="absolute inset-0 z-0 pointer-events-none opacity-20">
+          <Aurora
+            colorStops={["#193cb8", "#193cb8", "#193cb8"]}
+            speed={0.5}
+            blend={0.5}
+            amplitude={10}
+          />
+          {/* Fade in gradient at the top */}
+          <div className="absolute inset-x-0 top-0 h-96 bg-gradient-to-b from-[#0a0a0a] to-transparent"></div>
+          {/* Fade out gradient at the bottom */}
+          <div className="absolute inset-x-0 bottom-0 h-64 bg-gradient-to-t from-[#0a0a0a] to-transparent"></div>
+        </div>
+        <div className="mx-auto max-w-4xl relative z-10">
           <div className="space-y-32">
             {/* Feature 1 */}
-            <div className="flex flex-col gap-12 items-center lg:flex-row">
-              <AnimatedSlideIn direction="left" className="flex-1 space-y-6">
+            <div className="flex flex-col gap-8 items-center">
+              <AnimatedSlideIn
+                direction="left"
+                className="w-full space-y-6 text-center"
+              >
                 <FloatingIcon delay={0}>
-                  <div className="inline-flex justify-center items-center w-16 h-16 bg-gradient-to-br from-orange-500 to-orange-600 rounded-2xl shadow-lg shadow-orange-500/30">
+                  <div className="inline-flex justify-center items-center w-16 h-16 bg-linear-to-br from-orange-500 to-orange-600 rounded-2xl shadow-lg shadow-orange-500/30">
                     <Search className="w-8 h-8 text-white" />
                   </div>
                 </FloatingIcon>
                 <TextReveal delay={0.2}>
                   <h3 className="text-4xl font-bold leading-tight text-white md:text-5xl">
-                    Type Like a Mess. Find Like a Genius.
+                    Permissive fuzzy search.
                   </h3>
                 </TextReveal>
                 <TextReveal delay={0.4}>
-                  <p className="text-xl leading-relaxed text-gray-300">
-                    Our search algorithm is built for speed, not perfection.
+                  <p className="mx-auto max-w-2xl text-xl leading-relaxed text-gray-300">
                     Typos? Reversed or missing letters? No problem. Type an
-                    approximation of what you want, and we'll find it instantly.
+                    approximation of what you want, we'll find it.
                   </p>
                 </TextReveal>
               </AnimatedSlideIn>
-              <AnimatedSlideIn direction="right" className="flex-1">
+              <AnimatedSlideIn direction="up" className="w-full">
                 <motion.div
-                  className="flex justify-center items-center p-8 bg-gradient-to-br from-gray-900 rounded-2xl border border-gray-800 shadow-2xl aspect-video to-gray-950"
                   whileHover={{
                     scale: 1.02,
                     boxShadow: "0 25px 50px -12px rgba(251, 146, 60, 0.25)",
                   }}
                   transition={{ duration: 0.3 }}
                 >
-                  <p className="max-w-md text-sm text-center text-gray-600">
-                    [GIF: Badly typed query like "rcption" or "boiite" instantly
-                    selecting the correct "Reception" or "Boîte" button]
-                  </p>
+                  <VideoWithGradient
+                    src="/records/fuzzy.mp4"
+                    className="bg-linear-to-br from-gray-900 to-gray-950 shadow-2xl"
+                  />
                 </motion.div>
               </AnimatedSlideIn>
             </div>
 
             {/* Feature 2 */}
-            <div className="flex flex-col gap-12 items-center lg:flex-row-reverse">
-              <AnimatedSlideIn direction="right" className="flex-1 space-y-6">
+            <div className="flex flex-col gap-8 items-center">
+              <AnimatedSlideIn
+                direction="left"
+                className="w-full space-y-6 text-center"
+              >
                 <FloatingIcon delay={0}>
-                  <div className="inline-flex justify-center items-center w-16 h-16 bg-gradient-to-br from-orange-500 to-orange-600 rounded-2xl shadow-lg shadow-orange-500/30">
+                  <div className="inline-flex justify-center items-center w-16 h-16 bg-linear-to-br from-orange-500 to-orange-600 rounded-2xl shadow-lg shadow-orange-500/30">
                     <Navigation className="w-8 h-8 text-white" />
                   </div>
                 </FloatingIcon>
                 <TextReveal delay={0.2}>
                   <h3 className="text-4xl font-bold leading-tight text-white md:text-5xl">
-                    Navigate by Intuition, Not by Guessing.
+                    Navigate spatially.
                   </h3>
                 </TextReveal>
                 <TextReveal delay={0.4}>
-                  <p className="text-xl leading-relaxed text-gray-300">
-                    Once your search is refined, use arrow keys to move
-                    logically. Our spatial navigation algorithm understands
-                    interface layout and selects the nearest element in your
-                    chosen direction—even when elements aren't perfectly
-                    aligned.
+                  <p className="mx-auto max-w-2xl text-xl leading-relaxed text-gray-300">
+                    Thanks to our spatial navigation algorithm, you can move
+                    logically and intuitively.
                   </p>
                 </TextReveal>
               </AnimatedSlideIn>
-              <AnimatedSlideIn direction="left" className="flex-1">
+              <AnimatedSlideIn direction="up" className="w-full">
                 <motion.div
-                  className="flex justify-center items-center p-8 bg-gradient-to-br from-gray-900 rounded-2xl border border-gray-800 shadow-2xl aspect-video to-gray-950"
                   whileHover={{
                     scale: 1.02,
                     boxShadow: "0 25px 50px -12px rgba(251, 146, 60, 0.25)",
                   }}
                   transition={{ duration: 0.3 }}
                 >
-                  <p className="max-w-md text-sm text-center text-gray-600">
-                    [GIF: Selection intelligently jumping from one button to
-                    another misaligned element using arrow keys]
-                  </p>
+                  <VideoWithGradient
+                    src="/records/spatial.mp4"
+                    className="bg-linear-to-br from-gray-900 to-gray-950 shadow-2xl"
+                  />
                 </motion.div>
               </AnimatedSlideIn>
             </div>
 
             {/* Feature 3 */}
-            <div className="flex flex-col gap-12 items-center lg:flex-row">
-              <AnimatedSlideIn direction="left" className="flex-1 space-y-6">
+            <div className="flex flex-col gap-8 items-center">
+              <AnimatedSlideIn
+                direction="left"
+                className="w-full space-y-6 text-center"
+              >
                 <FloatingIcon delay={0}>
                   <div className="inline-flex justify-center items-center w-16 h-16 bg-gradient-to-br from-orange-500 to-orange-600 rounded-2xl shadow-lg shadow-orange-500/30">
                     <Eye className="w-8 h-8 text-white" />
@@ -307,39 +328,34 @@ export function Home() {
                 </FloatingIcon>
                 <TextReveal delay={0.2}>
                   <h3 className="text-4xl font-bold leading-tight text-white md:text-5xl">
-                    If You Can See It, You Can Click It.
+                    Works on icons too.
                   </h3>
                 </TextReveal>
                 <TextReveal delay={0.4}>
-                  <p className="text-xl leading-relaxed text-gray-300">
-                    Zaplr works beyond buttons and links. It recognizes desktop
-                    icons, menu bar items, and more. For elements without text,
-                    we display descriptive labels so you're never lost.
+                  <p className="mx-auto max-w-2xl text-xl leading-relaxed text-gray-300">
+                    Descriptive icon labels are shown when you press the hotkey.
                   </p>
                 </TextReveal>
               </AnimatedSlideIn>
-              <AnimatedSlideIn direction="right" className="flex-1">
+              <AnimatedSlideIn direction="up" className="w-full">
                 <motion.div
-                  className="flex justify-center items-center p-8 bg-gradient-to-br from-gray-900 rounded-2xl border border-gray-800 shadow-2xl aspect-video to-gray-950"
                   whileHover={{
                     scale: 1.02,
                     boxShadow: "0 25px 50px -12px rgba(251, 146, 60, 0.25)",
                   }}
                   transition={{ duration: 0.3 }}
                 >
-                  <p className="max-w-md text-sm text-center text-gray-600">
-                    [GIF: Overlay activating on macOS desktop showing clear
-                    labels under icons ("Photos", "Trash", etc.), then a search
-                    selecting one]
-                  </p>
+                  <VideoWithGradient
+                    src="/records/icons.mp4"
+                    className="bg-linear-to-br from-gray-900 to-gray-950 shadow-2xl"
+                  />
                 </motion.div>
               </AnimatedSlideIn>
             </div>
           </div>
         </div>
       </section>
-
-      {/* Technical Section */}
+      ;
       <AnimatedSection className="overflow-hidden relative px-6 py-32">
         <div className="absolute inset-0">
           <motion.div
@@ -421,37 +437,8 @@ export function Home() {
           </div>
         </div>
       </AnimatedSection>
-
-      {/* Final CTA Section */}
+      ;
       <AnimatedSection className="overflow-hidden relative px-6 py-32">
-        <div className="absolute inset-0">
-          <motion.div
-            className="absolute top-1/2 left-1/4 w-96 h-96 rounded-full blur-3xl bg-orange-500/20"
-            animate={{
-              x: [0, 50, 0],
-              scale: [1, 1.1, 1],
-            }}
-            transition={{
-              duration: 8,
-              repeat: Infinity,
-              ease: "easeInOut",
-            }}
-          />
-          <motion.div
-            className="absolute top-1/2 right-1/4 w-96 h-96 rounded-full blur-3xl bg-blue-400/20"
-            animate={{
-              x: [0, -50, 0],
-              scale: [1.1, 1, 1.1],
-            }}
-            transition={{
-              duration: 8,
-              repeat: Infinity,
-              ease: "easeInOut",
-              delay: 2,
-            }}
-          />
-        </div>
-
         <div className="relative z-10 mx-auto max-w-4xl text-center">
           <TextReveal>
             <h2 className="mb-8 text-5xl font-bold text-white md:text-6xl">
@@ -505,8 +492,7 @@ export function Home() {
           </TextReveal>
         </div>
       </AnimatedSection>
-
-      {/* Footer */}
+      ;
       <motion.footer
         className="px-6 py-12 border-t border-gray-900"
         initial={{ opacity: 0 }}
@@ -525,7 +511,7 @@ export function Home() {
                 transition={{ duration: 0.6 }}
               />
               <span className="text-sm text-gray-400">
-                © 2025 Zaplr. Navigate at the speed of thought.
+                © 2025 Zaplr. Browse at the speed of thought.
               </span>
             </div>
 
@@ -560,6 +546,7 @@ export function Home() {
           </div>
         </div>
       </motion.footer>
+      ;
     </div>
   );
 }

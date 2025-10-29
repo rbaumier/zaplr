@@ -29,224 +29,420 @@ import { FAQ } from "@/components/FAQ";
 export function Home() {
   return (
     <div className="min-h-screen bg-[#0a0a0a] text-white">
-      {/* Hero Section */}
-      <section className="flex overflow-hidden relative flex-col justify-center min-h-screen">
-        <Hyperspeed
-          effectOptions={{
-            onSpeedUp: () => {},
-            onSlowDown: () => {},
-            distortion: "turbulentDistortion",
-            length: 400,
-            roadWidth: 10,
-            islandWidth: 2,
-            lanesPerRoad: 4,
-            fov: 90,
-            fovSpeedUp: 150,
-            speedUp: 2,
-            carLightsFade: 0.4,
-            totalSideLightSticks: 20,
-            lightPairsPerRoadWay: 60,
-            shoulderLinesWidthPercentage: 0.05,
-            brokenLinesWidthPercentage: 0.1,
-            brokenLinesLengthPercentage: 0.5,
-            lightStickWidth: [0.12, 0.5],
-            lightStickHeight: [1.3, 1.7],
-            movingAwaySpeed: [60, 80],
-            movingCloserSpeed: [-120, -160],
-            carLightsLength: [400 * 0.03, 400 * 0.2],
-            carLightsRadius: [0.05, 0.14],
-            carWidthPercentage: [0.3, 0.5],
-            carShiftX: [-0.8, 0.8],
-            carFloorSeparation: [0, 5],
-            colors: {
-              roadColor: 0x080808,
-              islandColor: 0x0a0a0a,
-              background: 0x000000,
-              shoulderLines: 0xffffff,
-              brokenLines: 0xffffff,
-              leftCars: [0xff7b00, 0xff6600, 0xffa500],
-              rightCars: [0x03b3c3, 0x0e5ea5, 0x324555],
-              sticks: 0x03b3c3,
-            },
-          }}
-        />
+      {/* Hero Section - Full Screen Immersive */}
+      <section className="relative min-h-screen overflow-hidden">
+        {/* Animated Background */}
+        <div className="absolute inset-0">
+          <Hyperspeed
+            effectOptions={{
+              onSpeedUp: () => {},
+              onSlowDown: () => {},
+              distortion: "turbulentDistortion",
+              length: 400,
+              roadWidth: 10,
+              islandWidth: 2,
+              lanesPerRoad: 4,
+              fov: 90,
+              fovSpeedUp: 150,
+              speedUp: 2,
+              carLightsFade: 0.4,
+              totalSideLightSticks: 20,
+              lightPairsPerRoadWay: 60,
+              shoulderLinesWidthPercentage: 0.05,
+              brokenLinesWidthPercentage: 0.1,
+              brokenLinesLengthPercentage: 0.5,
+              lightStickWidth: [0.12, 0.5],
+              lightStickHeight: [1.3, 1.7],
+              movingAwaySpeed: [60, 80],
+              movingCloserSpeed: [-120, -160],
+              carLightsLength: [400 * 0.03, 400 * 0.2],
+              carLightsRadius: [0.05, 0.14],
+              carWidthPercentage: [0.3, 0.5],
+              carShiftX: [-0.8, 0.8],
+              carFloorSeparation: [0, 5],
+              colors: {
+                roadColor: 0x080808,
+                islandColor: 0x0a0a0a,
+                background: 0x000000,
+                shoulderLines: 0xffffff,
+                brokenLines: 0xffffff,
+                leftCars: [0xff7b00, 0xff6600, 0xffa500],
+                rightCars: [0x03b3c3, 0x0e5ea5, 0x324555],
+                sticks: 0x03b3c3,
+              },
+            }}
+          />
+          {/* Gradient overlay */}
+          <div className="absolute inset-0 bg-gradient-to-b from-transparent via-[#0a0a0a]/40 to-[#0a0a0a]"></div>
+        </div>
 
-        <div className="relative z-10 mx-auto max-w-5xl text-center">
-          <div className="relative px-8 py-12 rounded-3xl border shadow-2xl backdrop-blur-xl bg-white/5 border-white/10 grain overflow-hidden">
-            {/* Animated Gradient Border */}
-            <div className="absolute inset-0 rounded-3xl opacity-50 pointer-events-none">
-              <div className="absolute inset-[-2px] rounded-3xl bg-gradient-to-r from-orange-500 via-cyan-500 to-purple-500 animate-spin-slow opacity-20 blur-sm"></div>
-            </div>
+        {/* Content - Split Layout */}
+        <div className="relative z-10 grid min-h-screen lg:grid-cols-2 gap-8 items-center px-6 py-20">
+          {/* Left Side - Text Content */}
+          <div className="space-y-8 max-w-2xl mx-auto lg:mx-0">
+            {/* Logo Badge */}
+            <motion.div
+              initial={{ opacity: 0, scale: 0.8 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.6 }}
+              className="inline-flex items-center gap-3 px-4 py-2 rounded-full border bg-white/5 border-white/10 backdrop-blur-xl"
+            >
+              <img
+                src="https://i.ibb.co/spHn2DNY/logo-zaplr.png"
+                alt="Zaplr"
+                className="w-8 h-8"
+              />
+              <span className="text-sm font-semibold text-white" style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}>
+                Zaplr
+              </span>
+            </motion.div>
 
-            <div className="relative z-10">
-              <div className="flex justify-center mb-8">
-                <motion.img
-                  src="https://i.ibb.co/spHn2DNY/logo-zaplr.png"
-                  alt="Zaplr"
-                  className="object-contain w-20 h-20"
-                  whileHover={{ scale: 1.1, rotate: 5 }}
-                  transition={{ type: "spring", stiffness: 300 }}
-                />
-              </div>
-
-              <TextReveal delay={0.3}>
-                <h1 className="mb-6 text-5xl font-bold tracking-tight text-white md:text-6xl lg:text-7xl" style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}>
-                  Ditch the mouse
-                  <br />
-                  <GradientText className="text-transparent bg-clip-text from-orange-500 to-orange-400 bg-linear-to-r">
-                    Browse at the speed of thought
-                  </GradientText>
-                </h1>
-              </TextReveal>
-
-              <TextReveal delay={0.4}>
-                <p className="mb-3 text-sm font-semibold tracking-wide text-orange-500 uppercase" style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}>
-                  The keyboard-first macOS navigation tool
-                </p>
-              </TextReveal>
-
-              <TextReveal delay={0.5}>
-                <p className="mx-auto mb-12 max-w-3xl text-xl leading-relaxed text-gray-300 md:text-2xl">
-                  Zaplr lets you click any element with your keyboard,{" "}
-                  <em className="font-bold">really fast.</em>
-                </p>
-              </TextReveal>
-            </div>
-
+            {/* Main Headline */}
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.7, duration: 0.6 }}
-              className="flex flex-col gap-4 items-center relative z-10"
+              transition={{ delay: 0.2, duration: 0.6 }}
+            >
+              <h1 className="text-6xl font-bold tracking-tight text-white md:text-7xl lg:text-8xl leading-[1.1]" style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}>
+                Ditch the
+                <br />
+                <span className="relative inline-block">
+                  <span className="relative z-10 text-transparent bg-clip-text bg-gradient-to-r from-orange-500 via-orange-400 to-orange-600">
+                    mouse
+                  </span>
+                  <motion.div
+                    className="absolute inset-0 bg-gradient-to-r from-orange-500/20 to-orange-600/20 blur-3xl"
+                    animate={{
+                      scale: [1, 1.2, 1],
+                      opacity: [0.3, 0.6, 0.3],
+                    }}
+                    transition={{
+                      duration: 3,
+                      repeat: Infinity,
+                      ease: "easeInOut"
+                    }}
+                  />
+                </span>
+              </h1>
+            </motion.div>
+
+            {/* Subtitle */}
+            <motion.p
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.4, duration: 0.6 }}
+              className="text-2xl text-gray-300 leading-relaxed"
+            >
+              Navigate macOS at the <span className="font-bold text-white">speed of thought</span> with keyboard-first precision.
+            </motion.p>
+
+            {/* Feature Pills */}
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.6, duration: 0.6 }}
+              className="flex flex-wrap gap-3"
+            >
+              {['Fuzzy Search', 'Zero Cognitive Load', 'Instant Navigation'].map((feature, i) => (
+                <span
+                  key={i}
+                  className="px-4 py-2 text-sm font-medium text-gray-300 rounded-full bg-white/5 border border-white/10 backdrop-blur-sm"
+                >
+                  {feature}
+                </span>
+              ))}
+            </motion.div>
+
+            {/* CTA Buttons */}
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.8, duration: 0.6 }}
+              className="flex flex-col sm:flex-row gap-4 pt-4"
             >
               <AnimatedButton
                 href="/downloads/ZAPLR.dmg"
                 download
-                className="relative flex gap-3 items-center px-10 py-5 text-lg font-semibold text-white bg-gradient-to-r from-orange-500 to-orange-600 rounded-xl transition-all duration-300 group hover:from-orange-600 hover:to-orange-700 hover:shadow-2xl hover:shadow-orange-500/50 hover:scale-105"
+                className="relative group px-8 py-4 text-lg font-semibold text-white bg-gradient-to-r from-orange-500 to-orange-600 rounded-2xl transition-all duration-300 hover:from-orange-600 hover:to-orange-700 hover:shadow-2xl hover:shadow-orange-500/50 hover:scale-105"
                 style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}
               >
-                <Download className="w-6 h-6 transition-transform group-hover:translate-y-0.5" />
-                Download for macOS
-                <span className="opacity-0 transition-all group-hover:opacity-100 group-hover:translate-x-1">
-                  →
+                <span className="flex items-center gap-3">
+                  <Download className="w-5 h-5" />
+                  Download for macOS
                 </span>
-                {/* Glow effect */}
-                <div className="absolute inset-0 rounded-xl bg-gradient-to-r from-orange-500 to-orange-600 opacity-0 blur-xl transition-opacity group-hover:opacity-50 -z-10"></div>
+                <div className="absolute inset-0 rounded-2xl bg-gradient-to-r from-orange-500 to-orange-600 opacity-0 blur-xl transition-opacity group-hover:opacity-60 -z-10"></div>
               </AnimatedButton>
 
               <motion.a
                 href="https://buy.polar.sh/polar_cl_FGpXAKU9cWL9suVKwA4Tvl3VnpiZY76RfWegY4Ru7mW"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-sm font-medium text-gray-400 underline transition-colors hover:text-orange-400"
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
+                className="px-8 py-4 text-lg font-semibold text-white rounded-2xl border-2 border-white/10 backdrop-blur-sm hover:bg-white/5 transition-all"
+                style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}
               >
-                Already have the app? Buy a license
+                Buy License →
               </motion.a>
             </motion.div>
 
-            <TextReveal delay={0.9}>
-              <p className="mt-6 text-sm text-gray-500">
-                For macOS 13.0+ | 15-day free trial
-              </p>
-            </TextReveal>
+            {/* Trial Info */}
+            <motion.p
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 1, duration: 0.6 }}
+              className="text-sm text-gray-500"
+            >
+              macOS 13.0+ • 15-day free trial • No credit card
+            </motion.p>
           </div>
-        </div>
 
-        <div className="absolute inset-x-0 bottom-0 h-1/2 from-transparent via-[#0a0a0ab7] to-[#0a0a0a] bg-linear-to-b"></div>
+          {/* Right Side - Video Demo */}
+          <motion.div
+            initial={{ opacity: 0, x: 50 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ delay: 0.4, duration: 0.8 }}
+            className="relative hidden lg:block"
+          >
+            <div className="relative rounded-3xl overflow-hidden border-2 border-white/10 shadow-2xl">
+              <VideoWithGradient
+                src="/records/fuzzy.mp4"
+                className="w-full"
+              />
+              {/* Glow effect */}
+              <div className="absolute inset-0 bg-gradient-to-t from-orange-500/20 via-transparent to-cyan-500/20 pointer-events-none"></div>
+            </div>
+
+            {/* Floating Elements */}
+            <motion.div
+              className="absolute -top-8 -right-8 w-32 h-32 bg-orange-500/20 rounded-full blur-3xl"
+              animate={{
+                scale: [1, 1.3, 1],
+                opacity: [0.3, 0.6, 0.3],
+              }}
+              transition={{
+                duration: 4,
+                repeat: Infinity,
+                ease: "easeInOut"
+              }}
+            />
+            <motion.div
+              className="absolute -bottom-8 -left-8 w-40 h-40 bg-cyan-500/20 rounded-full blur-3xl"
+              animate={{
+                scale: [1, 1.2, 1],
+                opacity: [0.3, 0.5, 0.3],
+              }}
+              transition={{
+                duration: 5,
+                repeat: Infinity,
+                ease: "easeInOut",
+                delay: 1
+              }}
+            />
+          </motion.div>
+        </div>
       </section>
 
       {/* How It Works Section */}
       <HowItWorks />
 
-      {/* Problem Section */}
-      <AnimatedSection className="relative px-6 py-32">
-        <div className="mx-auto max-w-7xl">
-          <div className="mb-16 text-center">
-            <TextReveal>
-              <h2 className="mb-6 text-5xl font-bold text-white md:text-6xl">
-                Doesn't break your flow.
-                <br />
-                <span className="text-orange-500">Enhance it.</span>
-              </h2>
-            </TextReveal>
-            <TextReveal delay={0.2}>
-              <p className="mx-auto max-w-4xl text-xl leading-relaxed text-gray-300">
-                Existing tools show{" "}
-                <span className="[&>span]:p-0.5 [&>span]:rounded-sm [&>span]:font-semibold [&>span]:text-black [&>span]:bg-yellow-500">
-                  <span>AX</span> <span>YY</span> <span>ZZ</span>
-                </span>{" "}
-                labels on the screen. <br />
-                It makes you think and add cognitive load.
-                <br />
-                <strong>Zaplr eliminates this</strong>.
-              </p>
-            </TextReveal>
-          </div>
+      {/* Before/After Comparison - Split Screen */}
+      <section className="relative min-h-screen overflow-hidden">
+        {/* Background */}
+        <div className="absolute inset-0 bg-gradient-to-b from-[#0a0a0a] via-[#0f0f0f] to-[#0a0a0a]"></div>
 
-          <div className="space-y-8 mt-20 max-w-4xl mx-auto">
-            <AnimatedCard
-              delay={0.2}
-              className="p-8 bg-gradient-to-br rounded-2xl border from-red-900/20 to-red-950/20 border-red-800/30"
-            >
-              <div className="mb-6 text-sm font-semibold tracking-wider text-red-400 uppercase text-center">
-                ❌ Traditional Tools
-              </div>
+        {/* Header */}
+        <div className="relative z-10 px-6 py-16 text-center">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+          >
+            <h2 className="mb-6 text-5xl font-bold text-white md:text-6xl" style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}>
+              The difference is
+              <br />
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-red-500 via-gray-400 to-green-500">
+                night and day
+              </span>
+            </h2>
+            <p className="mx-auto max-w-2xl text-xl text-gray-400">
+              See how Zaplr eliminates cognitive load compared to traditional tools
+            </p>
+          </motion.div>
+        </div>
+
+        {/* Split Screen Comparison */}
+        <div className="relative z-10 grid lg:grid-cols-2 min-h-[600px]">
+          {/* Left Side - Traditional Tools (Bad) */}
+          <motion.div
+            initial={{ opacity: 0, x: -50 }}
+            whileInView={{ opacity: 1, x: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.8 }}
+            className="relative flex flex-col justify-center p-8 lg:p-16 bg-gradient-to-br from-red-950/20 to-red-900/10"
+          >
+            {/* Label */}
+            <div className="inline-flex items-center gap-2 px-4 py-2 mb-8 text-sm font-bold tracking-wider uppercase rounded-full bg-red-500/10 border border-red-500/20 text-red-400 w-fit">
+              <span className="w-2 h-2 bg-red-500 rounded-full animate-pulse"></span>
+              Traditional Tools
+            </div>
+
+            {/* Video */}
+            <div className="relative mb-8 rounded-2xl overflow-hidden border-2 border-red-500/20 shadow-2xl">
               <VideoWithGradient
                 src="/records/cognitive-load.mp4"
                 className=""
               />
-              <Stagger>
-                <div className="flex justify-center mt-5">
-                  <div className="">
-                    {[
-                      "Visual scanning breaks concentration",
-                      "Labels change every time",
-                      "Cognitive overhead",
-                    ].map((item, i) => (
-                      <StaggerItem key={i}>
-                        <div className="flex gap-3 items-start text-gray-400 mt-2">
-                          <span className="text-red-500">✗</span>
-                          <span>{item}</span>
-                        </div>
-                      </StaggerItem>
-                    ))}
-                  </div>
-                </div>
-              </Stagger>
-            </AnimatedCard>
+              {/* Red tint */}
+              <div className="absolute inset-0 bg-red-500/10 pointer-events-none"></div>
+            </div>
 
-            <AnimatedCard
-              delay={0.4}
-              className="p-8 bg-gradient-to-br rounded-2xl border from-green-900/20 to-green-950/20 border-green-800/30"
-            >
-              <div className="mb-6 text-sm font-semibold tracking-wider text-green-400 uppercase text-center">
-                ✅ Zaplr
-              </div>
-              <VideoWithGradient src="/records/intuitive.mp4" className="" />
-              <Stagger>
-                <div className="flex justify-center mt-5">
+            {/* Issues */}
+            <div className="space-y-4">
+              <h3 className="text-2xl font-bold text-white mb-4" style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}>
+                The Problem
+              </h3>
+              {[
+                { icon: "🔴", text: "Visual scanning breaks concentration", desc: "Constant searching for labels" },
+                { icon: "🔴", text: "Labels change every time", desc: "You can't build muscle memory" },
+                { icon: "🔴", text: "Cognitive overhead", desc: "Slows you down significantly" },
+              ].map((item, i) => (
+                <motion.div
+                  key={i}
+                  initial={{ opacity: 0, x: -20 }}
+                  whileInView={{ opacity: 1, x: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ delay: i * 0.1 }}
+                  className="flex gap-4 items-start p-4 rounded-xl bg-red-500/5 border border-red-500/10"
+                >
+                  <span className="text-2xl">{item.icon}</span>
                   <div>
-                    {[
-                      "Type what you think, instantly",
-                      "Natural search that understands intent",
-                      "Zero cognitive overhead",
-                    ].map((item, i) => (
-                      <StaggerItem key={i}>
-                        <div className="flex gap-3 items-start text-gray-300 mt-2">
-                          <span className="mt-1 text-green-500">✓</span>
-                          <span>{item}</span>
-                        </div>
-                      </StaggerItem>
-                    ))}
+                    <p className="font-semibold text-gray-300">{item.text}</p>
+                    <p className="text-sm text-gray-500">{item.desc}</p>
                   </div>
-                </div>
-              </Stagger>
-            </AnimatedCard>
+                </motion.div>
+              ))}
+            </div>
+
+            {/* Glow effect */}
+            <div className="absolute -left-32 top-1/2 w-64 h-64 bg-red-500/10 rounded-full blur-3xl pointer-events-none"></div>
+          </motion.div>
+
+          {/* Center Divider - VS */}
+          <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-20 hidden lg:block">
+            <motion.div
+              animate={{
+                scale: [1, 1.1, 1],
+                rotate: [0, 5, -5, 0]
+              }}
+              transition={{
+                duration: 4,
+                repeat: Infinity,
+                ease: "easeInOut"
+              }}
+              className="relative"
+            >
+              <div className="w-24 h-24 rounded-full bg-gradient-to-br from-red-500 via-gray-800 to-green-500 flex items-center justify-center shadow-2xl">
+                <span className="text-2xl font-bold text-white" style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}>VS</span>
+              </div>
+              {/* Pulsing glow */}
+              <motion.div
+                animate={{
+                  scale: [1, 1.5, 1],
+                  opacity: [0.5, 0.8, 0.5]
+                }}
+                transition={{
+                  duration: 2,
+                  repeat: Infinity,
+                  ease: "easeInOut"
+                }}
+                className="absolute inset-0 rounded-full bg-gradient-to-br from-red-500 to-green-500 blur-xl"
+              ></motion.div>
+            </motion.div>
           </div>
+
+          {/* Vertical divider line */}
+          <div className="absolute left-1/2 top-0 bottom-0 w-px bg-gradient-to-b from-transparent via-gray-700 to-transparent hidden lg:block"></div>
+
+          {/* Right Side - Zaplr (Good) */}
+          <motion.div
+            initial={{ opacity: 0, x: 50 }}
+            whileInView={{ opacity: 1, x: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.8 }}
+            className="relative flex flex-col justify-center p-8 lg:p-16 bg-gradient-to-br from-green-950/20 to-green-900/10"
+          >
+            {/* Label */}
+            <div className="inline-flex items-center gap-2 px-4 py-2 mb-8 text-sm font-bold tracking-wider uppercase rounded-full bg-green-500/10 border border-green-500/20 text-green-400 w-fit ml-auto">
+              <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span>
+              Zaplr
+            </div>
+
+            {/* Video */}
+            <div className="relative mb-8 rounded-2xl overflow-hidden border-2 border-green-500/20 shadow-2xl">
+              <VideoWithGradient src="/records/intuitive.mp4" className="" />
+              {/* Green tint */}
+              <div className="absolute inset-0 bg-green-500/10 pointer-events-none"></div>
+            </div>
+
+            {/* Benefits */}
+            <div className="space-y-4">
+              <h3 className="text-2xl font-bold text-white mb-4 text-right" style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}>
+                The Solution
+              </h3>
+              {[
+                { icon: "🟢", text: "Type what you think, instantly", desc: "Natural fuzzy search" },
+                { icon: "🟢", text: "Zero visual scanning", desc: "Stay in the flow state" },
+                { icon: "🟢", text: "Pure keyboard efficiency", desc: "Lightning fast navigation" },
+              ].map((item, i) => (
+                <motion.div
+                  key={i}
+                  initial={{ opacity: 0, x: 20 }}
+                  whileInView={{ opacity: 1, x: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ delay: i * 0.1 }}
+                  className="flex gap-4 items-start p-4 rounded-xl bg-green-500/5 border border-green-500/10"
+                >
+                  <span className="text-2xl">{item.icon}</span>
+                  <div>
+                    <p className="font-semibold text-gray-300">{item.text}</p>
+                    <p className="text-sm text-gray-500">{item.desc}</p>
+                  </div>
+                </motion.div>
+              ))}
+            </div>
+
+            {/* Glow effect */}
+            <div className="absolute -right-32 top-1/2 w-64 h-64 bg-green-500/10 rounded-full blur-3xl pointer-events-none"></div>
+          </motion.div>
         </div>
-      </AnimatedSection>
+
+        {/* Bottom CTA */}
+        <div className="relative z-10 px-6 py-16 text-center">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            className="inline-block p-8 rounded-3xl border bg-white/5 border-white/10 backdrop-blur-sm"
+          >
+            <p className="text-2xl text-gray-300 mb-4">
+              Ready to experience the difference?
+            </p>
+            <AnimatedButton
+              href="/downloads/ZAPLR.dmg"
+              download
+              className="relative group px-8 py-4 text-lg font-semibold text-white bg-gradient-to-r from-orange-500 to-orange-600 rounded-2xl transition-all duration-300 hover:from-orange-600 hover:to-orange-700 hover:shadow-2xl hover:shadow-orange-500/50 hover:scale-105"
+              style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}
+            >
+              <span className="flex items-center gap-3">
+                <Download className="w-5 h-5" />
+                Try Zaplr Free
+              </span>
+              <div className="absolute inset-0 rounded-2xl bg-gradient-to-r from-orange-500 to-orange-600 opacity-0 blur-xl transition-opacity group-hover:opacity-60 -z-10"></div>
+            </AnimatedButton>
+          </motion.div>
+        </div>
+      </section>
       <section className="px-6 py-32 relative">
         {/* Aurora Background */}
         <div className="absolute inset-0 z-0 pointer-events-none opacity-20">

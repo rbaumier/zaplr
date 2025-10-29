@@ -91,6 +91,12 @@ export function Home() {
               </h1>
             </TextReveal>
 
+            <TextReveal delay={0.4}>
+              <p className="mb-3 text-sm font-semibold tracking-wide text-orange-500 uppercase">
+                The keyboard-first macOS navigation tool
+              </p>
+            </TextReveal>
+
             <TextReveal delay={0.5}>
               <p className="mx-auto mb-12 max-w-3xl text-xl leading-relaxed text-gray-300 md:text-2xl">
                 Zaplr lets you click any element with your keyboard,{" "}

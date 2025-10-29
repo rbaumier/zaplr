@@ -21,6 +21,10 @@ import { Aurora } from "@/components/Aurora";
 import { FloatingIcon } from "@/components/FloatingElements";
 import { Hyperspeed } from "@/components/Hyperspeed";
 import { VideoWithGradient } from "@/components/VideoWithGradient";
+import { HowItWorks } from "@/components/HowItWorks";
+import { Testimonials } from "@/components/Testimonials";
+import { Pricing } from "@/components/Pricing";
+import { FAQ } from "@/components/FAQ";
 
 export function Home() {
   return (
@@ -134,6 +138,10 @@ export function Home() {
 
         <div className="absolute inset-x-0 bottom-0 h-1/2 from-transparent via-[#0a0a0ab7] to-[#0a0a0a] bg-linear-to-b"></div>
       </section>
+
+      {/* How It Works Section */}
+      <HowItWorks />
+
       {/* Problem Section */}
       <AnimatedSection className="relative px-6 py-32">
         <div className="mx-auto max-w-7xl">
@@ -355,7 +363,7 @@ export function Home() {
           </div>
         </div>
       </section>
-      ;
+
       <AnimatedSection className="overflow-hidden relative px-6 py-32">
         <div className="absolute inset-0">
           <motion.div
@@ -437,7 +445,16 @@ export function Home() {
           </div>
         </div>
       </AnimatedSection>
-      ;
+
+      {/* Testimonials Section */}
+      <Testimonials />
+
+      {/* Pricing Section */}
+      <Pricing />
+
+      {/* FAQ Section */}
+      <FAQ />
+
       <AnimatedSection className="overflow-hidden relative px-6 py-32">
         <div className="relative z-10 mx-auto max-w-4xl text-center">
           <TextReveal>
@@ -492,7 +509,7 @@ export function Home() {
           </TextReveal>
         </div>
       </AnimatedSection>
-      ;
+
       <motion.footer
         className="px-6 py-12 border-t border-gray-900"
         initial={{ opacity: 0 }}
@@ -517,7 +534,7 @@ export function Home() {
 
             <div className="flex gap-8 items-center">
               <motion.a
-                href="#contact"
+                href="mailto:support@zaplr.com"
                 className="flex gap-2 items-center text-gray-400 transition-colors hover:text-orange-500"
                 whileHover={{ scale: 1.1, y: -2 }}
                 whileTap={{ scale: 0.95 }}
@@ -525,28 +542,14 @@ export function Home() {
                 <Mail className="w-4 h-4" />
                 Contact
               </motion.a>
-              <motion.a
-                href="#privacy"
-                className="text-gray-400 transition-colors hover:text-orange-500"
-                whileHover={{ scale: 1.1, y: -2 }}
-                whileTap={{ scale: 0.95 }}
-              >
-                Privacy Policy
-              </motion.a>
-              <motion.a
-                href="#twitter"
-                className="flex gap-2 items-center text-gray-400 transition-colors hover:text-blue-400"
-                whileHover={{ scale: 1.1, y: -2 }}
-                whileTap={{ scale: 0.95 }}
-              >
-                <Twitter className="w-4 h-4" />
-                Twitter
-              </motion.a>
+              <motion.span className="text-gray-700">•</motion.span>
+              <motion.p className="text-sm text-gray-500">
+                Made with ❤️ for keyboard enthusiasts
+              </motion.p>
             </div>
           </div>
         </div>
       </motion.footer>
-      ;
     </div>
   );
 }

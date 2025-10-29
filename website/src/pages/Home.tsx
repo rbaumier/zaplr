@@ -1,98 +1,75 @@
 import { motion } from "framer-motion";
-import {
-  Download,
-  Eye,
-  Mail,
-  Navigation,
-  Search,
-  Twitter,
-  Zap,
-} from "lucide-react";
+import { Download, Mail, Zap } from "lucide-react";
 import { AnimatedButton } from "@/components/AnimatedButton";
 import { AnimatedCard } from "@/components/AnimatedCard";
-import {
-  AnimatedSection,
-  AnimatedSlideIn,
-  Stagger,
-  StaggerItem,
-} from "@/components/AnimatedSection";
+import { AnimatedSection } from "@/components/AnimatedSection";
 import { GradientText, TextReveal } from "@/components/AnimatedText";
-import { Aurora } from "@/components/Aurora";
-import { FloatingIcon } from "@/components/FloatingElements";
-import { Hyperspeed } from "@/components/Hyperspeed";
-import { VideoWithGradient } from "@/components/VideoWithGradient";
-import { HowItWorks } from "@/components/HowItWorks";
-import { Features } from "@/components/Features";
-import { Pricing } from "@/components/Pricing";
 import { FAQ } from "@/components/FAQ";
+import { Features } from "@/components/Features";
+import { FloatingIcon } from "@/components/FloatingElements";
+import { HowItWorks } from "@/components/HowItWorks";
+import { Hyperspeed } from "@/components/Hyperspeed";
+import { Pricing } from "@/components/Pricing";
+import { VideoWithGradient } from "@/components/VideoWithGradient";
 
 export function Home() {
   return (
     <div className="min-h-screen bg-[#0a0a0a] text-white">
       {/* Hero Section - Full Screen Immersive */}
-      <section className="relative min-h-screen overflow-hidden">
-        {/* Animated Background */}
-        <div className="absolute inset-0">
-          <Hyperspeed
-            effectOptions={{
-              onSpeedUp: () => {},
-              onSlowDown: () => {},
-              distortion: "turbulentDistortion",
-              length: 400,
-              roadWidth: 10,
-              islandWidth: 2,
-              lanesPerRoad: 4,
-              fov: 90,
-              fovSpeedUp: 150,
-              speedUp: 2,
-              carLightsFade: 0.4,
-              totalSideLightSticks: 20,
-              lightPairsPerRoadWay: 60,
-              shoulderLinesWidthPercentage: 0.05,
-              brokenLinesWidthPercentage: 0.1,
-              brokenLinesLengthPercentage: 0.5,
-              lightStickWidth: [0.12, 0.5],
-              lightStickHeight: [1.3, 1.7],
-              movingAwaySpeed: [60, 80],
-              movingCloserSpeed: [-120, -160],
-              carLightsLength: [400 * 0.03, 400 * 0.2],
-              carLightsRadius: [0.05, 0.14],
-              carWidthPercentage: [0.3, 0.5],
-              carShiftX: [-0.8, 0.8],
-              carFloorSeparation: [0, 5],
-              colors: {
-                roadColor: 0x080808,
-                islandColor: 0x0a0a0a,
-                background: 0x000000,
-                shoulderLines: 0xffffff,
-                brokenLines: 0xffffff,
-                leftCars: [0xff7b00, 0xff6600, 0xffa500],
-                rightCars: [0x03b3c3, 0x0e5ea5, 0x324555],
-                sticks: 0x03b3c3,
-              },
+      <section className="relative min-h-screen overflow-hidden bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950">
+        {/* Subtle Background Gradients */}
+        <div className="absolute inset-0 overflow-hidden">
+          {/* Top gradient blob */}
+          <motion.div
+            className="absolute -top-40 -right-40 w-[600px] h-[600px] rounded-full bg-gradient-to-br from-orange-500/10 to-orange-600/5 blur-3xl"
+            animate={{
+              scale: [1, 1.2, 1],
+              opacity: [0.3, 0.5, 0.3],
+            }}
+            transition={{
+              duration: 8,
+              repeat: Infinity,
+              ease: "easeInOut",
             }}
           />
-          {/* Gradient overlay */}
-          <div className="absolute inset-0 bg-gradient-to-b from-transparent via-[#0a0a0a]/40 to-[#0a0a0a]"></div>
+          {/* Bottom gradient blob */}
+          <motion.div
+            className="absolute -bottom-40 -left-40 w-[500px] h-[500px] rounded-full bg-gradient-to-tr from-slate-800/40 to-slate-700/20 blur-3xl"
+            animate={{
+              scale: [1, 1.15, 1],
+              opacity: [0.4, 0.6, 0.4],
+            }}
+            transition={{
+              duration: 10,
+              repeat: Infinity,
+              ease: "easeInOut",
+              delay: 1,
+            }}
+          />
+          {/* Grid pattern overlay */}
+          <div className="absolute inset-0 bg-[linear-gradient(to_right,#80808008_1px,transparent_1px),linear-gradient(to_bottom,#80808008_1px,transparent_1px)] bg-[size:64px_64px]"></div>
         </div>
 
         {/* Content - Split Layout */}
-        <div className="relative z-10 grid min-h-screen lg:grid-cols-2 gap-8 items-center px-6 py-20">
+        <div className="relative z-10 grid min-h-screen lg:grid-cols-2 gap-12 items-center px-6 lg:px-12 xl:px-16 py-20 max-w-[1600px] mx-auto">
           {/* Left Side - Text Content */}
           <div className="space-y-8 max-w-2xl mx-auto lg:mx-0">
             {/* Logo Badge */}
             <motion.div
-              initial={{ opacity: 0, scale: 0.8 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.6 }}
-              className="inline-flex items-center gap-3 px-4 py-2 rounded-full border bg-white/5 border-white/10 backdrop-blur-xl"
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5 }}
+              className="inline-flex items-center gap-3 px-4 py-2.5 rounded-full bg-gradient-to-r from-slate-800/80 to-slate-800/60 border border-slate-700/50 backdrop-blur-xl shadow-lg shadow-black/20"
             >
               <img
                 src="https://i.ibb.co/spHn2DNY/logo-zaplr.png"
                 alt="Zaplr"
-                className="w-8 h-8"
+                className="w-7 h-7"
               />
-              <span className="text-sm font-semibold text-white" style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}>
+              <span
+                className="text-sm font-bold text-slate-100 tracking-tight"
+                style={{ fontFamily: "Satoshi, system-ui, sans-serif" }}
+              >
                 Zaplr
               </span>
             </motion.div>
@@ -101,25 +78,27 @@ export function Home() {
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.2, duration: 0.6 }}
+              transition={{ delay: 0.15, duration: 0.7 }}
+              className="space-y-6"
             >
-              <h1 className="text-6xl font-bold tracking-tight text-white md:text-7xl lg:text-8xl leading-[1.1]" style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}>
-                Ditch the
-                <br />
+              <h1
+                className="text-6xl font-extrabold tracking-tight text-slate-50 md:text-7xl lg:text-[5.5rem] leading-[1.05]"
+                style={{ fontFamily: "Satoshi, system-ui, sans-serif" }}
+              >
+                Navigate at the{" "}
                 <span className="relative inline-block">
-                  <span className="relative z-10 text-transparent bg-clip-text bg-gradient-to-r from-orange-500 via-orange-400 to-orange-600">
-                    mouse
+                  <span className="relative z-10 text-transparent bg-clip-text bg-gradient-to-r from-orange-400 via-orange-500 to-amber-400">
+                    speed of thought
                   </span>
                   <motion.div
-                    className="absolute inset-0 bg-gradient-to-r from-orange-500/20 to-orange-600/20 blur-3xl"
+                    className="absolute -inset-2 bg-gradient-to-r from-orange-500/20 to-amber-500/20 blur-2xl -z-10"
                     animate={{
-                      scale: [1, 1.2, 1],
-                      opacity: [0.3, 0.6, 0.3],
+                      opacity: [0.4, 0.6, 0.4],
                     }}
                     transition={{
-                      duration: 3,
+                      duration: 2.5,
                       repeat: Infinity,
-                      ease: "easeInOut"
+                      ease: "easeInOut",
                     }}
                   />
                 </span>
@@ -130,25 +109,32 @@ export function Home() {
             <motion.p
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.4, duration: 0.6 }}
-              className="text-2xl text-gray-300 leading-relaxed"
+              transition={{ delay: 0.3, duration: 0.7 }}
+              className="text-xl md:text-2xl text-slate-400 leading-relaxed max-w-xl"
             >
-              Navigate macOS at the <span className="font-bold text-white">speed of thought</span> with keyboard-first precision.
+              Ditch the mouse. Navigate macOS with{" "}
+              <span className="font-semibold text-slate-200">keyboard-first precision</span>{" "}
+              and intuitive fuzzy search.
             </motion.p>
 
             {/* Feature Pills */}
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.6, duration: 0.6 }}
-              className="flex flex-wrap gap-3"
+              transition={{ delay: 0.45, duration: 0.7 }}
+              className="flex flex-wrap gap-3 pt-2"
             >
-              {['Fuzzy Search', 'Zero Cognitive Load', 'Instant Navigation'].map((feature, i) => (
+              {[
+                { icon: "⚡", text: "Instant Navigation" },
+                { icon: "🧠", text: "Zero Cognitive Load" },
+                { icon: "🎯", text: "Fuzzy Search" },
+              ].map((feature) => (
                 <span
-                  key={i}
-                  className="px-4 py-2 text-sm font-medium text-gray-300 rounded-full bg-white/5 border border-white/10 backdrop-blur-sm"
+                  key={feature.text}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-slate-300 rounded-full bg-slate-800/60 border border-slate-700/50 backdrop-blur-sm hover:bg-slate-800/80 hover:border-slate-600/50 transition-all"
                 >
-                  {feature}
+                  <span className="text-base">{feature.icon}</span>
+                  {feature.text}
                 </span>
               ))}
             </motion.div>
@@ -157,32 +143,33 @@ export function Home() {
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.8, duration: 0.6 }}
-              className="flex flex-col sm:flex-row gap-4 pt-4"
+              transition={{ delay: 0.6, duration: 0.7 }}
+              className="flex flex-col sm:flex-row gap-4 pt-6"
             >
-              <AnimatedButton
+              <motion.a
                 href="/downloads/ZAPLR.dmg"
                 download
-                className="relative group px-8 py-4 text-lg font-semibold text-white bg-gradient-to-r from-orange-500 to-orange-600 rounded-2xl transition-all duration-300 hover:from-orange-600 hover:to-orange-700 hover:shadow-2xl hover:shadow-orange-500/50 hover:scale-105"
-                style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
+                className="group relative inline-flex items-center justify-center gap-3 px-8 py-4 text-base font-semibold text-white bg-gradient-to-r from-orange-500 to-orange-600 rounded-xl shadow-lg shadow-orange-500/25 transition-all duration-300 hover:shadow-xl hover:shadow-orange-500/40 overflow-hidden"
+                style={{ fontFamily: "Satoshi, system-ui, sans-serif" }}
               >
-                <span className="flex items-center gap-3">
-                  <Download className="w-5 h-5" />
-                  Download for macOS
-                </span>
-                <div className="absolute inset-0 rounded-2xl bg-gradient-to-r from-orange-500 to-orange-600 opacity-0 blur-xl transition-opacity group-hover:opacity-60 -z-10"></div>
-              </AnimatedButton>
+                <div className="absolute inset-0 bg-gradient-to-r from-orange-600 to-orange-700 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
+                <Download className="w-5 h-5 relative z-10" />
+                <span className="relative z-10">Download for macOS</span>
+              </motion.a>
 
               <motion.a
                 href="https://buy.polar.sh/polar_cl_FGpXAKU9cWL9suVKwA4Tvl3VnpiZY76RfWegY4Ru7mW"
                 target="_blank"
                 rel="noopener noreferrer"
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                className="px-8 py-4 text-lg font-semibold text-white rounded-2xl border-2 border-white/10 backdrop-blur-sm hover:bg-white/5 transition-all"
-                style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
+                className="inline-flex items-center justify-center gap-2 px-8 py-4 text-base font-semibold text-slate-200 rounded-xl border border-slate-700/50 bg-slate-800/40 backdrop-blur-sm hover:bg-slate-800/60 hover:border-slate-600/50 transition-all duration-300"
+                style={{ fontFamily: "Satoshi, system-ui, sans-serif" }}
               >
-                Buy License →
+                Buy License
+                <span className="text-lg">→</span>
               </motion.a>
             </motion.div>
 
@@ -190,55 +177,57 @@ export function Home() {
             <motion.p
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              transition={{ delay: 1, duration: 0.6 }}
-              className="text-sm text-gray-500"
+              transition={{ delay: 0.8, duration: 0.6 }}
+              className="text-sm text-slate-500 flex items-center gap-3"
             >
-              macOS 13.0+ • 15-day free trial • No credit card
+              <span className="flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full"></span>
+                15-day free trial
+              </span>
+              <span>•</span>
+              <span>macOS 13.0+</span>
+              <span>•</span>
+              <span>No credit card</span>
             </motion.p>
           </div>
 
           {/* Right Side - Video Demo */}
           <motion.div
-            initial={{ opacity: 0, x: 50 }}
+            initial={{ opacity: 0, x: 30 }}
             animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.4, duration: 0.8 }}
-            className="relative hidden lg:block"
+            transition={{ delay: 0.5, duration: 0.8 }}
+            className="relative hidden lg:flex items-center justify-center"
           >
-            <div className="relative rounded-3xl overflow-hidden border-2 border-white/10 shadow-2xl">
-              <VideoWithGradient
-                src="/records/fuzzy.mp4"
-                className="w-full"
-              />
-              {/* Glow effect */}
-              <div className="absolute inset-0 bg-gradient-to-t from-orange-500/20 via-transparent to-cyan-500/20 pointer-events-none"></div>
-            </div>
+            {/* Video container with elegant frame */}
+            <div className="relative w-full max-w-2xl">
+              {/* Outer glow */}
+              <div className="absolute -inset-4 bg-gradient-to-r from-orange-500/20 to-slate-500/10 rounded-3xl blur-2xl"></div>
 
-            {/* Floating Elements */}
-            <motion.div
-              className="absolute -top-8 -right-8 w-32 h-32 bg-orange-500/20 rounded-full blur-3xl"
-              animate={{
-                scale: [1, 1.3, 1],
-                opacity: [0.3, 0.6, 0.3],
-              }}
-              transition={{
-                duration: 4,
-                repeat: Infinity,
-                ease: "easeInOut"
-              }}
-            />
-            <motion.div
-              className="absolute -bottom-8 -left-8 w-40 h-40 bg-cyan-500/20 rounded-full blur-3xl"
-              animate={{
-                scale: [1, 1.2, 1],
-                opacity: [0.3, 0.5, 0.3],
-              }}
-              transition={{
-                duration: 5,
-                repeat: Infinity,
-                ease: "easeInOut",
-                delay: 1
-              }}
-            />
+              {/* Frame */}
+              <div className="relative rounded-2xl overflow-hidden border border-slate-700/50 bg-slate-900/50 backdrop-blur-sm shadow-2xl shadow-black/40 ring-1 ring-slate-800/50">
+                <VideoWithGradient src="/records/fuzzy.mp4" className="w-full" />
+
+                {/* Subtle gradient overlay */}
+                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/20 via-transparent to-slate-950/10 pointer-events-none"></div>
+
+                {/* Inner border highlight */}
+                <div className="absolute inset-0 rounded-2xl ring-1 ring-inset ring-white/5 pointer-events-none"></div>
+              </div>
+
+              {/* Ambient glow orb */}
+              <motion.div
+                className="absolute -top-20 -right-20 w-64 h-64 bg-gradient-to-br from-orange-500/15 to-transparent rounded-full blur-3xl pointer-events-none"
+                animate={{
+                  scale: [1, 1.2, 1],
+                  opacity: [0.3, 0.5, 0.3],
+                }}
+                transition={{
+                  duration: 6,
+                  repeat: Infinity,
+                  ease: "easeInOut",
+                }}
+              />
+            </div>
           </motion.div>
         </div>
       </section>
@@ -249,7 +238,7 @@ export function Home() {
       {/* Before/After Comparison - Split Screen */}
       <section className="relative min-h-screen overflow-hidden">
         {/* Background */}
-        <div className="absolute inset-0 bg-gradient-to-b from-[#0a0a0a] via-[#0f0f0f] to-[#0a0a0a]"></div>
+        <div className="absolute inset-0 bg-linear-to-b from-[#0a0a0a] via-[#0f0f0f] to-[#0a0a0a]"></div>
 
         {/* Header */}
         <div className="relative z-10 px-6 py-16 text-center">
@@ -258,15 +247,19 @@ export function Home() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
           >
-            <h2 className="mb-6 text-5xl font-bold text-white md:text-6xl" style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}>
+            <h2
+              className="mb-6 text-5xl font-bold text-white md:text-6xl"
+              style={{ fontFamily: "Satoshi, system-ui, sans-serif" }}
+            >
               The difference is
               <br />
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-red-500 via-gray-400 to-blue-500">
+              <span className="text-transparent bg-clip-text bg-linear-to-r from-red-500 via-gray-400 to-blue-500">
                 night and day
               </span>
             </h2>
             <p className="mx-auto max-w-2xl text-xl text-gray-400">
-              See how Zaplr eliminates cognitive load compared to traditional tools
+              See how Zaplr eliminates cognitive load compared to traditional
+              tools
             </p>
           </motion.div>
         </div>
@@ -279,7 +272,7 @@ export function Home() {
             whileInView={{ opacity: 1, x: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.8 }}
-            className="relative flex flex-col justify-center p-8 lg:p-16 bg-gradient-to-br from-red-950/20 to-red-900/10"
+            className="relative flex flex-col justify-center p-8 lg:p-16 bg-linear-to-br from-red-950/20 to-red-900/10"
           >
             {/* Label */}
             <div className="inline-flex items-center gap-2 px-4 py-2 mb-8 text-sm font-bold tracking-wider uppercase rounded-full bg-red-500/10 border border-red-500/20 text-red-400 w-fit">
@@ -299,16 +292,31 @@ export function Home() {
 
             {/* Issues */}
             <div className="space-y-4">
-              <h3 className="text-2xl font-bold text-white mb-4" style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}>
+              <h3
+                className="text-2xl font-bold text-white mb-4"
+                style={{ fontFamily: "Satoshi, system-ui, sans-serif" }}
+              >
                 The Problem
               </h3>
               {[
-                { icon: "🔴", text: "Visual scanning breaks concentration", desc: "Constant searching for labels" },
-                { icon: "🔴", text: "Labels change every time", desc: "You can't build muscle memory" },
-                { icon: "🔴", text: "Cognitive overhead", desc: "Slows you down significantly" },
+                {
+                  icon: "🔴",
+                  text: "Visual scanning breaks concentration",
+                  desc: "Constant searching for labels",
+                },
+                {
+                  icon: "🔴",
+                  text: "Labels change every time",
+                  desc: "You can't build muscle memory",
+                },
+                {
+                  icon: "🔴",
+                  text: "Cognitive overhead",
+                  desc: "Slows you down significantly",
+                },
               ].map((item, i) => (
                 <motion.div
-                  key={i}
+                  key={item.text}
                   initial={{ opacity: 0, x: -20 }}
                   whileInView={{ opacity: 1, x: 0 }}
                   viewport={{ once: true }}
@@ -333,36 +341,41 @@ export function Home() {
             <motion.div
               animate={{
                 scale: [1, 1.1, 1],
-                rotate: [0, 5, -5, 0]
+                rotate: [0, 5, -5, 0],
               }}
               transition={{
                 duration: 4,
                 repeat: Infinity,
-                ease: "easeInOut"
+                ease: "easeInOut",
               }}
               className="relative"
             >
-              <div className="w-24 h-24 rounded-full bg-gradient-to-br from-red-500 via-gray-800 to-blue-500 flex items-center justify-center shadow-2xl">
-                <span className="text-2xl font-bold text-white" style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}>VS</span>
+              <div className="w-24 h-24 rounded-full bg-linear-to-br from-red-500 via-gray-800 to-blue-500 flex items-center justify-center shadow-2xl">
+                <span
+                  className="text-2xl font-bold text-white"
+                  style={{ fontFamily: "Satoshi, system-ui, sans-serif" }}
+                >
+                  VS
+                </span>
               </div>
               {/* Pulsing glow */}
               <motion.div
                 animate={{
                   scale: [1, 1.5, 1],
-                  opacity: [0.5, 0.8, 0.5]
+                  opacity: [0.5, 0.8, 0.5],
                 }}
                 transition={{
                   duration: 2,
                   repeat: Infinity,
-                  ease: "easeInOut"
+                  ease: "easeInOut",
                 }}
-                className="absolute inset-0 rounded-full bg-gradient-to-br from-red-500 to-blue-500 blur-xl"
+                className="absolute inset-0 rounded-full bg-linear-to-br from-red-500 to-blue-500 blur-xl"
               ></motion.div>
             </motion.div>
           </div>
 
           {/* Vertical divider line */}
-          <div className="absolute left-1/2 top-0 bottom-0 w-px bg-gradient-to-b from-transparent via-gray-700 to-transparent hidden lg:block"></div>
+          <div className="absolute left-1/2 top-0 bottom-0 w-px bg-linear-to-b from-transparent via-gray-700 to-transparent hidden lg:block"></div>
 
           {/* Right Side - Zaplr (Good) */}
           <motion.div
@@ -370,7 +383,7 @@ export function Home() {
             whileInView={{ opacity: 1, x: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.8 }}
-            className="relative flex flex-col justify-center p-8 lg:p-16 bg-gradient-to-br from-blue-950/20 to-blue-900/10"
+            className="relative flex flex-col justify-center p-8 lg:p-16 bg-linear-to-br from-blue-950/20 to-blue-900/10"
           >
             {/* Label */}
             <div className="inline-flex items-center gap-2 px-4 py-2 mb-8 text-sm font-bold tracking-wider uppercase rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 w-fit ml-auto">
@@ -387,16 +400,31 @@ export function Home() {
 
             {/* Benefits */}
             <div className="space-y-4">
-              <h3 className="text-2xl font-bold text-white mb-4 text-right" style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}>
+              <h3
+                className="text-2xl font-bold text-white mb-4 text-right"
+                style={{ fontFamily: "Satoshi, system-ui, sans-serif" }}
+              >
                 The Solution
               </h3>
               {[
-                { icon: "🟢", text: "Type what you think, instantly", desc: "Natural fuzzy search" },
-                { icon: "🟢", text: "Zero visual scanning", desc: "Stay in the flow state" },
-                { icon: "🟢", text: "Pure keyboard efficiency", desc: "Lightning fast navigation" },
+                {
+                  icon: "🟢",
+                  text: "Type what you think, instantly",
+                  desc: "Natural fuzzy search",
+                },
+                {
+                  icon: "🟢",
+                  text: "Zero visual scanning",
+                  desc: "Stay in the flow state",
+                },
+                {
+                  icon: "🟢",
+                  text: "Pure keyboard efficiency",
+                  desc: "Lightning fast navigation",
+                },
               ].map((item, i) => (
                 <motion.div
-                  key={i}
+                  key={item.text}
                   initial={{ opacity: 0, x: 20 }}
                   whileInView={{ opacity: 1, x: 0 }}
                   viewport={{ once: true }}
@@ -431,14 +459,14 @@ export function Home() {
             <AnimatedButton
               href="/downloads/ZAPLR.dmg"
               download
-              className="inline-block relative group px-8 py-4 text-lg font-semibold text-white bg-gradient-to-r from-orange-500 to-orange-600 rounded-2xl transition-all duration-300 hover:from-orange-600 hover:to-orange-700 hover:shadow-2xl hover:shadow-orange-500/50 hover:scale-105"
-              style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}
+              className="inline-block relative group px-8 py-4 text-lg font-semibold text-white bg-linear-to-r from-orange-500 to-orange-600 rounded-2xl transition-all duration-300 hover:from-orange-600 hover:to-orange-700 hover:shadow-2xl hover:shadow-orange-500/50 hover:scale-105"
+              style={{ fontFamily: "Satoshi, system-ui, sans-serif" }}
             >
               <span className="flex items-center gap-3">
                 <Download className="w-5 h-5" />
                 Try Zaplr Free
               </span>
-              <div className="absolute inset-0 rounded-2xl bg-gradient-to-r from-orange-500 to-orange-600 opacity-0 blur-xl transition-opacity group-hover:opacity-60 -z-10"></div>
+              <div className="absolute inset-0 rounded-2xl bg-linear-to-r from-orange-500 to-orange-600 opacity-0 blur-xl transition-opacity group-hover:opacity-60 -z-10"></div>
             </AnimatedButton>
           </motion.div>
         </div>
@@ -465,7 +493,7 @@ export function Home() {
 
         <div className="relative z-10 mx-auto max-w-4xl text-center">
           <FloatingIcon>
-            <div className="inline-flex justify-center items-center mb-8 w-20 h-20 bg-gradient-to-br from-blue-400 to-blue-500 rounded-3xl shadow-2xl shadow-blue-400/30">
+            <div className="inline-flex justify-center items-center mb-8 w-20 h-20 bg-linear-to-br from-blue-400 to-blue-500 rounded-3xl shadow-2xl shadow-blue-400/30">
               <Zap className="w-10 h-10 text-white" />
             </div>
           </FloatingIcon>
@@ -473,7 +501,7 @@ export function Home() {
           <TextReveal>
             <h2 className="mb-8 text-5xl font-bold text-white md:text-6xl">
               Built for{" "}
-              <GradientText className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 via-orange-500 to-orange-400">
+              <GradientText className="text-transparent bg-clip-text bg-linear-to-r from-blue-400 via-orange-500 to-orange-400">
                 Ludicrous Speed
               </GradientText>
               .
@@ -501,7 +529,7 @@ export function Home() {
               { value: "Zero", label: "Mental overhead", color: "orange" },
             ].map((stat, i) => (
               <AnimatedCard
-                key={i}
+                key={stat.value}
                 delay={i * 0.1}
                 className="p-6 rounded-xl border border-gray-800 bg-gray-900/50"
               >

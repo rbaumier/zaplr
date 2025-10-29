@@ -1,5 +1,5 @@
-import { motion } from 'framer-motion';
-import { ReactNode } from 'react';
+import { motion } from "framer-motion";
+import type { ReactNode } from "react";
 
 interface AnimatedButtonProps {
   children: ReactNode;
@@ -9,6 +9,7 @@ interface AnimatedButtonProps {
   className?: string;
   target?: string;
   rel?: string;
+  style?: React.CSSProperties;
 }
 
 export function AnimatedButton({
@@ -16,9 +17,10 @@ export function AnimatedButton({
   href,
   download,
   onClick,
-  className = '',
+  className = "",
   target,
-  rel
+  rel,
+  style,
 }: AnimatedButtonProps) {
   const Component = href ? motion.a : motion.button;
 
@@ -30,6 +32,7 @@ export function AnimatedButton({
       target={target}
       rel={rel}
       className={className}
+      style={style}
       whileHover={{ scale: 1.05 }}
       whileTap={{ scale: 0.98 }}
       initial={{ opacity: 0, y: 20 }}
@@ -38,7 +41,7 @@ export function AnimatedButton({
         duration: 0.3,
         type: "spring",
         stiffness: 400,
-        damping: 17
+        damping: 17,
       }}
     >
       {children}
@@ -46,7 +49,13 @@ export function AnimatedButton({
   );
 }
 
-export function MagneticButton({ children, className = '' }: { children: ReactNode, className?: string }) {
+export function MagneticButton({
+  children,
+  className = "",
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
   return (
     <motion.div
       whileHover={{ scale: 1.1 }}

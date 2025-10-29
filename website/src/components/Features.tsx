@@ -1,63 +1,269 @@
-import { Search, Navigation, Eye } from 'lucide-react';
+import { motion } from "framer-motion";
+import { Search, Navigation, Eye, Zap, Brain } from "lucide-react";
+import { AnimatedSection } from "./AnimatedSection";
 
-const features = [
-  {
-    icon: Search,
-    title: 'Type Like a Mess. Find Like a Genius.',
-    description: 'Our search algorithm is built for speed, not perfection. Typos? Reversed or missing letters? No problem. Type an approximation of what you want, and we\'ll find it instantly.',
-    gifPlaceholder: '[GIF: Badly typed query like "rcption" or "boiite" instantly selecting the correct "Reception" or "Boîte" button]',
-    reverse: false
-  },
-  {
-    icon: Navigation,
-    title: 'Navigate by Intuition, Not by Guessing.',
-    description: 'Once your search is refined, use arrow keys to move logically. Our spatial navigation algorithm understands interface layout and selects the nearest element in your chosen direction—even when elements aren\'t perfectly aligned.',
-    gifPlaceholder: '[GIF: Selection intelligently jumping from one button to another misaligned element using arrow keys]',
-    reverse: true
-  },
-  {
-    icon: Eye,
-    title: 'If You Can See It, You Can Click It.',
-    description: 'Zaplr works beyond buttons and links. It recognizes desktop icons, menu bar items, and more. For elements without text, we display descriptive labels so you\'re never lost.',
-    gifPlaceholder: '[GIF: Overlay activating on macOS desktop showing clear labels under icons ("Photos", "Trash", etc.), then a search selecting one]',
-    reverse: false
-  }
-];
+export function Features() {
+  const features = [
+    {
+      icon: Search,
+      title: "Fuzzy Search",
+      description: "Type an approximation, we find it. Typos, reversed letters, missing characters - no problem.",
+      video: "/records/fuzzy.mp4",
+      gradient: "from-orange-500 to-orange-600",
+      size: "large", // Takes 2 columns
+    },
+    {
+      icon: Navigation,
+      title: "Spatial Navigation",
+      description: "Move logically and intuitively through your interface with arrow keys.",
+      video: "/records/spatial.mp4",
+      gradient: "from-cyan-400 to-cyan-600",
+      size: "medium",
+    },
+    {
+      icon: Eye,
+      title: "Icon Recognition",
+      description: "Descriptive labels appear on icons when you activate Zaplr.",
+      video: "/records/icons.mp4",
+      gradient: "from-purple-500 to-pink-500",
+      size: "medium",
+    },
+    {
+      icon: Brain,
+      title: "Zero Cognitive Load",
+      description: "Stay in flow state. No visual scanning, no context switching, pure focus.",
+      video: "/records/cognitive-load.mp4",
+      gradient: "from-blue-400 to-blue-600",
+      size: "large", // Takes 2 columns
+    },
+    {
+      icon: Zap,
+      title: "Lightning Fast",
+      description: "Built in Rust with <10ms response time.",
+      video: "/records/intuitive.mp4",
+      gradient: "from-amber-500 to-orange-600",
+      size: "small",
+    },
+  ];
 
-export default function Features() {
   return (
-    <section className="py-32 px-6">
-      <div className="max-w-7xl mx-auto">
-        <div className="space-y-32">
-          {features.map((feature, index) => (
-            <div
-              key={index}
-              className={`flex flex-col ${
-                feature.reverse ? 'lg:flex-row-reverse' : 'lg:flex-row'
-              } gap-12 items-center`}
-            >
-              <div className="flex-1 space-y-6">
-                <div className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-br from-orange-500 to-orange-600 rounded-2xl shadow-lg shadow-orange-500/30">
-                  <feature.icon className="w-8 h-8 text-white" />
-                </div>
-                <h3 className="text-4xl md:text-5xl font-bold text-white leading-tight">
-                  {feature.title}
-                </h3>
-                <p className="text-xl text-gray-300 leading-relaxed">
-                  {feature.description}
-                </p>
-              </div>
-              <div className="flex-1">
-                <div className="aspect-video bg-gradient-to-br from-gray-900 to-gray-950 rounded-2xl border border-gray-800 flex items-center justify-center p-8 shadow-2xl">
-                  <p className="text-gray-600 text-sm text-center max-w-md">
-                    {feature.gifPlaceholder}
-                  </p>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
+    <AnimatedSection className="relative px-6 py-32 bg-gradient-to-b from-[#0a0a0a] via-[#0f0f0f] to-[#0a0a0a] overflow-hidden">
+      {/* Background Glow */}
+      <div className="absolute inset-0 opacity-20">
+        <motion.div
+          className="absolute top-1/4 right-1/4 w-[500px] h-[500px] bg-orange-500/20 rounded-full blur-[120px]"
+          animate={{
+            x: [0, 100, 0],
+            y: [0, 50, 0],
+            scale: [1, 1.2, 1],
+          }}
+          transition={{
+            duration: 10,
+            repeat: Infinity,
+            ease: "easeInOut",
+          }}
+        />
+        <motion.div
+          className="absolute bottom-1/4 left-1/4 w-[400px] h-[400px] bg-cyan-500/20 rounded-full blur-[120px]"
+          animate={{
+            x: [0, -80, 0],
+            y: [0, -60, 0],
+            scale: [1, 1.3, 1],
+          }}
+          transition={{
+            duration: 12,
+            repeat: Infinity,
+            ease: "easeInOut",
+          }}
+        />
       </div>
-    </section>
+
+      <div className="relative z-10 mx-auto max-w-7xl">
+        {/* Header */}
+        <div className="mb-20 text-center">
+          <motion.h2
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            className="mb-6 text-5xl font-bold text-white md:text-6xl"
+            style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}
+          >
+            Superpowers for{" "}
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-orange-500 via-orange-400 to-orange-600">
+              Keyboard Warriors
+            </span>
+          </motion.h2>
+          <motion.p
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ delay: 0.1 }}
+            className="mx-auto max-w-2xl text-xl text-gray-400"
+          >
+            Navigate macOS at the speed of thought with features designed for flow state
+          </motion.p>
+        </div>
+
+        {/* Bento Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 auto-rows-[280px]">
+          {features.map((feature, index) => {
+            const Icon = feature.icon;
+            const colSpan = feature.size === "large" ? "lg:col-span-2" :
+                           feature.size === "small" ? "lg:col-span-1" :
+                           "lg:col-span-1";
+            const rowSpan = feature.size === "large" ? "lg:row-span-2" : "lg:row-span-1";
+
+            return (
+              <motion.div
+                key={index}
+                initial={{ opacity: 0, y: 30 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ delay: index * 0.1, duration: 0.6 }}
+                className={`${colSpan} ${rowSpan} group`}
+              >
+                <motion.div
+                  whileHover={{
+                    scale: 1.02,
+                    rotateX: 2,
+                    rotateY: 2,
+                  }}
+                  transition={{
+                    type: "spring",
+                    stiffness: 300,
+                    damping: 20,
+                  }}
+                  className="relative h-full rounded-3xl overflow-hidden border-2 border-transparent bg-gradient-to-br from-gray-900/90 to-gray-800/90 backdrop-blur-xl"
+                  style={{
+                    transformStyle: "preserve-3d",
+                  }}
+                >
+                  {/* Video Background */}
+                  <div className="absolute inset-0 opacity-30 group-hover:opacity-50 transition-opacity duration-500">
+                    <video
+                      autoPlay
+                      loop
+                      muted
+                      playsInline
+                      className="w-full h-full object-cover"
+                    >
+                      <source src={feature.video} type="video/mp4" />
+                    </video>
+                    {/* Gradient overlay on video */}
+                    <div className={`absolute inset-0 bg-gradient-to-br ${feature.gradient} opacity-20`}></div>
+                  </div>
+
+                  {/* Animated Border Gradient */}
+                  <motion.div
+                    className={`absolute inset-0 rounded-3xl bg-gradient-to-r ${feature.gradient} opacity-0 group-hover:opacity-100 transition-opacity duration-300`}
+                    style={{
+                      padding: "2px",
+                      WebkitMask: "linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)",
+                      WebkitMaskComposite: "xor",
+                      maskComposite: "exclude",
+                    }}
+                  />
+
+                  {/* Grain texture */}
+                  <div className="absolute inset-0 grain opacity-40" />
+
+                  {/* Content */}
+                  <div className="relative z-10 h-full p-8 flex flex-col justify-end">
+                    {/* Icon */}
+                    <motion.div
+                      className={`inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br ${feature.gradient} mb-4 shadow-lg`}
+                      whileHover={{
+                        rotate: 360,
+                        scale: 1.1,
+                      }}
+                      transition={{
+                        type: "spring",
+                        stiffness: 200,
+                        damping: 10,
+                      }}
+                    >
+                      <Icon className="w-7 h-7 text-white" />
+                    </motion.div>
+
+                    {/* Title */}
+                    <h3
+                      className="text-2xl font-bold text-white mb-2"
+                      style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}
+                    >
+                      {feature.title}
+                    </h3>
+
+                    {/* Description */}
+                    <p className="text-gray-300 leading-relaxed">
+                      {feature.description}
+                    </p>
+
+                    {/* Hover glow effect */}
+                    <motion.div
+                      className={`absolute inset-0 bg-gradient-to-br ${feature.gradient} opacity-0 group-hover:opacity-10 transition-opacity duration-300 rounded-3xl`}
+                      animate={{
+                        scale: [1, 1.05, 1],
+                      }}
+                      transition={{
+                        duration: 3,
+                        repeat: Infinity,
+                        ease: "easeInOut",
+                      }}
+                    />
+                  </div>
+
+                  {/* Shine effect on hover */}
+                  <motion.div
+                    className="absolute inset-0 opacity-0 group-hover:opacity-20 transition-opacity duration-500"
+                    style={{
+                      background: "linear-gradient(45deg, transparent 30%, rgba(255, 255, 255, 0.3) 50%, transparent 70%)",
+                      backgroundSize: "200% 200%",
+                    }}
+                    animate={{
+                      backgroundPosition: ["0% 0%", "100% 100%"],
+                    }}
+                    transition={{
+                      duration: 2,
+                      repeat: Infinity,
+                      repeatType: "reverse",
+                    }}
+                  />
+                </motion.div>
+              </motion.div>
+            );
+          })}
+        </div>
+
+        {/* Bottom Stats */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          transition={{ delay: 0.8 }}
+          className="mt-20 grid grid-cols-2 md:grid-cols-4 gap-6"
+        >
+          {[
+            { label: "Response Time", value: "<10ms" },
+            { label: "Written In", value: "Rust" },
+            { label: "Cognitive Load", value: "Zero" },
+            { label: "Muscle Memory", value: "100%" },
+          ].map((stat, i) => (
+            <motion.div
+              key={i}
+              initial={{ opacity: 0, scale: 0.8 }}
+              whileInView={{ opacity: 1, scale: 1 }}
+              viewport={{ once: true }}
+              transition={{ delay: 0.9 + i * 0.1 }}
+              className="p-6 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-sm text-center"
+            >
+              <div className="text-3xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-orange-400 to-orange-600 mb-2">
+                {stat.value}
+              </div>
+              <div className="text-sm text-gray-400">{stat.label}</div>
+            </motion.div>
+          ))}
+        </motion.div>
+      </div>
+    </AnimatedSection>
   );
 }

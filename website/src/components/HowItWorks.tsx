@@ -30,8 +30,8 @@ export function HowItWorks() {
       icon: Check,
       title: "Hit Enter, done",
       description: "That's it. Navigate anywhere without ever touching your mouse. Pure keyboard efficiency.",
-      color: "green",
-      gradient: "from-green-400 to-green-600",
+      color: "blue",
+      gradient: "from-blue-400 to-blue-600",
     },
   ];
 
@@ -65,7 +65,7 @@ export function HowItWorks() {
         {/* Vertical Timeline */}
         <div className="relative">
           {/* Vertical Line */}
-          <div className="absolute left-1/2 top-0 bottom-0 w-0.5 bg-gradient-to-b from-orange-500 via-cyan-500 to-green-500 opacity-20 -translate-x-1/2"></div>
+          <div className="absolute left-1/2 top-0 bottom-0 w-0.5 bg-gradient-to-b from-orange-500 via-cyan-500 to-blue-500 opacity-20 -translate-x-1/2"></div>
 
           {/* Steps */}
           <div className="space-y-32">

@@ -22,7 +22,7 @@ import { FloatingIcon } from "@/components/FloatingElements";
 import { Hyperspeed } from "@/components/Hyperspeed";
 import { VideoWithGradient } from "@/components/VideoWithGradient";
 import { HowItWorks } from "@/components/HowItWorks";
-import { Testimonials } from "@/components/Testimonials";
+import { Features } from "@/components/Features";
 import { Pricing } from "@/components/Pricing";
 import { FAQ } from "@/components/FAQ";
 
@@ -261,7 +261,7 @@ export function Home() {
             <h2 className="mb-6 text-5xl font-bold text-white md:text-6xl" style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}>
               The difference is
               <br />
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-red-500 via-gray-400 to-green-500">
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-red-500 via-gray-400 to-blue-500">
                 night and day
               </span>
             </h2>
@@ -342,7 +342,7 @@ export function Home() {
               }}
               className="relative"
             >
-              <div className="w-24 h-24 rounded-full bg-gradient-to-br from-red-500 via-gray-800 to-green-500 flex items-center justify-center shadow-2xl">
+              <div className="w-24 h-24 rounded-full bg-gradient-to-br from-red-500 via-gray-800 to-blue-500 flex items-center justify-center shadow-2xl">
                 <span className="text-2xl font-bold text-white" style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}>VS</span>
               </div>
               {/* Pulsing glow */}
@@ -356,7 +356,7 @@ export function Home() {
                   repeat: Infinity,
                   ease: "easeInOut"
                 }}
-                className="absolute inset-0 rounded-full bg-gradient-to-br from-red-500 to-green-500 blur-xl"
+                className="absolute inset-0 rounded-full bg-gradient-to-br from-red-500 to-blue-500 blur-xl"
               ></motion.div>
             </motion.div>
           </div>
@@ -370,19 +370,19 @@ export function Home() {
             whileInView={{ opacity: 1, x: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.8 }}
-            className="relative flex flex-col justify-center p-8 lg:p-16 bg-gradient-to-br from-green-950/20 to-green-900/10"
+            className="relative flex flex-col justify-center p-8 lg:p-16 bg-gradient-to-br from-blue-950/20 to-blue-900/10"
           >
             {/* Label */}
-            <div className="inline-flex items-center gap-2 px-4 py-2 mb-8 text-sm font-bold tracking-wider uppercase rounded-full bg-green-500/10 border border-green-500/20 text-green-400 w-fit ml-auto">
-              <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span>
+            <div className="inline-flex items-center gap-2 px-4 py-2 mb-8 text-sm font-bold tracking-wider uppercase rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 w-fit ml-auto">
+              <span className="w-2 h-2 bg-blue-500 rounded-full animate-pulse"></span>
               Zaplr
             </div>
 
             {/* Video */}
-            <div className="relative mb-8 rounded-2xl overflow-hidden border-2 border-green-500/20 shadow-2xl">
+            <div className="relative mb-8 rounded-2xl overflow-hidden border-2 border-blue-500/20 shadow-2xl">
               <VideoWithGradient src="/records/intuitive.mp4" className="" />
-              {/* Green tint */}
-              <div className="absolute inset-0 bg-green-500/10 pointer-events-none"></div>
+              {/* Blue tint */}
+              <div className="absolute inset-0 bg-blue-500/10 pointer-events-none"></div>
             </div>
 
             {/* Benefits */}
@@ -401,7 +401,7 @@ export function Home() {
                   whileInView={{ opacity: 1, x: 0 }}
                   viewport={{ once: true }}
                   transition={{ delay: i * 0.1 }}
-                  className="flex gap-4 items-start p-4 rounded-xl bg-green-500/5 border border-green-500/10"
+                  className="flex gap-4 items-start p-4 rounded-xl bg-blue-500/5 border border-blue-500/10"
                 >
                   <span className="text-2xl">{item.icon}</span>
                   <div>
@@ -413,7 +413,7 @@ export function Home() {
             </div>
 
             {/* Glow effect */}
-            <div className="absolute -right-32 top-1/2 w-64 h-64 bg-green-500/10 rounded-full blur-3xl pointer-events-none"></div>
+            <div className="absolute -right-32 top-1/2 w-64 h-64 bg-blue-500/10 rounded-full blur-3xl pointer-events-none"></div>
           </motion.div>
         </div>
 
@@ -431,7 +431,7 @@ export function Home() {
             <AnimatedButton
               href="/downloads/ZAPLR.dmg"
               download
-              className="relative group px-8 py-4 text-lg font-semibold text-white bg-gradient-to-r from-orange-500 to-orange-600 rounded-2xl transition-all duration-300 hover:from-orange-600 hover:to-orange-700 hover:shadow-2xl hover:shadow-orange-500/50 hover:scale-105"
+              className="inline-block relative group px-8 py-4 text-lg font-semibold text-white bg-gradient-to-r from-orange-500 to-orange-600 rounded-2xl transition-all duration-300 hover:from-orange-600 hover:to-orange-700 hover:shadow-2xl hover:shadow-orange-500/50 hover:scale-105"
               style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}
             >
               <span className="flex items-center gap-3">
@@ -443,140 +443,9 @@ export function Home() {
           </motion.div>
         </div>
       </section>
-      <section className="px-6 py-32 relative">
-        {/* Aurora Background */}
-        <div className="absolute inset-0 z-0 pointer-events-none opacity-20">
-          <Aurora
-            colorStops={["#193cb8", "#193cb8", "#193cb8"]}
-            speed={0.5}
-            blend={0.5}
-            amplitude={10}
-          />
-          {/* Fade in gradient at the top */}
-          <div className="absolute inset-x-0 top-0 h-96 bg-gradient-to-b from-[#0a0a0a] to-transparent"></div>
-          {/* Fade out gradient at the bottom */}
-          <div className="absolute inset-x-0 bottom-0 h-64 bg-gradient-to-t from-[#0a0a0a] to-transparent"></div>
-        </div>
-        <div className="mx-auto max-w-4xl relative z-10">
-          <div className="space-y-32">
-            {/* Feature 1 */}
-            <div className="flex flex-col gap-8 items-center">
-              <AnimatedSlideIn
-                direction="left"
-                className="w-full space-y-6 text-center"
-              >
-                <FloatingIcon delay={0}>
-                  <div className="inline-flex justify-center items-center w-16 h-16 bg-linear-to-br from-orange-500 to-orange-600 rounded-2xl shadow-lg shadow-orange-500/30">
-                    <Search className="w-8 h-8 text-white" />
-                  </div>
-                </FloatingIcon>
-                <TextReveal delay={0.2}>
-                  <h3 className="text-4xl font-bold leading-tight text-white md:text-5xl">
-                    Permissive fuzzy search.
-                  </h3>
-                </TextReveal>
-                <TextReveal delay={0.4}>
-                  <p className="mx-auto max-w-2xl text-xl leading-relaxed text-gray-300">
-                    Typos? Reversed or missing letters? No problem. Type an
-                    approximation of what you want, we'll find it.
-                  </p>
-                </TextReveal>
-              </AnimatedSlideIn>
-              <AnimatedSlideIn direction="up" className="w-full">
-                <motion.div
-                  whileHover={{
-                    scale: 1.02,
-                    boxShadow: "0 25px 50px -12px rgba(251, 146, 60, 0.25)",
-                  }}
-                  transition={{ duration: 0.3 }}
-                >
-                  <VideoWithGradient
-                    src="/records/fuzzy.mp4"
-                    className="bg-linear-to-br from-gray-900 to-gray-950 shadow-2xl"
-                  />
-                </motion.div>
-              </AnimatedSlideIn>
-            </div>
 
-            {/* Feature 2 */}
-            <div className="flex flex-col gap-8 items-center">
-              <AnimatedSlideIn
-                direction="left"
-                className="w-full space-y-6 text-center"
-              >
-                <FloatingIcon delay={0}>
-                  <div className="inline-flex justify-center items-center w-16 h-16 bg-linear-to-br from-orange-500 to-orange-600 rounded-2xl shadow-lg shadow-orange-500/30">
-                    <Navigation className="w-8 h-8 text-white" />
-                  </div>
-                </FloatingIcon>
-                <TextReveal delay={0.2}>
-                  <h3 className="text-4xl font-bold leading-tight text-white md:text-5xl">
-                    Navigate spatially.
-                  </h3>
-                </TextReveal>
-                <TextReveal delay={0.4}>
-                  <p className="mx-auto max-w-2xl text-xl leading-relaxed text-gray-300">
-                    Thanks to our spatial navigation algorithm, you can move
-                    logically and intuitively.
-                  </p>
-                </TextReveal>
-              </AnimatedSlideIn>
-              <AnimatedSlideIn direction="up" className="w-full">
-                <motion.div
-                  whileHover={{
-                    scale: 1.02,
-                    boxShadow: "0 25px 50px -12px rgba(251, 146, 60, 0.25)",
-                  }}
-                  transition={{ duration: 0.3 }}
-                >
-                  <VideoWithGradient
-                    src="/records/spatial.mp4"
-                    className="bg-linear-to-br from-gray-900 to-gray-950 shadow-2xl"
-                  />
-                </motion.div>
-              </AnimatedSlideIn>
-            </div>
-
-            {/* Feature 3 */}
-            <div className="flex flex-col gap-8 items-center">
-              <AnimatedSlideIn
-                direction="left"
-                className="w-full space-y-6 text-center"
-              >
-                <FloatingIcon delay={0}>
-                  <div className="inline-flex justify-center items-center w-16 h-16 bg-gradient-to-br from-orange-500 to-orange-600 rounded-2xl shadow-lg shadow-orange-500/30">
-                    <Eye className="w-8 h-8 text-white" />
-                  </div>
-                </FloatingIcon>
-                <TextReveal delay={0.2}>
-                  <h3 className="text-4xl font-bold leading-tight text-white md:text-5xl">
-                    Works on icons too.
-                  </h3>
-                </TextReveal>
-                <TextReveal delay={0.4}>
-                  <p className="mx-auto max-w-2xl text-xl leading-relaxed text-gray-300">
-                    Descriptive icon labels are shown when you press the hotkey.
-                  </p>
-                </TextReveal>
-              </AnimatedSlideIn>
-              <AnimatedSlideIn direction="up" className="w-full">
-                <motion.div
-                  whileHover={{
-                    scale: 1.02,
-                    boxShadow: "0 25px 50px -12px rgba(251, 146, 60, 0.25)",
-                  }}
-                  transition={{ duration: 0.3 }}
-                >
-                  <VideoWithGradient
-                    src="/records/icons.mp4"
-                    className="bg-linear-to-br from-gray-900 to-gray-950 shadow-2xl"
-                  />
-                </motion.div>
-              </AnimatedSlideIn>
-            </div>
-          </div>
-        </div>
-      </section>
+      {/* Features Section - Bento Grid */}
+      <Features />
 
       <AnimatedSection className="overflow-hidden relative px-6 py-32">
         <div className="absolute inset-0">
@@ -659,9 +528,6 @@ export function Home() {
           </div>
         </div>
       </AnimatedSection>
-
-      {/* Testimonials Section */}
-      <Testimonials />
 
       {/* Pricing Section */}
       <Pricing />

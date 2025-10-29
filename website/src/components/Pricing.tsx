@@ -1,7 +1,6 @@
 import { motion } from "framer-motion";
-import { Check, Download, Shield } from "lucide-react";
+import { Check, Download, Shield, Sparkles, Zap, Star } from "lucide-react";
 import { AnimatedSection } from "./AnimatedSection";
-import { TextReveal } from "./AnimatedText";
 import { AnimatedButton } from "./AnimatedButton";
 
 export function Pricing() {
@@ -15,168 +14,257 @@ export function Pricing() {
   ];
 
   return (
-    <AnimatedSection className="px-6 py-32 bg-gradient-to-b from-[#0f0f0f] to-[#0a0a0a]">
-      <div className="mx-auto max-w-5xl">
+    <AnimatedSection className="relative px-6 py-32 bg-gradient-to-b from-[#0a0a0a] via-[#0f0f0f] to-[#0a0a0a] overflow-hidden">
+      {/* Background Effects */}
+      <div className="absolute inset-0 opacity-20">
+        <motion.div
+          className="absolute top-1/4 left-1/4 w-[500px] h-[500px] bg-orange-500/30 rounded-full blur-[150px]"
+          animate={{
+            x: [0, 100, 0],
+            y: [0, 50, 0],
+            scale: [1, 1.2, 1],
+          }}
+          transition={{
+            duration: 8,
+            repeat: Infinity,
+            ease: "easeInOut",
+          }}
+        />
+        <motion.div
+          className="absolute bottom-1/4 right-1/4 w-[400px] h-[400px] bg-cyan-500/20 rounded-full blur-[150px]"
+          animate={{
+            x: [0, -80, 0],
+            y: [0, -60, 0],
+            scale: [1, 1.3, 1],
+          }}
+          transition={{
+            duration: 10,
+            repeat: Infinity,
+            ease: "easeInOut",
+          }}
+        />
+      </div>
+
+      <div className="relative z-10 mx-auto max-w-6xl">
         {/* Header */}
-        <div className="mb-16 text-center">
-          <TextReveal>
-            <h2 className="mb-4 text-4xl font-bold text-white md:text-5xl" style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}>
-              Simple, Transparent Pricing
-            </h2>
-          </TextReveal>
-          <TextReveal delay={0.2}>
-            <p className="mx-auto max-w-2xl text-xl text-gray-400">
-              One-time payment. Lifetime access. No subscriptions.
-            </p>
-          </TextReveal>
+        <div className="mb-20 text-center">
+          <motion.h2
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            className="mb-6 text-5xl font-bold text-white md:text-6xl"
+            style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}
+          >
+            Simple, Transparent Pricing
+          </motion.h2>
+          <motion.p
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ delay: 0.1 }}
+            className="mx-auto max-w-2xl text-xl text-gray-400"
+          >
+            One-time payment. Lifetime access. No subscriptions.
+          </motion.p>
         </div>
 
-        {/* Pricing Cards */}
-        <div className="grid gap-8 md:grid-cols-2">
-          {/* Free Trial Card */}
+        {/* Main Pricing Card - HUGE and Spectacular */}
+        <motion.div
+          initial={{ opacity: 0, scale: 0.95 }}
+          whileInView={{ opacity: 1, scale: 1 }}
+          viewport={{ once: true }}
+          transition={{ duration: 0.6 }}
+          className="relative mx-auto max-w-4xl mb-16"
+        >
           <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ delay: 0.2, duration: 0.6 }}
-            whileHover={{ y: -5, scale: 1.02 }}
-            className="relative flex flex-col p-8 rounded-2xl border bg-gray-900/50 border-gray-800 grain overflow-hidden group"
+            whileHover={{ y: -10, scale: 1.02 }}
+            transition={{ type: "spring", stiffness: 300, damping: 20 }}
+            className="relative p-12 md:p-16 rounded-3xl border-2 border-orange-500 shadow-2xl shadow-orange-500/30 overflow-hidden bg-gradient-to-br from-gray-900 via-gray-800 to-black"
           >
-            <div className="relative z-10">
-              <div className="mb-6">
-                <h3 className="mb-2 text-2xl font-bold text-white" style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}>
-                  Free Trial
-                </h3>
-                <div className="flex gap-2 items-baseline">
-                  <span className="text-5xl font-bold text-white" style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}>$0</span>
-                  <span className="text-gray-500">for 15 days</span>
-                </div>
-              </div>
-
-              <ul className="flex-1 mb-8 space-y-3">
-                <li className="flex gap-3 items-start text-gray-300">
-                  <Check className="mt-1 w-5 h-5 text-green-500 shrink-0" />
-                  <span>Full access to all features</span>
-                </li>
-                <li className="flex gap-3 items-start text-gray-300">
-                  <Check className="mt-1 w-5 h-5 text-green-500 shrink-0" />
-                  <span>No credit card required</span>
-                </li>
-                <li className="flex gap-3 items-start text-gray-300">
-                  <Check className="mt-1 w-5 h-5 text-green-500 shrink-0" />
-                  <span>Email support</span>
-                </li>
-              </ul>
-
-              <AnimatedButton
-                href="/downloads/ZAPLR.dmg"
-                download
-                className="flex gap-3 justify-center items-center px-8 py-4 text-lg font-semibold text-white bg-gray-800 rounded-xl transition-all duration-200 group hover:bg-gray-700 hover:scale-105"
-                style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}
-              >
-                <Download className="w-5 h-5" />
-                Try for Free
-              </AnimatedButton>
-            </div>
-          </motion.div>
-
-          {/* License Card (Highlighted) - 3D Elevated */}
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ delay: 0.3, duration: 0.6 }}
-            whileHover={{
-              y: -12,
-              rotateX: 3,
-              rotateY: 3,
-              scale: 1.03,
-            }}
-            className="relative flex flex-col p-8 rounded-2xl border-2 shadow-2xl bg-gradient-to-br from-orange-500/10 to-orange-600/5 border-orange-500 shadow-orange-500/20 grain overflow-hidden group"
-            style={{ transformStyle: "preserve-3d" }}
-          >
-            {/* Popular badge */}
-            <div className="absolute -top-4 left-1/2 -translate-x-1/2 px-4 py-1 text-sm font-semibold text-white bg-orange-500 rounded-full shadow-lg" style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}>
-              Most Popular
-            </div>
-
-            {/* Animated glow effect */}
+            {/* Animated Glow Effect */}
             <motion.div
-              className="absolute inset-0 opacity-0 group-hover:opacity-30 transition-opacity duration-500 rounded-2xl bg-gradient-to-br from-orange-500 to-orange-600 blur-2xl"
+              className="absolute inset-0 rounded-3xl"
+              style={{
+                boxShadow: '0 0 80px rgba(255, 123, 0, 0.4)',
+              }}
               animate={{
-                scale: [1, 1.2, 1],
-                opacity: [0, 0.3, 0]
+                opacity: [0.3, 0.6, 0.3],
+              }}
+              transition={{
+                duration: 2,
+                repeat: Infinity,
+              }}
+            />
+
+            {/* Animated Shine Effect */}
+            <motion.div
+              className="absolute inset-0 opacity-20"
+              style={{
+                background: "linear-gradient(45deg, transparent 30%, rgba(255, 123, 0, 0.4) 50%, transparent 70%)",
+                backgroundSize: "200% 200%",
+              }}
+              animate={{
+                backgroundPosition: ["0% 0%", "100% 100%"],
               }}
               transition={{
                 duration: 3,
                 repeat: Infinity,
-                repeatDelay: 1
+                repeatType: "reverse",
               }}
-            ></motion.div>
+            />
 
+            {/* Grain */}
+            <div className="absolute inset-0 grain opacity-40" />
+
+            {/* Content */}
             <div className="relative z-10">
-              <div className="mb-6">
-                <h3 className="mb-2 text-2xl font-bold text-white" style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}>
-                  Lifetime License
-                </h3>
-                <div className="flex gap-2 items-baseline">
-                  <span className="text-5xl font-bold text-white" style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}>$29</span>
-                  <span className="text-gray-500">one-time</span>
+              {/* Badge */}
+              <motion.div
+                className="inline-flex items-center gap-2 px-4 py-2 mb-8 text-sm font-bold uppercase tracking-wider rounded-full bg-orange-500/20 border-2 border-orange-500"
+                animate={{
+                  boxShadow: [
+                    "0 0 20px rgba(255, 123, 0, 0.3)",
+                    "0 0 40px rgba(255, 123, 0, 0.6)",
+                    "0 0 20px rgba(255, 123, 0, 0.3)",
+                  ],
+                }}
+                transition={{
+                  duration: 2,
+                  repeat: Infinity,
+                }}
+              >
+                <Sparkles className="w-4 h-4 text-orange-400" />
+                <span className="text-orange-400">Most Popular</span>
+              </motion.div>
+
+              {/* Grid Layout */}
+              <div className="grid md:grid-cols-2 gap-12 items-center">
+                {/* Left Side - Price */}
+                <div>
+                  <h3 className="mb-6 text-4xl font-bold text-white md:text-5xl" style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}>
+                    Lifetime License
+                  </h3>
+
+                  {/* Price - MASSIVE */}
+                  <div className="mb-8">
+                    <div className="flex items-baseline gap-3">
+                      <span className="text-8xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-orange-400 via-orange-500 to-orange-600 md:text-9xl" style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}>
+                        $29
+                      </span>
+                      <div className="flex flex-col">
+                        <span className="text-2xl text-gray-500">USD</span>
+                        <span className="text-sm text-gray-600">one-time</span>
+                      </div>
+                    </div>
+                    <p className="mt-4 text-lg text-gray-400">
+                      Pay once, use forever
+                    </p>
+                  </div>
+
+                  {/* CTA Button - HUGE */}
+                  <AnimatedButton
+                    href="https://buy.polar.sh/polar_cl_FGpXAKU9cWL9suVKwA4Tvl3VnpiZY76RfWegY4Ru7mW"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="relative w-full flex gap-3 justify-center items-center px-10 py-6 text-2xl font-bold text-white bg-gradient-to-r from-orange-500 to-orange-600 rounded-2xl transition-all duration-300 group hover:from-orange-600 hover:to-orange-700 hover:shadow-2xl hover:shadow-orange-500/50 hover:scale-105"
+                    style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}
+                  >
+                    <Zap className="w-7 h-7" />
+                    Buy Now
+                    <span className="opacity-0 transition-all group-hover:opacity-100 group-hover:translate-x-2">
+                      →
+                    </span>
+                  </AnimatedButton>
                 </div>
-                <p className="mt-2 text-sm text-gray-400">
-                  Pay once, use forever
-                </p>
+
+                {/* Right Side - Features */}
+                <div className="space-y-4">
+                  {features.map((feature, index) => (
+                    <motion.div
+                      key={index}
+                      initial={{ opacity: 0, x: 20 }}
+                      whileInView={{ opacity: 1, x: 0 }}
+                      viewport={{ once: true }}
+                      transition={{ delay: 0.3 + index * 0.1 }}
+                      className="flex items-start gap-4 p-4 rounded-xl bg-white/5 border border-orange-500/20 backdrop-blur-sm"
+                    >
+                      <div className="flex items-center justify-center w-8 h-8 rounded-full bg-orange-500/20 shrink-0">
+                        <Check className="w-5 h-5 text-orange-400" />
+                      </div>
+                      <div>
+                        <p className="font-semibold text-white text-lg">{feature}</p>
+                      </div>
+                    </motion.div>
+                  ))}
+
+                  {/* Additional Benefits */}
+                  <motion.div
+                    initial={{ opacity: 0, y: 20 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true }}
+                    transition={{ delay: 0.9 }}
+                    className="p-4 mt-4 rounded-xl bg-gradient-to-br from-orange-500/10 to-orange-600/5 border border-orange-500/20"
+                  >
+                    <div className="flex items-center gap-2 mb-2">
+                      <Star className="w-4 h-4 text-orange-400 fill-orange-400" />
+                      <h4 className="text-sm font-bold text-orange-400 uppercase tracking-wider">Plus:</h4>
+                    </div>
+                    <ul className="space-y-1 text-sm text-gray-300">
+                      <li>✓ Works across all macOS apps</li>
+                      <li>✓ &lt;10ms response time</li>
+                      <li>✓ Written in Rust</li>
+                    </ul>
+                  </motion.div>
+                </div>
               </div>
 
-              <ul className="flex-1 mb-8 space-y-3">
-                {features.map((feature, index) => (
-                  <motion.li
-                    key={index}
-                    initial={{ opacity: 0, x: -10 }}
-                    whileInView={{ opacity: 1, x: 0 }}
-                    viewport={{ once: true }}
-                    transition={{ delay: 0.4 + index * 0.05 }}
-                    className="flex gap-3 items-start text-gray-300"
-                  >
-                    <Check className="mt-1 w-5 h-5 text-orange-500 shrink-0" />
-                    <span>{feature}</span>
-                  </motion.li>
-                ))}
-              </ul>
-
-              <AnimatedButton
-                href="https://buy.polar.sh/polar_cl_FGpXAKU9cWL9suVKwA4Tvl3VnpiZY76RfWegY4Ru7mW"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="relative flex gap-3 justify-center items-center px-8 py-4 text-lg font-semibold text-white bg-gradient-to-r from-orange-500 to-orange-600 rounded-xl transition-all duration-300 group hover:from-orange-600 hover:to-orange-700 hover:shadow-2xl hover:shadow-orange-500/50 hover:scale-105"
-                style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}
+              {/* Money-back guarantee - Inline */}
+              <motion.div
+                initial={{ opacity: 0 }}
+                whileInView={{ opacity: 1 }}
+                viewport={{ once: true }}
+                transition={{ delay: 1 }}
+                className="flex items-center justify-center gap-3 mt-8 pt-8 border-t border-white/10"
               >
-                Buy License
-                <span className="opacity-0 transition-all group-hover:opacity-100 group-hover:translate-x-1">
-                  →
+                <Shield className="w-5 h-5 text-blue-400" />
+                <span className="text-sm text-gray-400">
+                  30-day money-back guarantee • No questions asked
                 </span>
-                {/* Button glow */}
-                <div className="absolute inset-0 rounded-xl bg-gradient-to-r from-orange-500 to-orange-600 opacity-0 blur-xl transition-opacity group-hover:opacity-60 -z-10"></div>
-              </AnimatedButton>
+              </motion.div>
             </div>
-          </motion.div>
-        </div>
 
-        {/* Money-back guarantee */}
+            {/* Corner Decorations */}
+            <div className="absolute top-0 right-0 w-40 h-40 bg-gradient-to-br from-orange-500/20 to-transparent blur-3xl" />
+            <div className="absolute bottom-0 left-0 w-40 h-40 bg-gradient-to-tr from-orange-500/20 to-transparent blur-3xl" />
+          </motion.div>
+        </motion.div>
+
+        {/* Free Trial CTA */}
         <motion.div
-          initial={{ opacity: 0, y: 20 }}
+          initial={{ opacity: 0, y: 30 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
-          transition={{ delay: 0.6, duration: 0.6 }}
-          className="flex flex-col gap-4 justify-center items-center mt-12 text-center md:flex-row"
+          transition={{ delay: 0.4 }}
+          className="mx-auto max-w-2xl text-center"
         >
-          <div className="flex gap-2 items-center px-6 py-3 text-sm font-semibold text-gray-400 bg-gray-900/50 rounded-full border border-gray-800">
-            <Shield className="w-4 h-4 text-green-500" />
-            <span>30-day money-back guarantee</span>
+          <div className="p-8 rounded-2xl border bg-gray-900/50 border-gray-800 backdrop-blur-xl">
+            <h3 className="mb-4 text-2xl font-bold text-white" style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}>
+              Try It Free First
+            </h3>
+            <p className="mb-6 text-gray-400">
+              Get 15 days of full access, no credit card required
+            </p>
+
+            <AnimatedButton
+              href="/downloads/ZAPLR.dmg"
+              download
+              className="inline-flex gap-3 items-center px-8 py-4 text-lg font-semibold text-white bg-gray-800 rounded-xl transition-all duration-200 hover:bg-gray-700 hover:scale-105"
+              style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}
+            >
+              <Download className="w-5 h-5" />
+              Download Free Trial
+            </AnimatedButton>
           </div>
-          <p className="text-sm text-gray-500">
-            Not happy? Get a full refund, no questions asked
-          </p>
         </motion.div>
       </div>
     </AnimatedSection>

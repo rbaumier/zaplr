@@ -37,7 +37,7 @@ export function Testimonials() {
         {/* Header */}
         <div className="mb-16 text-center">
           <TextReveal>
-            <h2 className="mb-4 text-4xl font-bold text-white md:text-5xl">
+            <h2 className="mb-4 text-4xl font-bold text-white md:text-5xl" style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}>
               Loved by Power Users
             </h2>
           </TextReveal>
@@ -48,52 +48,115 @@ export function Testimonials() {
           </TextReveal>
         </div>
 
-        {/* Testimonials Grid */}
-        <div className="grid gap-8 md:grid-cols-3">
-          {testimonials.map((testimonial, index) => (
-            <motion.div
-              key={index}
-              initial={{ opacity: 0, y: 30 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ delay: index * 0.15, duration: 0.6 }}
-              whileHover={{ y: -5 }}
-              className="flex flex-col p-8 rounded-2xl border bg-gray-900/50 border-gray-800 backdrop-blur-sm"
-            >
-              {/* Stars */}
+        {/* Bento Grid Layout */}
+        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-6 auto-rows-auto">
+          {/* First testimonial - Tall */}
+          <motion.div
+            initial={{ opacity: 0, y: 30 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ delay: 0, duration: 0.6 }}
+            whileHover={{ y: -8, scale: 1.02 }}
+            className="relative flex flex-col p-8 rounded-2xl border bg-gray-900/50 border-gray-800 backdrop-blur-sm grain overflow-hidden group md:col-span-1 lg:col-span-2 lg:row-span-2"
+          >
+            <div className="absolute inset-0 opacity-0 group-hover:opacity-10 transition-opacity duration-300 rounded-2xl bg-gradient-to-br from-orange-500 to-orange-600 blur-xl"></div>
+
+            <div className="relative z-10">
               <div className="flex gap-1 mb-4">
-                {[...Array(testimonial.rating)].map((_, i) => (
-                  <Star
-                    key={i}
-                    className="w-5 h-5 text-orange-500 fill-orange-500"
-                  />
+                {[...Array(testimonials[0].rating)].map((_, i) => (
+                  <Star key={i} className="w-5 h-5 text-orange-500 fill-orange-500" />
                 ))}
               </div>
 
-              {/* Quote */}
-              <blockquote className="flex-1 mb-6 text-gray-300 leading-relaxed">
-                "{testimonial.content}"
+              <blockquote className="flex-1 mb-6 text-lg text-gray-300 leading-relaxed">
+                "{testimonials[0].content}"
               </blockquote>
 
-              {/* Author */}
-              <div className="flex gap-4 items-center">
-                {/* Avatar */}
+              <div className="flex gap-4 items-center mt-auto">
                 <div className="flex justify-center items-center w-12 h-12 text-sm font-bold text-white bg-gradient-to-br from-orange-500 to-orange-600 rounded-full">
-                  {testimonial.avatar}
+                  {testimonials[0].avatar}
                 </div>
-
-                {/* Info */}
                 <div>
-                  <div className="font-semibold text-white">
-                    {testimonial.name}
+                  <div className="font-semibold text-white" style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}>
+                    {testimonials[0].name}
                   </div>
-                  <div className="text-sm text-gray-500">
-                    {testimonial.role}
-                  </div>
+                  <div className="text-sm text-gray-500">{testimonials[0].role}</div>
                 </div>
               </div>
-            </motion.div>
-          ))}
+            </div>
+          </motion.div>
+
+          {/* Second testimonial - Wide */}
+          <motion.div
+            initial={{ opacity: 0, y: 30 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ delay: 0.15, duration: 0.6 }}
+            whileHover={{ y: -8, scale: 1.02 }}
+            className="relative flex flex-col p-8 rounded-2xl border bg-gray-900/50 border-gray-800 backdrop-blur-sm grain overflow-hidden group md:col-span-1 lg:col-span-4"
+          >
+            <div className="absolute inset-0 opacity-0 group-hover:opacity-10 transition-opacity duration-300 rounded-2xl bg-gradient-to-br from-cyan-500 to-blue-500 blur-xl"></div>
+
+            <div className="relative z-10">
+              <div className="flex gap-1 mb-4">
+                {[...Array(testimonials[1].rating)].map((_, i) => (
+                  <Star key={i} className="w-5 h-5 text-orange-500 fill-orange-500" />
+                ))}
+              </div>
+
+              <blockquote className="flex-1 mb-6 text-gray-300 leading-relaxed">
+                "{testimonials[1].content}"
+              </blockquote>
+
+              <div className="flex gap-4 items-center">
+                <div className="flex justify-center items-center w-12 h-12 text-sm font-bold text-white bg-gradient-to-br from-cyan-500 to-blue-500 rounded-full">
+                  {testimonials[1].avatar}
+                </div>
+                <div>
+                  <div className="font-semibold text-white" style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}>
+                    {testimonials[1].name}
+                  </div>
+                  <div className="text-sm text-gray-500">{testimonials[1].role}</div>
+                </div>
+              </div>
+            </div>
+          </motion.div>
+
+          {/* Third testimonial - Regular */}
+          <motion.div
+            initial={{ opacity: 0, y: 30 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ delay: 0.3, duration: 0.6 }}
+            whileHover={{ y: -8, scale: 1.02 }}
+            className="relative flex flex-col p-8 rounded-2xl border bg-gray-900/50 border-gray-800 backdrop-blur-sm grain overflow-hidden group md:col-span-2 lg:col-span-4"
+          >
+            <div className="absolute inset-0 opacity-0 group-hover:opacity-10 transition-opacity duration-300 rounded-2xl bg-gradient-to-br from-purple-500 to-pink-500 blur-xl"></div>
+
+            <div className="relative z-10">
+              <div className="flex gap-1 mb-4">
+                {[...Array(testimonials[2].rating)].map((_, i) => (
+                  <Star key={i} className="w-5 h-5 text-orange-500 fill-orange-500" />
+                ))}
+              </div>
+
+              <blockquote className="flex-1 mb-6 text-gray-300 leading-relaxed">
+                "{testimonials[2].content}"
+              </blockquote>
+
+              <div className="flex gap-4 items-center">
+                <div className="flex justify-center items-center w-12 h-12 text-sm font-bold text-white bg-gradient-to-br from-purple-500 to-pink-500 rounded-full">
+                  {testimonials[2].avatar}
+                </div>
+                <div>
+                  <div className="font-semibold text-white" style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}>
+                    {testimonials[2].name}
+                  </div>
+                  <div className="text-sm text-gray-500">{testimonials[2].role}</div>
+                </div>
+              </div>
+            </div>
+          </motion.div>
         </div>
 
         {/* Trust Badge */}

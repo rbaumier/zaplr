@@ -55,7 +55,7 @@ export function FAQ() {
         {/* Header */}
         <div className="mb-16 text-center">
           <TextReveal>
-            <h2 className="mb-4 text-4xl font-bold text-white md:text-5xl">
+            <h2 className="mb-4 text-4xl font-bold text-white md:text-5xl" style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}>
               Frequently Asked Questions
             </h2>
           </TextReveal>
@@ -75,7 +75,7 @@ export function FAQ() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: index * 0.1, duration: 0.4 }}
-              className="overflow-hidden rounded-2xl border bg-gray-900/50 border-gray-800 backdrop-blur-sm"
+              className="overflow-hidden rounded-2xl border bg-gray-900/50 border-gray-800 backdrop-blur-sm grain group hover:border-gray-700 transition-all"
             >
               {/* Question Button */}
               <button
@@ -83,30 +83,39 @@ export function FAQ() {
                 className="flex gap-4 justify-between items-center p-6 w-full text-left transition-colors hover:bg-gray-800/30"
                 aria-expanded={openIndex === index}
               >
-                <h3 className="text-lg font-semibold text-white md:text-xl">
+                <h3 className="text-lg font-semibold text-white md:text-xl" style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}>
                   {faq.question}
                 </h3>
                 <motion.div
                   animate={{ rotate: openIndex === index ? 180 : 0 }}
-                  transition={{ duration: 0.3 }}
+                  transition={{ type: "spring", stiffness: 250, damping: 20 }}
                   className="shrink-0"
                 >
-                  <ChevronDown className="w-6 h-6 text-gray-400" />
+                  <ChevronDown className={`w-6 h-6 transition-colors ${openIndex === index ? 'text-orange-500' : 'text-gray-400'}`} />
                 </motion.div>
               </button>
 
               {/* Answer */}
-              <AnimatePresence>
+              <AnimatePresence initial={false}>
                 {openIndex === index && (
                   <motion.div
                     initial={{ height: 0, opacity: 0 }}
                     animate={{ height: "auto", opacity: 1 }}
                     exit={{ height: 0, opacity: 0 }}
-                    transition={{ duration: 0.3 }}
+                    transition={{
+                      height: { type: "spring", stiffness: 300, damping: 30 },
+                      opacity: { duration: 0.2 }
+                    }}
                   >
-                    <div className="px-6 pb-6 text-gray-300 leading-relaxed">
+                    <motion.div
+                      initial={{ y: -10 }}
+                      animate={{ y: 0 }}
+                      exit={{ y: -10 }}
+                      transition={{ type: "spring", stiffness: 300, damping: 25 }}
+                      className="px-6 pb-6 text-gray-300 leading-relaxed"
+                    >
                       {faq.answer}
-                    </div>
+                    </motion.div>
                   </motion.div>
                 )}
               </AnimatePresence>

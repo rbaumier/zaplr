@@ -30,7 +30,7 @@ export function HowItWorks() {
       <div className="mx-auto max-w-6xl">
         <div className="mb-16 text-center">
           <TextReveal>
-            <h2 className="mb-4 text-4xl font-bold text-white md:text-5xl">
+            <h2 className="mb-4 text-4xl font-bold text-white md:text-5xl" style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}>
               How It Works
             </h2>
           </TextReveal>
@@ -56,30 +56,47 @@ export function HowItWorks() {
                 <div className="hidden absolute top-16 left-1/2 w-full h-0.5 bg-gradient-to-r from-gray-700 to-transparent md:block" />
               )}
 
-              {/* Step card */}
-              <div className="relative flex flex-col items-center p-8 text-center rounded-2xl border bg-gray-900/50 border-gray-800 backdrop-blur-sm">
+              {/* Step card with 3D tilt */}
+              <motion.div
+                className="relative flex flex-col items-center p-8 text-center rounded-2xl border bg-gray-900/50 border-gray-800 backdrop-blur-sm grain overflow-hidden group"
+                whileHover={{
+                  y: -10,
+                  rotateX: 5,
+                  rotateY: 5,
+                  scale: 1.02,
+                }}
+                transition={{
+                  type: "spring",
+                  stiffness: 300,
+                  damping: 20
+                }}
+                style={{ transformStyle: "preserve-3d" }}
+              >
                 {/* Step number */}
                 <div className="absolute -top-4 left-1/2 -translate-x-1/2 flex justify-center items-center w-8 h-8 text-sm font-bold text-white bg-gray-900 rounded-full border-2 border-gray-700">
                   {index + 1}
                 </div>
 
+                {/* Glow effect on hover */}
+                <div className={`absolute inset-0 opacity-0 group-hover:opacity-20 transition-opacity duration-300 rounded-2xl bg-gradient-to-br ${step.color} blur-xl`}></div>
+
                 {/* Icon */}
                 <motion.div
-                  className={`mb-6 inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br ${step.color} shadow-lg`}
-                  whileHover={{ scale: 1.1, rotate: 5 }}
-                  transition={{ type: "spring", stiffness: 300 }}
+                  className={`relative z-10 mb-6 inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br ${step.color} shadow-lg`}
+                  whileHover={{ scale: 1.15, rotate: 10 }}
+                  transition={{ type: "spring", stiffness: 400 }}
                 >
                   <step.icon className="w-8 h-8 text-white" />
                 </motion.div>
 
                 {/* Title */}
-                <h3 className="mb-3 text-2xl font-bold text-white">
+                <h3 className="relative z-10 mb-3 text-2xl font-bold text-white" style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}>
                   {step.title}
                 </h3>
 
                 {/* Description */}
-                <p className="text-gray-400">{step.description}</p>
-              </div>
+                <p className="relative z-10 text-gray-400">{step.description}</p>
+              </motion.div>
             </motion.div>
           ))}
         </div>

@@ -72,54 +72,66 @@ export function Home() {
         />
 
         <div className="relative z-10 mx-auto max-w-5xl text-center">
-          <div className="px-8 py-12 rounded-3xl border shadow-2xl backdrop-blur-xl bg-white/5 border-white/10">
-            <div className="flex justify-center mb-8">
-              <img
-                src="https://i.ibb.co/spHn2DNY/logo-zaplr.png"
-                alt="Zaplr"
-                className="object-contain w-20 h-20"
-              />
+          <div className="relative px-8 py-12 rounded-3xl border shadow-2xl backdrop-blur-xl bg-white/5 border-white/10 grain overflow-hidden">
+            {/* Animated Gradient Border */}
+            <div className="absolute inset-0 rounded-3xl opacity-50 pointer-events-none">
+              <div className="absolute inset-[-2px] rounded-3xl bg-gradient-to-r from-orange-500 via-cyan-500 to-purple-500 animate-spin-slow opacity-20 blur-sm"></div>
             </div>
 
-            <TextReveal delay={0.3}>
-              <h1 className="mb-6 text-5xl font-bold tracking-tight text-white md:text-6xl lg:text-7xl">
-                Ditch the mouse
-                <br />
-                <GradientText className="text-transparent bg-clip-text from-orange-500 to-orange-400 bg-linear-to-r">
-                  Browse at the speed of thought
-                </GradientText>
-              </h1>
-            </TextReveal>
+            <div className="relative z-10">
+              <div className="flex justify-center mb-8">
+                <motion.img
+                  src="https://i.ibb.co/spHn2DNY/logo-zaplr.png"
+                  alt="Zaplr"
+                  className="object-contain w-20 h-20"
+                  whileHover={{ scale: 1.1, rotate: 5 }}
+                  transition={{ type: "spring", stiffness: 300 }}
+                />
+              </div>
 
-            <TextReveal delay={0.4}>
-              <p className="mb-3 text-sm font-semibold tracking-wide text-orange-500 uppercase">
-                The keyboard-first macOS navigation tool
-              </p>
-            </TextReveal>
+              <TextReveal delay={0.3}>
+                <h1 className="mb-6 text-5xl font-bold tracking-tight text-white md:text-6xl lg:text-7xl" style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}>
+                  Ditch the mouse
+                  <br />
+                  <GradientText className="text-transparent bg-clip-text from-orange-500 to-orange-400 bg-linear-to-r">
+                    Browse at the speed of thought
+                  </GradientText>
+                </h1>
+              </TextReveal>
 
-            <TextReveal delay={0.5}>
-              <p className="mx-auto mb-12 max-w-3xl text-xl leading-relaxed text-gray-300 md:text-2xl">
-                Zaplr lets you click any element with your keyboard,{" "}
-                <em className="font-bold">really fast.</em>
-              </p>
-            </TextReveal>
+              <TextReveal delay={0.4}>
+                <p className="mb-3 text-sm font-semibold tracking-wide text-orange-500 uppercase" style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}>
+                  The keyboard-first macOS navigation tool
+                </p>
+              </TextReveal>
+
+              <TextReveal delay={0.5}>
+                <p className="mx-auto mb-12 max-w-3xl text-xl leading-relaxed text-gray-300 md:text-2xl">
+                  Zaplr lets you click any element with your keyboard,{" "}
+                  <em className="font-bold">really fast.</em>
+                </p>
+              </TextReveal>
+            </div>
 
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.7, duration: 0.6 }}
-              className="flex flex-col gap-4 items-center"
+              className="flex flex-col gap-4 items-center relative z-10"
             >
               <AnimatedButton
                 href="/downloads/ZAPLR.dmg"
                 download
-                className="flex gap-3 items-center px-10 py-5 text-lg font-semibold text-white bg-orange-500 rounded-xl transition-all duration-200 group hover:bg-orange-600 hover:shadow-2xl hover:shadow-orange-500/50"
+                className="relative flex gap-3 items-center px-10 py-5 text-lg font-semibold text-white bg-gradient-to-r from-orange-500 to-orange-600 rounded-xl transition-all duration-300 group hover:from-orange-600 hover:to-orange-700 hover:shadow-2xl hover:shadow-orange-500/50 hover:scale-105"
+                style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}
               >
-                <Download className="w-6 h-6" />
+                <Download className="w-6 h-6 transition-transform group-hover:translate-y-0.5" />
                 Download for macOS
-                <span className="opacity-0 transition-opacity group-hover:opacity-100">
+                <span className="opacity-0 transition-all group-hover:opacity-100 group-hover:translate-x-1">
                   →
                 </span>
+                {/* Glow effect */}
+                <div className="absolute inset-0 rounded-xl bg-gradient-to-r from-orange-500 to-orange-600 opacity-0 blur-xl transition-opacity group-hover:opacity-50 -z-10"></div>
               </AnimatedButton>
 
               <motion.a

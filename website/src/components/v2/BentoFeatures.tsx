@@ -3,7 +3,7 @@ import { Search, Navigation, Eye, Zap } from "lucide-react";
 
 export function BentoFeatures() {
   return (
-    <div className="bg-black py-24 sm:py-32 border-b border-white/5">
+    <div id="features" className="bg-slate-900 py-24 sm:py-32 border-b border-white/5">
       <div className="mx-auto max-w-2xl px-6 lg:max-w-7xl lg:px-8">
         {/* Header - minimal white text */}
         <motion.div
@@ -31,9 +31,9 @@ export function BentoFeatures() {
             transition={{ duration: 0.5, delay: 0.1 }}
             className="group lg:col-span-4"
           >
-            <div className="relative h-full overflow-hidden rounded-2xl bg-white/[0.02] p-8 ring-1 ring-indigo-400/30 backdrop-blur-sm transition-all duration-300 hover:ring-indigo-400/40">
+            <div className="relative h-full overflow-hidden bg-white/[0.02] p-8 ring-1 ring-indigo-400/30 backdrop-blur-sm transition-all duration-300 hover:ring-indigo-400/40">
               {/* Icon - only color accent */}
-              <div className="relative inline-flex rounded-xl bg-indigo-500/10 p-3 ring-1 ring-inset ring-indigo-500/20">
+              <div className="relative inline-flex bg-indigo-500/10 p-3 ring-1 ring-inset ring-indigo-500/20">
                 <Search className="h-6 w-6 text-indigo-400" />
               </div>
 
@@ -55,8 +55,8 @@ export function BentoFeatures() {
             transition={{ duration: 0.5, delay: 0.2 }}
             className="group lg:col-span-2"
           >
-            <div className="relative h-full overflow-hidden rounded-2xl bg-white/[0.02] p-8 ring-1 ring-violet-400/30 backdrop-blur-sm transition-all duration-300 hover:ring-violet-400/40">
-              <div className="relative inline-flex rounded-xl bg-violet-500/10 p-3 ring-1 ring-inset ring-violet-500/20">
+            <div className="relative h-full overflow-hidden bg-white/[0.02] p-8 ring-1 ring-violet-400/30 backdrop-blur-sm transition-all duration-300 hover:ring-violet-400/40">
+              <div className="relative inline-flex bg-violet-500/10 p-3 ring-1 ring-inset ring-violet-500/20">
                 <Navigation className="h-6 w-6 text-violet-400" />
               </div>
 
@@ -77,8 +77,8 @@ export function BentoFeatures() {
             transition={{ duration: 0.5, delay: 0.3 }}
             className="group lg:col-span-2"
           >
-            <div className="relative h-full overflow-hidden rounded-2xl bg-white/[0.02] p-8 ring-1 ring-purple-400/30 backdrop-blur-sm transition-all duration-300 hover:ring-purple-400/40">
-              <div className="relative inline-flex rounded-xl bg-purple-500/10 p-3 ring-1 ring-inset ring-purple-500/20">
+            <div className="relative h-full overflow-hidden bg-white/[0.02] p-8 ring-1 ring-purple-400/30 backdrop-blur-sm transition-all duration-300 hover:ring-purple-400/40">
+              <div className="relative inline-flex bg-purple-500/10 p-3 ring-1 ring-inset ring-purple-500/20">
                 <Eye className="h-6 w-6 text-purple-400" />
               </div>
 
@@ -99,8 +99,8 @@ export function BentoFeatures() {
             transition={{ duration: 0.5, delay: 0.4 }}
             className="group lg:col-span-4"
           >
-            <div className="relative h-full overflow-hidden rounded-2xl bg-white/[0.02] p-8 ring-1 ring-indigo-400/30 backdrop-blur-sm transition-all duration-300 hover:ring-indigo-400/40">
-              <div className="relative inline-flex rounded-xl bg-indigo-500/10 p-3 ring-1 ring-inset ring-indigo-500/20">
+            <div className="relative h-full overflow-hidden bg-white/[0.02] p-8 ring-1 ring-indigo-400/30 backdrop-blur-sm transition-all duration-300 hover:ring-indigo-400/40">
+              <div className="relative inline-flex bg-indigo-500/10 p-3 ring-1 ring-inset ring-indigo-500/20">
                 <Zap className="h-6 w-6 text-indigo-400" />
               </div>
 

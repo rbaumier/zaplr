@@ -1,5 +1,6 @@
 import { HeroSplit } from "@/components/v2/HeroSplit";
 import { BentoFeatures } from "@/components/v2/BentoFeatures";
+import { Header } from "@/components/v2/Header";
 import Footer from "@/components/Footer";
 import { motion } from "framer-motion";
 import { Keyboard, Target, Zap, Check, ChevronDown } from "lucide-react";
@@ -8,12 +9,13 @@ import { useState } from "react";
 export function HomeV2() {
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   return (
-    <div className="min-h-screen bg-black">
+    <div className="min-h-screen bg-slate-900">
+      <Header />
       <HeroSplit />
       <BentoFeatures />
 
       {/* How It Works - Simplified */}
-      <div className="bg-black py-24 sm:py-32 border-b border-white/5">
+      <div className="bg-slate-900 py-24 sm:py-32 border-b border-white/5">
         <div className="mx-auto max-w-7xl px-6 lg:px-8">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
@@ -55,7 +57,7 @@ export function HomeV2() {
                 transition={{ duration: 0.5, delay: index * 0.1 }}
                 className="text-center"
               >
-                <div className="mx-auto inline-flex rounded-xl bg-white/5 p-4 ring-1 ring-white/10">
+                <div className="mx-auto inline-flex bg-white/5 p-4 ring-1 ring-white/10">
                   <step.icon className="h-6 w-6 text-gray-400" />
                 </div>
                 <h3 className="mt-6 text-sm font-semibold text-white">
@@ -69,7 +71,7 @@ export function HomeV2() {
       </div>
 
       {/* Pricing - Minimal */}
-      <div className="bg-gradient-to-b from-black to-zinc-950 py-24 sm:py-32 border-b border-white/5">
+      <div id="pricing" className="bg-slate-900 py-24 sm:py-32 border-b border-white/5">
         <div className="mx-auto max-w-7xl px-6 lg:px-8">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
@@ -90,14 +92,13 @@ export function HomeV2() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ delay: 0.2 }}
-            className="mx-auto mt-16 max-w-md rounded-2xl bg-white/[0.02] p-8 ring-1 ring-white/10 backdrop-blur-sm"
+            className="mx-auto mt-16 max-w-md bg-white/[0.02] p-8 ring-1 ring-white/10 backdrop-blur-sm"
           >
-            <div className="absolute inset-0 bg-gradient-to-b from-white/5 via-transparent to-transparent pointer-events-none rounded-2xl" />
 
             <div className="relative">
               <div className="flex items-baseline gap-x-2">
                 <span className="text-5xl font-bold tracking-tight text-white">
-                  $29<sup className="text-2xl">99</sup>
+                  $29<sup className="text-xl -top-4">99</sup>
                 </span>
               </div>
 
@@ -117,9 +118,10 @@ export function HomeV2() {
               </ul>
 
               <a
-                href="/downloads/ZAPLR.dmg"
-                download
-                className="mt-8 flex items-center justify-center gap-2 w-full rounded-lg bg-white px-3 py-2 text-sm font-semibold text-black hover:bg-gray-100 transition-colors"
+                href="https://buy.polar.sh/polar_cl_FGpXAKU9cWL9suVKwA4Tvl3VnpiZY76RfWegY4Ru7mW"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-8 flex items-center justify-center gap-2 w-full bg-white px-3 py-2 pb-1 text-sm font-semibold text-black hover:bg-gray-100 transition-all border-b-4 border-gray-300 active:border-b-0 active:pb-2"
               >
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" className="w-4 h-4">
                   <path fill="currentColor" d="M12.665 15.358c-.905.844-1.893.711-2.843.311-1.006-.409-1.93-.427-2.991 0-1.33.551-2.03.391-2.825-.31C-.498 10.886.166 4.078 5.28 3.83c1.246.062 2.114.657 2.843.71 1.09-.213 2.133-.826 3.296-.746 1.393.107 2.446.64 3.138 1.6-2.88 1.662-2.197 5.315.443 6.337-.526 1.333-1.21 2.657-2.345 3.635zM8.03 3.778C7.892 1.794 9.563.16 11.483 0c.268 2.293-2.16 4-3.452 3.777"></path>
@@ -132,7 +134,7 @@ export function HomeV2() {
       </div>
 
       {/* FAQ - Minimal */}
-      <div className="bg-zinc-950 py-24 sm:py-32 border-b border-white/5">
+      <div id="faq" className="bg-slate-900 py-24 sm:py-32 border-b border-white/5">
         <div className="mx-auto max-w-4xl px-6 lg:px-8">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
@@ -173,7 +175,7 @@ export function HomeV2() {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ delay: index * 0.1 }}
-                className="rounded-xl bg-white/[0.02] ring-1 ring-white/10 overflow-hidden"
+                className="bg-white/[0.02] ring-1 ring-white/10 overflow-hidden"
               >
                 <button
                   onClick={() => setOpenFaq(openFaq === index ? null : index)}
@@ -221,7 +223,7 @@ export function HomeV2() {
       </div>
 
       {/* Final CTA */}
-      <div className="bg-gradient-to-b from-zinc-950 to-black py-24 sm:py-32 border-t border-white/10">
+      <div className="bg-slate-900 py-24 sm:py-32 border-t border-white/10">
         <div className="mx-auto max-w-7xl px-6 lg:px-8 text-center">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
@@ -236,9 +238,10 @@ export function HomeV2() {
             </p>
             <div className="mt-10 flex items-center justify-center gap-x-6">
               <a
-                href="/downloads/ZAPLR.dmg"
-                download
-                className="inline-flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-sm font-semibold text-black hover:bg-gray-100 transition-colors"
+                href="https://buy.polar.sh/polar_cl_FGpXAKU9cWL9suVKwA4Tvl3VnpiZY76RfWegY4Ru7mW"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 bg-white px-3 py-2 pb-1 text-sm font-semibold text-black hover:bg-gray-100 transition-all border-b-4 border-gray-300 active:border-b-0 active:pb-2"
               >
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" className="w-4 h-4">
                   <path fill="currentColor" d="M12.665 15.358c-.905.844-1.893.711-2.843.311-1.006-.409-1.93-.427-2.991 0-1.33.551-2.03.391-2.825-.31C-.498 10.886.166 4.078 5.28 3.83c1.246.062 2.114.657 2.843.71 1.09-.213 2.133-.826 3.296-.746 1.393.107 2.446.64 3.138 1.6-2.88 1.662-2.197 5.315.443 6.337-.526 1.333-1.21 2.657-2.345 3.635zM8.03 3.778C7.892 1.794 9.563.16 11.483 0c.268 2.293-2.16 4-3.452 3.777"></path>

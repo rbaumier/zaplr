@@ -7,24 +7,24 @@ export function TimelineSteps() {
       icon: Keyboard,
       title: "Press ⌘+K",
       description: "Activate Zaplr from anywhere with your custom keyboard shortcut. Works across all macOS applications.",
-      gradient: "from-indigo-500 to-violet-600",
+      color: "bg-indigo-600",
     },
     {
       icon: Search,
       title: "Type what you want",
       description: "Our intelligent fuzzy search instantly finds what you're looking for. No need for perfect spelling or exact matches.",
-      gradient: "from-violet-400 to-purple-600",
+      color: "bg-violet-600",
     },
     {
       icon: Check,
       title: "Hit Enter, done",
       description: "That's it. Navigate anywhere without ever touching your mouse. Pure keyboard efficiency.",
-      gradient: "from-purple-500 to-pink-600",
+      color: "bg-purple-600",
     },
   ];
 
   return (
-    <div id="how-it-works" className="bg-slate-950 py-24 sm:py-32">
+    <div id="how-it-works" className="bg-slate-900 py-24 sm:py-32">
       <div className="mx-auto max-w-7xl px-6 lg:px-8">
         {/* Header */}
         <motion.div
@@ -55,7 +55,7 @@ export function TimelineSteps() {
               >
                 {/* Icon */}
                 <div className="flex-none">
-                  <div className={`w-20 h-20 rounded-2xl bg-gradient-to-br ${step.gradient} flex items-center justify-center shadow-xl`}>
+                  <div className={`w-20 h-20 rounded-2xl ${step.color} flex items-center justify-center shadow-xl`}>
                     <step.icon className="w-10 h-10 text-white" />
                   </div>
                 </div>

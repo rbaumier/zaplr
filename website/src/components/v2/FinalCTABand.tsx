@@ -3,7 +3,7 @@ import { Download } from "lucide-react";
 
 export function FinalCTABand() {
   return (
-    <section className="relative py-32 px-6 overflow-hidden bg-slate-950">
+    <section className="relative py-32 px-6 overflow-hidden bg-slate-900">
       {/* Gradient Background */}
       <div className="absolute inset-0">
         <div className="absolute top-1/2 left-1/4 w-96 h-96 bg-indigo-500/10 rounded-full blur-3xl" />
@@ -42,7 +42,7 @@ export function FinalCTABand() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
           transition={{ delay: 0.2 }}
-          className="group inline-flex items-center gap-4 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white px-12 py-6 rounded-xl text-xl font-semibold transition-all duration-200 hover:scale-105 hover:shadow-2xl hover:shadow-indigo-500/50 mx-auto"
+          className="group inline-flex items-center gap-4 bg-indigo-600 hover:bg-indigo-700 text-white px-12 py-6 rounded-xl text-xl font-semibold transition-all duration-200 hover:scale-105 hover:shadow-2xl hover:shadow-indigo-500/50 mx-auto"
         >
           <Download className="w-7 h-7" />
           Download for macOS

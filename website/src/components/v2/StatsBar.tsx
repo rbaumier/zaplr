@@ -2,7 +2,7 @@ import { motion } from "framer-motion";
 
 export function StatsBar() {
   return (
-    <div className="bg-gradient-to-r from-indigo-950/50 to-violet-950/50 border-y border-white/5">
+    <div className="bg-indigo-950/50 border-y border-white/5">
       <div className="mx-auto max-w-7xl px-6 py-12 lg:px-8">
         <motion.div
           initial={{ opacity: 0, y: 20 }}

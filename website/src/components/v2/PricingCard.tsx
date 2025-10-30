@@ -12,7 +12,7 @@ export function PricingCard() {
   ];
 
   return (
-    <div className="bg-slate-950 py-24 sm:py-32">
+    <div className="bg-slate-900 py-24 sm:py-32">
       <div className="mx-auto max-w-7xl px-6 lg:px-8">
         {/* Header */}
         <motion.div
@@ -37,7 +37,7 @@ export function PricingCard() {
           transition={{ duration: 0.6 }}
           className="mx-auto max-w-4xl"
         >
-          <div className="relative rounded-3xl border-2 border-indigo-500/50 bg-gradient-to-br from-slate-900 via-slate-900/95 to-slate-950 p-12 shadow-2xl shadow-indigo-500/20 outline outline-1 outline-white/5">
+          <div className="relative rounded-3xl border-2 border-indigo-500/50 bg-slate-900 p-12 shadow-2xl shadow-indigo-500/20 outline outline-1 outline-white/5">
             {/* Animated Glow */}
             <motion.div
               className="absolute inset-0 rounded-3xl -z-10"
@@ -86,7 +86,7 @@ export function PricingCard() {
                   href="https://buy.polar.sh/polar_cl_FGpXAKU9cWL9suVKwA4Tvl3VnpiZY76RfWegY4Ru7mW"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-8 group relative w-full flex gap-3 justify-center items-center px-10 py-6 text-2xl font-bold text-white bg-gradient-to-r from-indigo-600 to-violet-600 rounded-2xl transition-all duration-300 hover:from-indigo-700 hover:to-violet-700 hover:shadow-2xl hover:shadow-indigo-500/50 hover:scale-105"
+                  className="mt-8 group relative w-full flex gap-3 justify-center items-center px-10 py-6 text-2xl font-bold text-white bg-indigo-600 rounded-2xl transition-all duration-300 hover:bg-indigo-700 hover:shadow-2xl hover:shadow-indigo-500/50 hover:scale-105"
                 >
                   <Zap className="w-7 h-7" />
                   Buy Now

@@ -2,7 +2,7 @@ import { motion } from "framer-motion";
 
 export function HeroSplit() {
   return (
-    <div id="top" className="relative isolate overflow-hidden bg-slate-900">
+    <div id="top" className="relative isolate overflow-hidden bg-slate-925">
       {/* Dashed Top Right Fade Grid */}
       <div
         className="absolute inset-0 z-0 pointer-events-none"
@@ -126,7 +126,7 @@ export function HeroSplit() {
           className="mx-auto mt-16 max-w-5xl sm:mt-24"
         >
           <div className="relative bg-white/[0.02] p-2 ring-1 ring-white/10 backdrop-blur-sm">
-            <div className="aspect-[16/10] w-full overflow-hidden bg-slate-900/50 ring-1 ring-white/5">
+            <div className="aspect-[16/10] w-full overflow-hidden bg-slate-925/50 ring-1 ring-white/5">
               {/* Video Placeholder */}
               <div className="flex items-center justify-center h-full">
                 <div className="text-center space-y-6">

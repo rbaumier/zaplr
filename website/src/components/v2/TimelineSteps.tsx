@@ -24,7 +24,7 @@ export function TimelineSteps() {
   ];
 
   return (
-    <div id="how-it-works" className="bg-slate-900 py-24 sm:py-32">
+    <div id="how-it-works" className="bg-slate-925 py-24 sm:py-32">
       <div className="mx-auto max-w-7xl px-6 lg:px-8">
         {/* Header */}
         <motion.div
@@ -62,7 +62,7 @@ export function TimelineSteps() {
 
                 {/* Content */}
                 <div className="flex-1">
-                  <div className="inline-flex items-center gap-2 px-3 py-1 mb-4 text-sm font-semibold rounded-full bg-slate-900/50 border border-slate-700/50">
+                  <div className="inline-flex items-center gap-2 px-3 py-1 mb-4 text-sm font-semibold rounded-full bg-slate-925/50 border border-slate-700/50">
                     <span className="text-indigo-400">Step {index + 1}</span>
                   </div>
                   <h3 className="text-3xl font-bold text-slate-50">
@@ -84,7 +84,7 @@ export function TimelineSteps() {
             transition={{ delay: 0.8 }}
             className="mt-20 text-center"
           >
-            <div className="inline-block p-8 rounded-2xl border bg-slate-900/50 border-slate-700/50 backdrop-blur-sm">
+            <div className="inline-block p-8 rounded-2xl border bg-slate-925/50 border-slate-700/50 backdrop-blur-sm">
               <p className="text-2xl text-slate-300">
                 Most users become productive in{" "}
                 <span className="font-bold text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-violet-400">

@@ -3,7 +3,7 @@ import { Download } from "lucide-react";
 
 export function FinalCTABand() {
   return (
-    <section className="relative py-32 px-6 overflow-hidden bg-slate-900">
+    <section className="relative py-32 px-6 overflow-hidden bg-slate-925">
       {/* Gradient Background */}
       <div className="absolute inset-0">
         <div className="absolute top-1/2 left-1/4 w-96 h-96 bg-indigo-500/10 rounded-full blur-3xl" />

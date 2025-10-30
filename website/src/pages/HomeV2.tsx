@@ -9,13 +9,13 @@ import { useState } from "react";
 export function HomeV2() {
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   return (
-    <div className="min-h-screen bg-slate-900">
+    <div className="min-h-screen bg-slate-925">
       <Header />
       <HeroSplit />
       <BentoFeatures />
 
       {/* How It Works - Simplified */}
-      <div className="bg-slate-900 py-24 sm:py-32 border-b border-white/5">
+      <div className="bg-slate-925 py-24 sm:py-32 border-b border-white/5">
         <div className="mx-auto max-w-7xl px-6 lg:px-8">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
@@ -71,7 +71,7 @@ export function HomeV2() {
       </div>
 
       {/* Pricing - Minimal */}
-      <div id="pricing" className="bg-slate-900 py-24 sm:py-32 border-b border-white/5">
+      <div id="pricing" className="bg-slate-925 py-24 sm:py-32 border-b border-white/5">
         <div className="mx-auto max-w-7xl px-6 lg:px-8">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
@@ -134,7 +134,7 @@ export function HomeV2() {
       </div>
 
       {/* FAQ - Minimal */}
-      <div id="faq" className="bg-slate-900 py-24 sm:py-32 border-b border-white/5">
+      <div id="faq" className="bg-slate-925 py-24 sm:py-32 border-b border-white/5">
         <div className="mx-auto max-w-4xl px-6 lg:px-8">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
@@ -223,7 +223,7 @@ export function HomeV2() {
       </div>
 
       {/* Final CTA */}
-      <div className="bg-slate-900 py-24 sm:py-32 border-t border-white/10">
+      <div className="bg-slate-925 py-24 sm:py-32 border-t border-white/10">
         <div className="mx-auto max-w-7xl px-6 lg:px-8 text-center">
           <motion.div
             initial={{ opacity: 0, y: 20 }}

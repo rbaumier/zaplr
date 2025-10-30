@@ -12,7 +12,7 @@ export function PricingCard() {
   ];
 
   return (
-    <div className="bg-slate-900 py-24 sm:py-32">
+    <div className="bg-slate-925 py-24 sm:py-32">
       <div className="mx-auto max-w-7xl px-6 lg:px-8">
         {/* Header */}
         <motion.div
@@ -37,7 +37,7 @@ export function PricingCard() {
           transition={{ duration: 0.6 }}
           className="mx-auto max-w-4xl"
         >
-          <div className="relative rounded-3xl border-2 border-indigo-500/50 bg-slate-900 p-12 shadow-2xl shadow-indigo-500/20 outline outline-1 outline-white/5">
+          <div className="relative rounded-3xl border-2 border-indigo-500/50 bg-slate-925 p-12 shadow-2xl shadow-indigo-500/20 outline outline-1 outline-white/5">
             {/* Animated Glow */}
             <motion.div
               className="absolute inset-0 rounded-3xl -z-10"
@@ -134,7 +134,7 @@ export function PricingCard() {
           transition={{ delay: 0.4 }}
           className="mx-auto max-w-2xl mt-12 text-center"
         >
-          <div className="p-8 rounded-2xl border bg-slate-900/50 border-slate-800 backdrop-blur-xl">
+          <div className="p-8 rounded-2xl border bg-slate-925/50 border-slate-800 backdrop-blur-xl">
             <h3 className="mb-4 text-2xl font-bold text-slate-50">
               Try It Free First
             </h3>

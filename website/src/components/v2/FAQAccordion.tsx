@@ -48,7 +48,7 @@ export function FAQAccordion() {
   };
 
   return (
-    <div className="bg-slate-900 py-24 sm:py-32">
+    <div className="bg-slate-925 py-24 sm:py-32">
       <div className="mx-auto max-w-4xl px-6 lg:px-8">
         {/* Header */}
         <motion.div
@@ -74,7 +74,7 @@ export function FAQAccordion() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: index * 0.1, duration: 0.4 }}
-              className="overflow-hidden rounded-2xl border bg-slate-900/50 border-slate-800 backdrop-blur-sm hover:border-slate-700 transition-all"
+              className="overflow-hidden rounded-2xl border bg-slate-925/50 border-slate-800 backdrop-blur-sm hover:border-slate-700 transition-all"
             >
               {/* Question Button */}
               <button

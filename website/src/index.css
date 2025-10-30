@@ -15,13 +15,18 @@
     font-family: "Geist Mono", "Courier New", monospace;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    background-color: #0f172a;
+    background-color: #0a1120;
   }
 }
 
 @layer utilities {
   .delay-1000 {
     animation-delay: 1s;
+  }
+
+  /* Custom slate-925 color between slate-900 and slate-950 */
+  .bg-slate-925 {
+    background-color: #0a1120;
   }
 
   /* Grain Texture Effect */

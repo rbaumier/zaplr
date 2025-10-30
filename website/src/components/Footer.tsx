@@ -2,7 +2,7 @@ import { Mail, Twitter } from 'lucide-react';
 
 export default function Footer() {
   return (
-    <footer className="border-t border-slate-900 py-12 px-6">
+    <footer className="border-t border-slate-925 py-12 px-6">
       <div className="max-w-7xl mx-auto">
         <div className="flex flex-col md:flex-row justify-between items-center gap-6">
           <div className="flex items-center gap-3">

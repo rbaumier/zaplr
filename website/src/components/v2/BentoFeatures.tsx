@@ -3,7 +3,7 @@ import { Search, Navigation, Eye, Zap } from "lucide-react";
 
 export function BentoFeatures() {
   return (
-    <div id="features" className="bg-slate-900 py-24 sm:py-32 border-b border-white/5">
+    <div id="features" className="bg-slate-925 py-24 sm:py-32 border-b border-white/5">
       <div className="mx-auto max-w-2xl px-6 lg:max-w-7xl lg:px-8">
         {/* Header - minimal white text */}
         <motion.div

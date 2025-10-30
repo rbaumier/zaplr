@@ -8,20 +8,18 @@ import { FAQ } from "@/components/FAQ";
 import { Features } from "@/components/Features";
 import { FloatingIcon } from "@/components/FloatingElements";
 import { HowItWorks } from "@/components/HowItWorks";
-import { Hyperspeed } from "@/components/Hyperspeed";
 import { Pricing } from "@/components/Pricing";
-import { VideoWithGradient } from "@/components/VideoWithGradient";
 
 export function Home() {
   return (
-    <div className="min-h-screen bg-[#0a0a0a] text-white">
-      {/* Hero Section - Full Screen Immersive */}
+    <div className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 text-white">
+      {/* Hero Section - Midnight Elegance */}
       <section className="relative min-h-screen overflow-hidden bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950">
         {/* Subtle Background Gradients */}
         <div className="absolute inset-0 overflow-hidden">
           {/* Top gradient blob */}
           <motion.div
-            className="absolute -top-40 -right-40 w-[600px] h-[600px] rounded-full bg-gradient-to-br from-orange-500/10 to-orange-600/5 blur-3xl"
+            className="absolute -top-40 -right-40 w-[600px] h-[600px] rounded-full bg-gradient-to-br from-indigo-500/10 to-violet-500/5 blur-3xl"
             animate={{
               scale: [1, 1.2, 1],
               opacity: [0.3, 0.5, 0.3],
@@ -87,11 +85,11 @@ export function Home() {
               >
                 Navigate at the{" "}
                 <span className="relative inline-block">
-                  <span className="relative z-10 text-transparent bg-clip-text bg-gradient-to-r from-orange-400 via-orange-500 to-amber-400">
+                  <span className="relative z-10 text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-violet-400 to-purple-400">
                     speed of thought
                   </span>
                   <motion.div
-                    className="absolute -inset-2 bg-gradient-to-r from-orange-500/20 to-amber-500/20 blur-2xl -z-10"
+                    className="absolute -inset-2 bg-gradient-to-r from-indigo-500/20 to-violet-500/20 blur-2xl -z-10"
                     animate={{
                       opacity: [0.4, 0.6, 0.4],
                     }}
@@ -151,10 +149,10 @@ export function Home() {
                 download
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
-                className="group relative inline-flex items-center justify-center gap-3 px-8 py-4 text-base font-semibold text-white bg-gradient-to-r from-orange-500 to-orange-600 rounded-xl shadow-lg shadow-orange-500/25 transition-all duration-300 hover:shadow-xl hover:shadow-orange-500/40 overflow-hidden"
+                className="group relative inline-flex items-center justify-center gap-3 px-8 py-4 text-base font-semibold text-white bg-gradient-to-r from-indigo-600 to-violet-600 rounded-xl shadow-lg shadow-indigo-500/25 transition-all duration-300 hover:shadow-xl hover:shadow-indigo-500/40 overflow-hidden"
                 style={{ fontFamily: "Satoshi, system-ui, sans-serif" }}
               >
-                <div className="absolute inset-0 bg-gradient-to-r from-orange-600 to-orange-700 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
+                <div className="absolute inset-0 bg-gradient-to-r from-indigo-700 to-violet-700 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
                 <Download className="w-5 h-5 relative z-10" />
                 <span className="relative z-10">Download for macOS</span>
               </motion.a>
@@ -201,11 +199,22 @@ export function Home() {
             {/* Video container with elegant frame */}
             <div className="relative w-full max-w-2xl">
               {/* Outer glow */}
-              <div className="absolute -inset-4 bg-gradient-to-r from-orange-500/20 to-slate-500/10 rounded-3xl blur-2xl"></div>
+              <div className="absolute -inset-4 bg-gradient-to-r from-indigo-500/20 to-violet-500/10 rounded-3xl blur-2xl"></div>
 
               {/* Frame */}
               <div className="relative rounded-2xl overflow-hidden border border-slate-700/50 bg-slate-900/50 backdrop-blur-sm shadow-2xl shadow-black/40 ring-1 ring-slate-800/50">
-                <VideoWithGradient src="/records/fuzzy.mp4" className="w-full" />
+                {/* Video Placeholder */}
+                <div className="aspect-video w-full bg-gradient-to-br from-slate-800/60 via-slate-900/80 to-slate-800/60 flex items-center justify-center">
+                  <div className="text-center space-y-4">
+                    <div className="w-20 h-20 mx-auto rounded-2xl bg-gradient-to-br from-indigo-500/20 to-violet-500/20 border border-indigo-500/30 flex items-center justify-center">
+                      <svg className="w-10 h-10 text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                      </svg>
+                    </div>
+                    <div className="text-slate-400 text-sm font-medium">Demo Video</div>
+                  </div>
+                </div>
 
                 {/* Subtle gradient overlay */}
                 <div className="absolute inset-0 bg-gradient-to-t from-slate-950/20 via-transparent to-slate-950/10 pointer-events-none"></div>
@@ -216,7 +225,7 @@ export function Home() {
 
               {/* Ambient glow orb */}
               <motion.div
-                className="absolute -top-20 -right-20 w-64 h-64 bg-gradient-to-br from-orange-500/15 to-transparent rounded-full blur-3xl pointer-events-none"
+                className="absolute -top-20 -right-20 w-64 h-64 bg-gradient-to-br from-indigo-500/15 to-transparent rounded-full blur-3xl pointer-events-none"
                 animate={{
                   scale: [1, 1.2, 1],
                   opacity: [0.3, 0.5, 0.3],
@@ -236,9 +245,20 @@ export function Home() {
       <HowItWorks />
 
       {/* Before/After Comparison - Split Screen */}
-      <section className="relative min-h-screen overflow-hidden">
-        {/* Background */}
-        <div className="absolute inset-0 bg-linear-to-b from-[#0a0a0a] via-[#0f0f0f] to-[#0a0a0a]"></div>
+      <section className="relative min-h-screen overflow-hidden bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950">
+        {/* Background gradient blobs */}
+        <div className="absolute inset-0 overflow-hidden">
+          <motion.div
+            className="absolute top-1/4 -left-48 w-96 h-96 bg-indigo-500/5 rounded-full blur-3xl"
+            animate={{ scale: [1, 1.2, 1], opacity: [0.3, 0.5, 0.3] }}
+            transition={{ duration: 8, repeat: Infinity, ease: "easeInOut" }}
+          />
+          <motion.div
+            className="absolute top-1/3 -right-48 w-96 h-96 bg-violet-500/5 rounded-full blur-3xl"
+            animate={{ scale: [1, 1.15, 1], opacity: [0.3, 0.5, 0.3] }}
+            transition={{ duration: 10, repeat: Infinity, ease: "easeInOut", delay: 1 }}
+          />
+        </div>
 
         {/* Header */}
         <div className="relative z-10 px-6 py-16 text-center">
@@ -248,18 +268,17 @@ export function Home() {
             viewport={{ once: true }}
           >
             <h2
-              className="mb-6 text-5xl font-bold text-white md:text-6xl"
+              className="mb-6 text-5xl font-bold text-slate-50 md:text-6xl"
               style={{ fontFamily: "Satoshi, system-ui, sans-serif" }}
             >
               The difference is
               <br />
-              <span className="text-transparent bg-clip-text bg-linear-to-r from-red-500 via-gray-400 to-blue-500">
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-slate-400 via-indigo-400 to-violet-400">
                 night and day
               </span>
             </h2>
-            <p className="mx-auto max-w-2xl text-xl text-gray-400">
-              See how Zaplr eliminates cognitive load compared to traditional
-              tools
+            <p className="mx-auto max-w-2xl text-xl text-slate-400">
+              See how Zaplr eliminates cognitive load compared to traditional tools
             </p>
           </motion.div>
         </div>
@@ -272,7 +291,7 @@ export function Home() {
             whileInView={{ opacity: 1, x: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.8 }}
-            className="relative flex flex-col justify-center p-8 lg:p-16 bg-linear-to-br from-red-950/20 to-red-900/10"
+            className="relative flex flex-col justify-center p-8 lg:p-16 bg-gradient-to-br from-slate-900/40 to-slate-800/20"
           >
             {/* Label */}
             <div className="inline-flex items-center gap-2 px-4 py-2 mb-8 text-sm font-bold tracking-wider uppercase rounded-full bg-red-500/10 border border-red-500/20 text-red-400 w-fit">
@@ -282,10 +301,18 @@ export function Home() {
 
             {/* Video */}
             <div className="relative mb-8 rounded-2xl overflow-hidden border-2 border-red-500/20 shadow-2xl">
-              <VideoWithGradient
-                src="/records/cognitive-load.mp4"
-                className=""
-              />
+              {/* Video Placeholder */}
+              <div className="aspect-video w-full bg-gradient-to-br from-red-900/40 via-red-950/60 to-red-900/40 flex items-center justify-center">
+                <div className="text-center space-y-3">
+                  <div className="w-16 h-16 mx-auto rounded-xl bg-red-500/10 border border-red-500/30 flex items-center justify-center">
+                    <svg className="w-8 h-8 text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                  </div>
+                  <div className="text-red-300/70 text-xs font-medium">Traditional Workflow</div>
+                </div>
+              </div>
               {/* Red tint */}
               <div className="absolute inset-0 bg-red-500/10 pointer-events-none"></div>
             </div>
@@ -383,19 +410,30 @@ export function Home() {
             whileInView={{ opacity: 1, x: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.8 }}
-            className="relative flex flex-col justify-center p-8 lg:p-16 bg-linear-to-br from-blue-950/20 to-blue-900/10"
+            className="relative flex flex-col justify-center p-8 lg:p-16 bg-gradient-to-br from-indigo-950/20 to-violet-900/10"
           >
             {/* Label */}
-            <div className="inline-flex items-center gap-2 px-4 py-2 mb-8 text-sm font-bold tracking-wider uppercase rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 w-fit ml-auto">
-              <span className="w-2 h-2 bg-blue-500 rounded-full animate-pulse"></span>
+            <div className="inline-flex items-center gap-2 px-4 py-2 mb-8 text-sm font-bold tracking-wider uppercase rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 w-fit ml-auto">
+              <span className="w-2 h-2 bg-indigo-500 rounded-full animate-pulse"></span>
               Zaplr
             </div>
 
             {/* Video */}
-            <div className="relative mb-8 rounded-2xl overflow-hidden border-2 border-blue-500/20 shadow-2xl">
-              <VideoWithGradient src="/records/intuitive.mp4" className="" />
-              {/* Blue tint */}
-              <div className="absolute inset-0 bg-blue-500/10 pointer-events-none"></div>
+            <div className="relative mb-8 rounded-2xl overflow-hidden border-2 border-indigo-500/20 shadow-2xl">
+              {/* Video Placeholder */}
+              <div className="aspect-video w-full bg-gradient-to-br from-indigo-900/40 via-indigo-950/60 to-indigo-900/40 flex items-center justify-center">
+                <div className="text-center space-y-3">
+                  <div className="w-16 h-16 mx-auto rounded-xl bg-indigo-500/10 border border-indigo-500/30 flex items-center justify-center">
+                    <svg className="w-8 h-8 text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                  </div>
+                  <div className="text-indigo-300/70 text-xs font-medium">Zaplr Workflow</div>
+                </div>
+              </div>
+              {/* Indigo tint */}
+              <div className="absolute inset-0 bg-indigo-500/10 pointer-events-none"></div>
             </div>
 
             {/* Benefits */}
@@ -429,7 +467,7 @@ export function Home() {
                   whileInView={{ opacity: 1, x: 0 }}
                   viewport={{ once: true }}
                   transition={{ delay: i * 0.1 }}
-                  className="flex gap-4 items-start p-4 rounded-xl bg-blue-500/5 border border-blue-500/10"
+                  className="flex gap-4 items-start p-4 rounded-xl bg-indigo-500/5 border border-indigo-500/10"
                 >
                   <span className="text-2xl">{item.icon}</span>
                   <div>
@@ -441,7 +479,7 @@ export function Home() {
             </div>
 
             {/* Glow effect */}
-            <div className="absolute -right-32 top-1/2 w-64 h-64 bg-blue-500/10 rounded-full blur-3xl pointer-events-none"></div>
+            <div className="absolute -right-32 top-1/2 w-64 h-64 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none"></div>
           </motion.div>
         </div>
 
@@ -453,21 +491,20 @@ export function Home() {
             viewport={{ once: true }}
             className="inline-block p-8 rounded-3xl border bg-white/5 border-white/10 backdrop-blur-sm"
           >
-            <p className="text-2xl text-gray-300 mb-4">
+            <p className="text-2xl text-slate-300 mb-4">
               Ready to experience the difference?
             </p>
-            <AnimatedButton
+            <motion.a
               href="/downloads/ZAPLR.dmg"
               download
-              className="inline-block relative group px-8 py-4 text-lg font-semibold text-white bg-linear-to-r from-orange-500 to-orange-600 rounded-2xl transition-all duration-300 hover:from-orange-600 hover:to-orange-700 hover:shadow-2xl hover:shadow-orange-500/50 hover:scale-105"
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
+              className="inline-flex items-center justify-center gap-3 px-8 py-4 text-lg font-semibold text-white bg-gradient-to-r from-indigo-600 to-violet-600 rounded-xl shadow-lg shadow-indigo-500/25 transition-all duration-300 hover:shadow-xl hover:shadow-indigo-500/40"
               style={{ fontFamily: "Satoshi, system-ui, sans-serif" }}
             >
-              <span className="flex items-center gap-3">
-                <Download className="w-5 h-5" />
-                Try Zaplr Free
-              </span>
-              <div className="absolute inset-0 rounded-2xl bg-linear-to-r from-orange-500 to-orange-600 opacity-0 blur-xl transition-opacity group-hover:opacity-60 -z-10"></div>
-            </AnimatedButton>
+              <Download className="w-5 h-5" />
+              Try Zaplr Free
+            </motion.a>
           </motion.div>
         </div>
       </section>
@@ -475,10 +512,10 @@ export function Home() {
       {/* Features Section - Bento Grid */}
       <Features />
 
-      <AnimatedSection className="overflow-hidden relative px-6 py-32">
+      <AnimatedSection className="overflow-hidden relative px-6 py-32 bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950">
         <div className="absolute inset-0">
           <motion.div
-            className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-blue-400/5 rounded-full blur-3xl"
+            className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-indigo-500/5 rounded-full blur-3xl"
             animate={{
               scale: [1, 1.3, 1],
               opacity: [0.1, 0.2, 0.1],
@@ -493,15 +530,15 @@ export function Home() {
 
         <div className="relative z-10 mx-auto max-w-4xl text-center">
           <FloatingIcon>
-            <div className="inline-flex justify-center items-center mb-8 w-20 h-20 bg-linear-to-br from-blue-400 to-blue-500 rounded-3xl shadow-2xl shadow-blue-400/30">
+            <div className="inline-flex justify-center items-center mb-8 w-20 h-20 bg-gradient-to-br from-indigo-500 to-violet-500 rounded-3xl shadow-2xl shadow-indigo-400/30">
               <Zap className="w-10 h-10 text-white" />
             </div>
           </FloatingIcon>
 
           <TextReveal>
-            <h2 className="mb-8 text-5xl font-bold text-white md:text-6xl">
+            <h2 className="mb-8 text-5xl font-bold text-slate-50 md:text-6xl">
               Built for{" "}
-              <GradientText className="text-transparent bg-clip-text bg-linear-to-r from-blue-400 via-orange-500 to-orange-400">
+              <GradientText className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-violet-400 to-purple-400">
                 Ludicrous Speed
               </GradientText>
               .
@@ -509,10 +546,10 @@ export function Home() {
           </TextReveal>
 
           <TextReveal delay={0.2}>
-            <p className="mb-12 text-xl leading-relaxed text-gray-300 md:text-2xl">
+            <p className="mb-12 text-xl leading-relaxed text-slate-300 md:text-2xl">
               We're obsessed with performance. That's why our filtering and
               scoring logic is written in{" "}
-              <span className="font-semibold text-orange-500">Rust</span>,
+              <span className="font-semibold text-indigo-400">Rust</span>,
               guaranteeing near-instantaneous response. The only bottleneck is
               macOS's Accessibility API itself. Everything else is pure speed.
             </p>
@@ -523,21 +560,21 @@ export function Home() {
               {
                 value: "<10ms",
                 label: "Average response time",
-                color: "orange",
+                color: "indigo",
               },
-              { value: "Rust", label: "Core engine language", color: "blue" },
-              { value: "Zero", label: "Mental overhead", color: "orange" },
+              { value: "Rust", label: "Core engine language", color: "violet" },
+              { value: "Zero", label: "Mental overhead", color: "indigo" },
             ].map((stat, i) => (
               <AnimatedCard
                 key={stat.value}
                 delay={i * 0.1}
-                className="p-6 rounded-xl border border-gray-800 bg-gray-900/50"
+                className="p-6 rounded-xl border border-slate-800 bg-slate-900/50"
               >
                 <motion.div
                   className={`text-4xl font-bold ${
-                    stat.color === "orange"
-                      ? "text-orange-500"
-                      : "text-blue-400"
+                    stat.color === "indigo"
+                      ? "text-indigo-400"
+                      : "text-violet-400"
                   } mb-2`}
                   initial={{ opacity: 0, scale: 0.5 }}
                   whileInView={{ opacity: 1, scale: 1 }}
@@ -550,7 +587,7 @@ export function Home() {
                 >
                   {stat.value}
                 </motion.div>
-                <div className="text-gray-400">{stat.label}</div>
+                <div className="text-slate-400">{stat.label}</div>
               </AnimatedCard>
             ))}
           </div>

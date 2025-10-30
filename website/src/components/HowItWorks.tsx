@@ -16,27 +16,27 @@ export function HowItWorks() {
       icon: Keyboard,
       title: "Press ⌘+K",
       description: "Activate Zaplr from anywhere with your custom keyboard shortcut. Works across all macOS applications.",
-      color: "orange",
-      gradient: "from-orange-500 to-orange-600",
+      color: "indigo",
+      gradient: "from-indigo-500 to-violet-600",
     },
     {
       icon: Search,
       title: "Type what you want",
       description: "Our intelligent fuzzy search instantly finds what you're looking for. No need for perfect spelling or exact matches.",
-      color: "cyan",
-      gradient: "from-cyan-400 to-cyan-600",
+      color: "violet",
+      gradient: "from-violet-400 to-purple-600",
     },
     {
       icon: Check,
       title: "Hit Enter, done",
       description: "That's it. Navigate anywhere without ever touching your mouse. Pure keyboard efficiency.",
-      color: "blue",
-      gradient: "from-blue-400 to-blue-600",
+      color: "indigo",
+      gradient: "from-indigo-600 to-violet-600",
     },
   ];
 
   return (
-    <AnimatedSection className="relative px-6 py-32 bg-gradient-to-b from-[#0a0a0a] via-[#0f0f0f] to-[#0a0a0a] overflow-hidden">
+    <AnimatedSection className="relative px-6 py-32 bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 overflow-hidden">
       {/* Background Pattern */}
       <div className="absolute inset-0 opacity-5">
         <div className="absolute inset-0" style={{
@@ -53,10 +53,10 @@ export function HowItWorks() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
           >
-            <h2 className="mb-6 text-5xl font-bold text-white md:text-6xl" style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}>
+            <h2 className="mb-6 text-5xl font-bold text-slate-50 md:text-6xl" style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}>
               How It Works
             </h2>
-            <p className="mx-auto max-w-2xl text-xl text-gray-400">
+            <p className="mx-auto max-w-2xl text-xl text-slate-400">
               Three steps to keyboard mastery. It's literally that simple.
             </p>
           </motion.div>
@@ -65,7 +65,7 @@ export function HowItWorks() {
         {/* Vertical Timeline */}
         <div className="relative">
           {/* Vertical Line */}
-          <div className="absolute left-1/2 top-0 bottom-0 w-0.5 bg-gradient-to-b from-orange-500 via-cyan-500 to-blue-500 opacity-20 -translate-x-1/2"></div>
+          <div className="absolute left-1/2 top-0 bottom-0 w-0.5 bg-gradient-to-b from-indigo-500 via-violet-500 to-purple-500 opacity-20 -translate-x-1/2"></div>
 
           {/* Steps */}
           <div className="space-y-32">
@@ -115,15 +115,15 @@ export function HowItWorks() {
                         whileHover={{ x: isEven ? -10 : 10 }}
                         transition={{ type: "spring", stiffness: 300 }}
                       >
-                        <div className="inline-flex items-center gap-2 px-3 py-1 mb-4 text-sm font-bold tracking-wider uppercase rounded-full bg-white/5 border border-white/10">
-                          <span className={`text-${step.color}-500`}>Step {index + 1}</span>
+                        <div className="inline-flex items-center gap-2 px-3 py-1 mb-4 text-sm font-bold tracking-wider uppercase rounded-full bg-slate-900/50 border border-slate-700/50">
+                          <span className={`text-${step.color}-400`}>Step {index + 1}</span>
                         </div>
 
-                        <h3 className="mb-4 text-4xl font-bold text-white" style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}>
+                        <h3 className="mb-4 text-4xl font-bold text-slate-50" style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}>
                           {step.title}
                         </h3>
 
-                        <p className="text-lg text-gray-400 leading-relaxed">
+                        <p className="text-lg text-slate-400 leading-relaxed">
                           {step.description}
                         </p>
                       </motion.div>
@@ -140,7 +140,7 @@ export function HowItWorks() {
                       animate={{ y: [0, 10, 0] }}
                       transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
                     >
-                      <ArrowDown className="w-6 h-6 text-gray-600" />
+                      <ArrowDown className="w-6 h-6 text-slate-600" />
                     </motion.div>
                   )}
                 </motion.div>
@@ -157,10 +157,10 @@ export function HowItWorks() {
           transition={{ delay: 0.8, duration: 0.6 }}
           className="mt-32 text-center"
         >
-          <div className="inline-block p-8 rounded-3xl border bg-white/5 border-white/10 backdrop-blur-sm">
-            <p className="text-2xl text-gray-300">
+          <div className="inline-block p-8 rounded-3xl border bg-slate-900/50 border-slate-700/50 backdrop-blur-sm">
+            <p className="text-2xl text-slate-300">
               Most users become productive in{" "}
-              <span className="font-bold text-orange-500">under 5 minutes</span>
+              <span className="font-bold text-indigo-400">under 5 minutes</span>
             </p>
           </div>
         </motion.div>

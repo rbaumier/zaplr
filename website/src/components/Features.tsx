@@ -9,7 +9,7 @@ export function Features() {
       title: "Fuzzy Search",
       description: "Type an approximation, we find it. Typos, reversed letters, missing characters - no problem.",
       video: "/records/fuzzy.mp4",
-      gradient: "from-orange-500 to-orange-600",
+      gradient: "from-indigo-500 to-violet-600",
       size: "large", // Takes 2 columns
     },
     {
@@ -17,7 +17,7 @@ export function Features() {
       title: "Spatial Navigation",
       description: "Move logically and intuitively through your interface with arrow keys.",
       video: "/records/spatial.mp4",
-      gradient: "from-cyan-400 to-cyan-600",
+      gradient: "from-indigo-400 to-indigo-600",
       size: "medium",
     },
     {
@@ -25,7 +25,7 @@ export function Features() {
       title: "Icon Recognition",
       description: "Descriptive labels appear on icons when you activate Zaplr.",
       video: "/records/icons.mp4",
-      gradient: "from-purple-500 to-pink-500",
+      gradient: "from-violet-500 to-purple-500",
       size: "medium",
     },
     {
@@ -33,7 +33,7 @@ export function Features() {
       title: "Zero Cognitive Load",
       description: "Stay in flow state. No visual scanning, no context switching, pure focus.",
       video: "/records/cognitive-load.mp4",
-      gradient: "from-blue-400 to-blue-600",
+      gradient: "from-indigo-600 to-violet-600",
       size: "large", // Takes 2 columns
     },
     {
@@ -41,17 +41,17 @@ export function Features() {
       title: "Lightning Fast",
       description: "Built in Rust with <10ms response time.",
       video: "/records/intuitive.mp4",
-      gradient: "from-amber-500 to-orange-600",
+      gradient: "from-violet-500 to-violet-600",
       size: "small",
     },
   ];
 
   return (
-    <AnimatedSection className="relative px-6 py-32 bg-gradient-to-b from-[#0a0a0a] via-[#0f0f0f] to-[#0a0a0a] overflow-hidden">
+    <AnimatedSection className="relative px-6 py-32 bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 overflow-hidden">
       {/* Background Glow */}
       <div className="absolute inset-0 opacity-20">
         <motion.div
-          className="absolute top-1/4 right-1/4 w-[500px] h-[500px] bg-orange-500/20 rounded-full blur-[120px]"
+          className="absolute top-1/4 right-1/4 w-[500px] h-[500px] bg-indigo-500/10 rounded-full blur-[120px]"
           animate={{
             x: [0, 100, 0],
             y: [0, 50, 0],
@@ -64,7 +64,7 @@ export function Features() {
           }}
         />
         <motion.div
-          className="absolute bottom-1/4 left-1/4 w-[400px] h-[400px] bg-cyan-500/20 rounded-full blur-[120px]"
+          className="absolute bottom-1/4 left-1/4 w-[400px] h-[400px] bg-violet-500/10 rounded-full blur-[120px]"
           animate={{
             x: [0, -80, 0],
             y: [0, -60, 0],
@@ -85,11 +85,11 @@ export function Features() {
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
-            className="mb-6 text-5xl font-bold text-white md:text-6xl"
+            className="mb-6 text-5xl font-bold text-slate-50 md:text-6xl"
             style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}
           >
             Superpowers for{" "}
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-orange-500 via-orange-400 to-orange-600">
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-violet-400 to-purple-400">
               Keyboard Warriors
             </span>
           </motion.h2>
@@ -98,7 +98,7 @@ export function Features() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ delay: 0.1 }}
-            className="mx-auto max-w-2xl text-xl text-gray-400"
+            className="mx-auto max-w-2xl text-xl text-slate-400"
           >
             Navigate macOS at the speed of thought with features designed for flow state
           </motion.p>
@@ -133,7 +133,7 @@ export function Features() {
                     stiffness: 300,
                     damping: 20,
                   }}
-                  className="relative h-full rounded-3xl overflow-hidden border-2 border-transparent bg-gradient-to-br from-gray-900/90 to-gray-800/90 backdrop-blur-xl"
+                  className="relative h-full rounded-3xl overflow-hidden border-2 border-transparent bg-gradient-to-br from-slate-900/90 to-slate-800/90 backdrop-blur-xl"
                   style={{
                     transformStyle: "preserve-3d",
                   }}
@@ -187,14 +187,14 @@ export function Features() {
 
                     {/* Title */}
                     <h3
-                      className="text-2xl font-bold text-white mb-2"
+                      className="text-2xl font-bold text-slate-50 mb-2"
                       style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}
                     >
                       {feature.title}
                     </h3>
 
                     {/* Description */}
-                    <p className="text-gray-300 leading-relaxed">
+                    <p className="text-slate-300 leading-relaxed">
                       {feature.description}
                     </p>
 
@@ -254,12 +254,12 @@ export function Features() {
               whileInView={{ opacity: 1, scale: 1 }}
               viewport={{ once: true }}
               transition={{ delay: 0.9 + i * 0.1 }}
-              className="p-6 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-sm text-center"
+              className="p-6 rounded-2xl bg-slate-900/50 border border-slate-800/50 backdrop-blur-sm text-center"
             >
-              <div className="text-3xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-orange-400 to-orange-600 mb-2">
+              <div className="text-3xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-violet-400 mb-2">
                 {stat.value}
               </div>
-              <div className="text-sm text-gray-400">{stat.label}</div>
+              <div className="text-sm text-slate-400">{stat.label}</div>
             </motion.div>
           ))}
         </motion.div>

@@ -50,17 +50,17 @@ export function FAQ() {
   };
 
   return (
-    <AnimatedSection className="px-6 py-32 bg-gradient-to-b from-[#0a0a0a] to-[#0f0f0f]">
+    <AnimatedSection className="px-6 py-32 bg-gradient-to-b from-slate-950 to-slate-900">
       <div className="mx-auto max-w-4xl">
         {/* Header */}
         <div className="mb-16 text-center">
           <TextReveal>
-            <h2 className="mb-4 text-4xl font-bold text-white md:text-5xl" style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}>
+            <h2 className="mb-4 text-4xl font-bold text-slate-50 md:text-5xl" style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}>
               Frequently Asked Questions
             </h2>
           </TextReveal>
           <TextReveal delay={0.2}>
-            <p className="mx-auto max-w-2xl text-xl text-gray-400">
+            <p className="mx-auto max-w-2xl text-xl text-slate-400">
               Everything you need to know about Zaplr
             </p>
           </TextReveal>
@@ -75,15 +75,15 @@ export function FAQ() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: index * 0.1, duration: 0.4 }}
-              className="overflow-hidden rounded-2xl border bg-gray-900/50 border-gray-800 backdrop-blur-sm grain group hover:border-gray-700 transition-all"
+              className="overflow-hidden rounded-2xl border bg-slate-900/50 border-slate-800 backdrop-blur-sm grain group hover:border-slate-700 transition-all"
             >
               {/* Question Button */}
               <button
                 onClick={() => toggleFAQ(index)}
-                className="flex gap-4 justify-between items-center p-6 w-full text-left transition-colors hover:bg-gray-800/30"
+                className="flex gap-4 justify-between items-center p-6 w-full text-left transition-colors hover:bg-slate-800/30"
                 aria-expanded={openIndex === index}
               >
-                <h3 className="text-lg font-semibold text-white md:text-xl" style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}>
+                <h3 className="text-lg font-semibold text-slate-50 md:text-xl" style={{ fontFamily: 'Satoshi, system-ui, sans-serif' }}>
                   {faq.question}
                 </h3>
                 <motion.div
@@ -91,7 +91,7 @@ export function FAQ() {
                   transition={{ type: "spring", stiffness: 250, damping: 20 }}
                   className="shrink-0"
                 >
-                  <ChevronDown className={`w-6 h-6 transition-colors ${openIndex === index ? 'text-orange-500' : 'text-gray-400'}`} />
+                  <ChevronDown className={`w-6 h-6 transition-colors ${openIndex === index ? 'text-indigo-400' : 'text-slate-400'}`} />
                 </motion.div>
               </button>
 
@@ -112,7 +112,7 @@ export function FAQ() {
                       animate={{ y: 0 }}
                       exit={{ y: -10 }}
                       transition={{ type: "spring", stiffness: 300, damping: 25 }}
-                      className="px-6 pb-6 text-gray-300 leading-relaxed"
+                      className="px-6 pb-6 text-slate-300 leading-relaxed"
                     >
                       {faq.answer}
                     </motion.div>
@@ -131,11 +131,11 @@ export function FAQ() {
           transition={{ delay: 0.8, duration: 0.6 }}
           className="mt-12 text-center"
         >
-          <p className="text-gray-400">
+          <p className="text-slate-400">
             Still have questions?{" "}
             <a
               href="mailto:support@zaplr.com"
-              className="font-semibold text-orange-500 underline transition-colors hover:text-orange-400"
+              className="font-semibold text-indigo-400 underline transition-colors hover:text-indigo-300"
             >
               Email us
             </a>{" "}

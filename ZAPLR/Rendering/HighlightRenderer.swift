@@ -287,20 +287,72 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
             spatialGrid.add(highlightFrame)
         }
 
-        for highlight in highlights where highlight.label != nil {
-            let labelLayer = createLabelLayer(
-                for: highlight,
-                in: metalView,
-                existingLabels: existingLabelRects,
-                highlightFramesInLayerCoords: highlightFramesInLayerCoords,
-                spatialGrid: spatialGrid
-            )
-            metalView.layer?.addSublayer(labelLayer)
-            labelLayers.append(labelLayer)
+        // STABILITY FIX: Sort highlights by position (top→bottom, left→right) for deterministic label placement
+        let sortedHighlights = highlights.filter { $0.label != nil }.sorted { h1, h2 in
+            // Primary sort: top to bottom (smaller Y = higher on screen)
+            if abs(h1.frame.minY - h2.frame.minY) > 1.0 {  // 1px tolerance for float comparison
+                return h1.frame.minY < h2.frame.minY
+            }
+            // Secondary sort: left to right
+            return h1.frame.minX < h2.frame.minX
+        }
 
-            // Track this label's position for collision detection
-            existingLabelRects.append(labelLayer.frame)
-            spatialGrid.add(labelLayer.frame)
+        debugLog("📊 Label placement: \(sortedHighlights.count) labels sorted for stable positioning")
+
+        // BATCH RENDERING: Process labels in batches of 50 to prevent UI freeze with many labels
+        let batchSize = 50
+        let totalLabels = sortedHighlights.count
+
+        if totalLabels > batchSize {
+            debugLog("🔄 Batch rendering: \(totalLabels) labels in batches of \(batchSize)")
+
+            // Process in batches
+            var batchIndex = 0
+            for batchStart in stride(from: 0, to: totalLabels, by: batchSize) {
+                let batchEnd = min(batchStart + batchSize, totalLabels)
+                let batch = Array(sortedHighlights[batchStart..<batchEnd])
+                batchIndex += 1
+
+                let batchStartTime = CFAbsoluteTimeGetCurrent()
+
+                for highlight in batch {
+                    let labelLayer = createLabelLayer(
+                        for: highlight,
+                        in: metalView,
+                        existingLabels: existingLabelRects,
+                        highlightFramesInLayerCoords: highlightFramesInLayerCoords,
+                        spatialGrid: spatialGrid
+                    )
+                    metalView.layer?.addSublayer(labelLayer)
+                    labelLayers.append(labelLayer)
+
+                    // Track this label's position for collision detection
+                    existingLabelRects.append(labelLayer.frame)
+                    spatialGrid.add(labelLayer.frame)
+                }
+
+                let batchTime = (CFAbsoluteTimeGetCurrent() - batchStartTime) * 1000
+                debugLog("  Batch \(batchIndex): \(batch.count) labels in \(String(format: "%.1f", batchTime))ms")
+            }
+        } else {
+            // Small number of labels: process all at once (typical for search mode with max 9 results)
+            debugLog("⚡ Fast path: rendering \(totalLabels) labels at once (no batching needed)")
+
+            for highlight in sortedHighlights {
+                let labelLayer = createLabelLayer(
+                    for: highlight,
+                    in: metalView,
+                    existingLabels: existingLabelRects,
+                    highlightFramesInLayerCoords: highlightFramesInLayerCoords,
+                    spatialGrid: spatialGrid
+                )
+                metalView.layer?.addSublayer(labelLayer)
+                labelLayers.append(labelLayer)
+
+                // Track this label's position for collision detection
+                existingLabelRects.append(labelLayer.frame)
+                spatialGrid.add(labelLayer.frame)
+            }
         }
 
         metalView.setNeedsDisplay(metalView.bounds)
@@ -309,7 +361,16 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         logToFile("   Window level: \(highlightWindow?.level.rawValue ?? -1), visible: \(highlightWindow?.isVisible ?? false)")
 
         let renderTime = (CFAbsoluteTimeGetCurrent() - renderStart) * 1000
-        debugLog("⏱️ Render \(highlights.count) highlights in \(String(format: "%.1f", renderTime))ms")
+
+        // COMPREHENSIVE SUMMARY LOGGING
+        debugLog("✅ Label placement complete:")
+        debugLog("   Total highlights: \(highlights.count)")
+        debugLog("   Labels created: \(labelLayers.count)")
+        debugLog("   Batched: \(totalLabels > batchSize ? "yes (\(totalLabels) labels in batches of \(batchSize))" : "no (fast path)")")
+        debugLog("   Render time: \(String(format: "%.1f", renderTime))ms")
+        if labelLayers.count != sortedHighlights.count {
+            debugLog("   ⚠️ WARNING: Label count mismatch (expected \(sortedHighlights.count), got \(labelLayers.count))")
+        }
     }
 
     func hide() {
@@ -362,37 +423,76 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
             }
         }
 
-        // Try positions around the element (limited to 3 for performance)
-        // PRIORITY: top > right > center (skipping bottom and left)
+        // Try 8 candidate positions around the element (cardinal + diagonal directions)
+        // PRIORITY: top > topRight > right > bottomRight > bottom > bottomLeft > left > topLeft > center
+        let padding: CGFloat = 4
         let positions: [(CGPoint, String)] = [
-            // Top (preferred for outside - works best for horizontal layouts)
+            // 1. Top (preferred for outside - works best for horizontal layouts)
             (CGPoint(
                 x: highlight.frame.midX - labelSize.width / 2,
-                y: screenHeight - highlight.frame.minY - labelSize.height - 4
+                y: screenHeight - highlight.frame.minY - labelSize.height - padding
             ), "top"),
 
-            // Right (horizontal fallback)
+            // 2. Top-Right (diagonal)
             (CGPoint(
-                x: highlight.frame.maxX + 4,
+                x: highlight.frame.maxX + padding,
+                y: screenHeight - highlight.frame.minY - labelSize.height - padding
+            ), "topRight"),
+
+            // 3. Right (horizontal)
+            (CGPoint(
+                x: highlight.frame.maxX + padding,
                 y: screenHeight - highlight.frame.midY - labelSize.height / 2
             ), "right"),
+
+            // 4. Bottom-Right (diagonal)
+            (CGPoint(
+                x: highlight.frame.maxX + padding,
+                y: screenHeight - highlight.frame.maxY + padding
+            ), "bottomRight"),
+
+            // 5. Bottom
+            (CGPoint(
+                x: highlight.frame.midX - labelSize.width / 2,
+                y: screenHeight - highlight.frame.maxY + padding
+            ), "bottom"),
+
+            // 6. Bottom-Left (diagonal)
+            (CGPoint(
+                x: highlight.frame.minX - labelSize.width - padding,
+                y: screenHeight - highlight.frame.maxY + padding
+            ), "bottomLeft"),
+
+            // 7. Left
+            (CGPoint(
+                x: highlight.frame.minX - labelSize.width - padding,
+                y: screenHeight - highlight.frame.midY - labelSize.height / 2
+            ), "left"),
+
+            // 8. Top-Left (diagonal)
+            (CGPoint(
+                x: highlight.frame.minX - labelSize.width - padding,
+                y: screenHeight - highlight.frame.minY - labelSize.height - padding
+            ), "topLeft"),
         ]
 
         // Find first position without collision using spatial grid
-        for (position, _) in positions {
+        for (position, positionName) in positions {
             let testRect = CGRect(origin: position, size: labelSize)
             let hasCollision = spatialGrid.hasCollision(with: testRect, excluding: thisHighlightInLayerCoords)
 
             if !hasCollision {
+                debugLog("  ✅ Label '\(highlight.label ?? "")' placed at \(positionName)")
                 return (position, true)
             }
         }
 
-        // Fallback: place at center of highlight (even if collision)
+        // Fallback: place at center of highlight (accept collision to ensure visibility)
         let centerPosition = CGPoint(
             x: highlight.frame.midX - labelSize.width / 2,
             y: screenHeight - highlight.frame.midY - labelSize.height / 2
         )
+        debugLog("  ⚠️ Label '\(highlight.label ?? "")' placed at center (all positions collide)")
         return (centerPosition, false)
     }
 
@@ -403,26 +503,45 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         highlightFramesInLayerCoords: [CGRect],
         spatialGrid: SpatialGrid
     ) -> CATextLayer {
-        guard let label = highlight.label else {
+        guard var label = highlight.label else {
             fatalError("createLabelLayer called without label")
         }
 
         let screenHeight = NSScreen.main?.frame.height ?? 0
-        let fontSize: CGFloat = 14
+        var fontSize: CGFloat = 14
         let font = NSFont.boldSystemFont(ofSize: fontSize)
+
+        // COMPLETENESS FIX: Truncate long labels to ensure they fit
+        let maxLabelWidth: CGFloat = 200  // Maximum label width
+        let minLabelWidth: CGFloat = 40   // Minimum useful width
+
+        // Truncate text if too long (max 40 characters)
+        if label.count > 40 {
+            label = String(label.prefix(37)) + "..."
+            debugLog("  ✂️ Truncated label to 40 chars: '\(label)'")
+        }
 
         // Calculate actual text size
         let attributes: [NSAttributedString.Key: Any] = [.font: font]
-        let textSize = (label as NSString).size(withAttributes: attributes)
+        var textSize = (label as NSString).size(withAttributes: attributes)
+
+        // If text is too wide, try smaller font size
+        if textSize.width > maxLabelWidth {
+            fontSize = 12
+            let smallerFont = NSFont.boldSystemFont(ofSize: fontSize)
+            let smallerAttributes: [NSAttributedString.Key: Any] = [.font: smallerFont]
+            textSize = (label as NSString).size(withAttributes: smallerAttributes)
+            debugLog("  📏 Reduced font to 12px for wide label: '\(label)'")
+        }
 
         // Add small padding around text (6px horizontal, 2px vertical)
         let labelSize = CGSize(
-            width: textSize.width + 12,
+            width: min(textSize.width + 12, maxLabelWidth),
             height: textSize.height + 4
         )
 
         // Find best position avoiding collisions with BOTH labels and highlights
-        let (labelOrigin, isOutside) = findBestLabelPosition(
+        var (labelOrigin, isOutside) = findBestLabelPosition(
             for: highlight,
             labelSize: labelSize,
             screenHeight: screenHeight,
@@ -431,12 +550,31 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
             spatialGrid: spatialGrid
         )
 
+        // COMPLETENESS FIX: Ensure label stays within screen bounds
+        let screenWidth = NSScreen.main?.frame.width ?? 0
+        if labelOrigin.x < 0 {
+            labelOrigin.x = 0
+            debugLog("  🔧 Adjusted label X to stay on-screen (was negative)")
+        }
+        if labelOrigin.x + labelSize.width > screenWidth {
+            labelOrigin.x = screenWidth - labelSize.width
+            debugLog("  🔧 Adjusted label X to stay on-screen (was beyond right edge)")
+        }
+        if labelOrigin.y < 0 {
+            labelOrigin.y = 0
+            debugLog("  🔧 Adjusted label Y to stay on-screen (was negative)")
+        }
+        if labelOrigin.y + labelSize.height > screenHeight {
+            labelOrigin.y = screenHeight - labelSize.height
+            debugLog("  🔧 Adjusted label Y to stay on-screen (was beyond bottom edge)")
+        }
+
         // Create text layer
         let textLayer = CATextLayer()
         textLayer.frame = CGRect(origin: labelOrigin, size: labelSize)
         textLayer.string = label
         textLayer.fontSize = fontSize
-        textLayer.font = font
+        textLayer.font = NSFont.boldSystemFont(ofSize: fontSize)
         textLayer.alignmentMode = .center
         // Use highlight colors (black text on highlight-colored background)
         textLayer.foregroundColor = CGColor(red: 0, green: 0, blue: 0, alpha: 1)

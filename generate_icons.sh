@@ -21,8 +21,11 @@ cat > "$TEMP_DIR/icon-colored.svg" <<'EOF'
   <g transform="translate(28, 20) scale(3.1)">
     <!-- Forme du haut -->
     <path d="M 0 0 L 14 0 L 14 9.333 L 9.333 9.333 L 9.333 4.667 L 0 4.667 Z" fill="white"/>
+    <rect x="0" y="4.667" width="9.333" height="1" fill="rgba(255,255,255,0.5)"/>
+    <rect x="9.333" y="9.333" width="4.667" height="1" fill="rgba(255,255,255,0.5)"/>
     <!-- Forme du bas -->
     <path d="M 0 9.333 L 4.667 9.333 L 4.667 14 L 14 14 L 14 18.667 L 0 18.667 Z" fill="white"/>
+    <rect x="0" y="18.667" width="14" height="1" fill="rgba(255,255,255,0.5)"/>
   </g>
 </svg>
 EOF

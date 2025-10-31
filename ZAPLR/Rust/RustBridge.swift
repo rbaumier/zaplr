@@ -230,6 +230,12 @@ struct LabelInputC {
 struct LabelPositionC {
     let x: Double
     let y: Double
+    let is_default_position: Bool
+}
+
+struct LabelPosition {
+    let point: CGPoint
+    let isDefaultPosition: Bool
 }
 
 @_silgen_name("zaplr_label_placer_create")
@@ -284,7 +290,7 @@ class RustLabelPlacer {
         }
     }
 
-    func computePositions() -> [CGPoint] {
+    func computePositions() -> [LabelPosition] {
         guard let placer = placer else { return [] }
 
         var count: Int = 0
@@ -292,10 +298,13 @@ class RustLabelPlacer {
             return []
         }
 
-        var result: [CGPoint] = []
+        var result: [LabelPosition] = []
         for i in 0..<count {
             let pos = positions[i]
-            result.append(CGPoint(x: pos.x, y: pos.y))
+            result.append(LabelPosition(
+                point: CGPoint(x: pos.x, y: pos.y),
+                isDefaultPosition: pos.is_default_position
+            ))
         }
 
         zaplr_label_positions_free(positions, count)

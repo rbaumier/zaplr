@@ -156,23 +156,26 @@ fn generate_html(
             </defs>
 "#);
 
-    // Ajouter les flèches reliant labels aux icônes
+    // Ajouter les flèches reliant labels aux icônes (sauf si position par défaut)
     for ((text, anchor_x, anchor_y, icon_w, icon_h, label_w, label_h), pos) in
         icons.iter().zip(positions.iter())
     {
-        // Centre de l'icône (coordonnées web)
-        let icon_center_x = *anchor_x;
-        let icon_center_y = screen_height - anchor_y;
+        // Ne créer la flèche que si le label n'est pas à sa position par défaut (centrée)
+        if !pos.is_default_position {
+            // Centre de l'icône (coordonnées web)
+            let icon_center_x = *anchor_x;
+            let icon_center_y = screen_height - anchor_y;
 
-        // Centre du label (coordonnées web)
-        let label_center_x = pos.x + label_w / 2.0;
-        let label_center_y = screen_height - (pos.y + label_h / 2.0);
+            // Centre du label (coordonnées web)
+            let label_center_x = pos.x + label_w / 2.0;
+            let label_center_y = screen_height - (pos.y + label_h / 2.0);
 
-        html.push_str(&format!(
-            r#"            <line class="arrow" x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" />
+            html.push_str(&format!(
+                r#"            <line class="arrow" x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" />
 "#,
-            label_center_x, label_center_y, icon_center_x, icon_center_y
-        ));
+                label_center_x, label_center_y, icon_center_x, icon_center_y
+            ));
+        }
     }
 
     html.push_str(r#"        </svg>

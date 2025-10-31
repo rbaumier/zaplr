@@ -103,6 +103,7 @@ pub struct LabelInput {
 pub struct LabelPosition {
     pub x: f64,
     pub y: f64,
+    pub is_default_position: bool,  // true si le label est au centre de l'icône
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -213,7 +214,7 @@ impl LabelPlacer {
         }).collect();
 
         // STEP 2: Greedy placement
-        let mut positions = vec![LabelPosition { x: 0.0, y: 0.0 }; self.labels.len()];
+        let mut positions = vec![LabelPosition { x: 0.0, y: 0.0, is_default_position: false }; self.labels.len()];
         let padding = 8.0; // Fixed padding as specified
         let c1 = 0.5; // Distance penalty coefficient
         let collision_margin = 2.0; // Espacement vertical de 2px entre labels
@@ -239,28 +240,28 @@ impl LabelPlacer {
             log_to_file(&format!("  Label #{} '{}': icon at ({:.1}, {:.1})",
                 sorted_index, label.text, label.anchor_x, label.anchor_y));
 
-            // STEP 1: Position par défaut = aligné à gauche, centré verticalement
-            let default_x = icon_rect.x;  // Bord gauche de l'icône
-            let default_y = label.anchor_y - label.label_height / 2.0;  // Centré verticalement
+            // STEP 1: Position par défaut = centre de l'icône
+            let centered_x = label.anchor_x - label.label_width / 2.0;  // Centré horizontalement
+            let centered_y = label.anchor_y - label.label_height / 2.0;  // Centré verticalement
 
-            // STEP 2: Vérifier collision avec position par défaut
+            // STEP 2: Vérifier collision avec position centrée
             let test_rect = Rect {
-                x: default_x,
-                y: default_y,
+                x: centered_x,
+                y: centered_y,
                 width: label.label_width,
                 height: label.label_height,
             };
 
             let has_label_collision = label_grid.has_collision(test_rect, collision_margin);
-            let in_bounds = default_x >= 0.0
-                && default_x + label.label_width <= self.screen_width
-                && default_y >= 0.0
-                && default_y + label.label_height <= self.screen_height;
+            let in_bounds = centered_x >= 0.0
+                && centered_x + label.label_width <= self.screen_width
+                && centered_y >= 0.0
+                && centered_y + label.label_height <= self.screen_height;
 
             let final_position = if !has_label_collision && in_bounds {
-                // Position par défaut fonctionne !
-                log_to_file(&format!("    ✅ Défaut (gauche, centré vertical): pas de collision at ({:.1}, {:.1})", default_x, default_y));
-                LabelPosition { x: default_x, y: default_y }
+                // Position centrée fonctionne ! Pas besoin de flèche
+                log_to_file(&format!("    ✅ Centré sur icône: pas de collision at ({:.1}, {:.1})", centered_x, centered_y));
+                LabelPosition { x: centered_x, y: centered_y, is_default_position: true }
             } else {
                 // STEP 3: Chercher décalage vertical minimal
                 log_to_file(&format!("    ⚠️  Collision détectée, recherche décalage vertical..."));
@@ -274,11 +275,11 @@ impl LabelPlacer {
                 // Phase 1: Chercher vers le haut jusqu'à 35px (accepter icône si trouvé)
                 for i in 1..=((max_offset_close / vertical_step) as i32) {
                     let offset = (i as f64) * vertical_step;
-                    let test_y_up = default_y - offset;
+                    let test_y_up = centered_y - offset;
 
                     if test_y_up >= 0.0 && test_y_up + label.label_height <= self.screen_height {
                         let test_rect_up = Rect {
-                            x: default_x,
+                            x: centered_x,
                             y: test_y_up,
                             width: label.label_width,
                             height: label.label_height,
@@ -287,13 +288,13 @@ impl LabelPlacer {
                             let overlaps_icon = overlaps_other_icon(&test_rect_up);
                             if !overlaps_icon {
                                 // Parfait ! Pas de collision avec labels ni icônes
-                                found_no_icon = Some(LabelPosition { x: default_x, y: test_y_up });
-                                log_to_file(&format!("    ✅ Décalage vertical haut: -{:.1}px → ({:.1}, {:.1}) [pas d'icône]", offset, default_x, test_y_up));
+                                found_no_icon = Some(LabelPosition { x: centered_x, y: test_y_up, is_default_position: false });
+                                log_to_file(&format!("    ✅ Décalage vertical haut: -{:.1}px → ({:.1}, {:.1}) [pas d'icône]", offset, centered_x, test_y_up));
                                 break;
                             } else if found_with_icon.is_none() {
                                 // Mémoriser comme fallback mais continuer à chercher
-                                found_with_icon = Some((LabelPosition { x: default_x, y: test_y_up }, offset));
-                                log_to_file(&format!("    ⚠️  Décalage vertical haut: -{:.1}px → ({:.1}, {:.1}) [sur icône, mémorisé, continue]", offset, default_x, test_y_up));
+                                found_with_icon = Some((LabelPosition { x: centered_x, y: test_y_up, is_default_position: false }, offset));
+                                log_to_file(&format!("    ⚠️  Décalage vertical haut: -{:.1}px → ({:.1}, {:.1}) [sur icône, mémorisé, continue]", offset, centered_x, test_y_up));
                                 // Continue à chercher une meilleure position sans icône
                             }
                         }
@@ -304,11 +305,11 @@ impl LabelPlacer {
                 if found_no_icon.is_none() {
                     for i in ((max_offset_close / vertical_step) as i32 + 1)..=((max_offset / vertical_step) as i32) {
                         let offset = (i as f64) * vertical_step;
-                        let test_y_up = default_y - offset;
+                        let test_y_up = centered_y - offset;
 
                         if test_y_up >= 0.0 && test_y_up + label.label_height <= self.screen_height {
                             let test_rect_up = Rect {
-                                x: default_x,
+                                x: centered_x,
                                 y: test_y_up,
                                 width: label.label_width,
                                 height: label.label_height,
@@ -316,8 +317,8 @@ impl LabelPlacer {
                             if !label_grid.has_collision(test_rect_up, collision_margin) {
                                 let overlaps_icon = overlaps_other_icon(&test_rect_up);
                                 if !overlaps_icon {
-                                    found_no_icon = Some(LabelPosition { x: default_x, y: test_y_up });
-                                    log_to_file(&format!("    ✅ Décalage vertical haut: -{:.1}px → ({:.1}, {:.1}) [pas d'icône, recherche étendue]", offset, default_x, test_y_up));
+                                    found_no_icon = Some(LabelPosition { x: centered_x, y: test_y_up, is_default_position: false });
+                                    log_to_file(&format!("    ✅ Décalage vertical haut: -{:.1}px → ({:.1}, {:.1}) [pas d'icône, recherche étendue]", offset, centered_x, test_y_up));
                                     break;
                                 }
                             }
@@ -329,7 +330,7 @@ impl LabelPlacer {
                 // Chercher seulement si on n'a pas encore trouvé une bonne position proche
                 let has_good_close_position = match &found_no_icon {
                     Some(pos) => {
-                        let dist = (pos.y - default_y).abs();
+                        let dist = (pos.y - centered_y).abs();
                         dist <= max_offset_close
                     }
                     None => false
@@ -338,11 +339,11 @@ impl LabelPlacer {
                 if !has_good_close_position {
                     for i in 1..=((max_offset / vertical_step) as i32) {
                         let offset = (i as f64) * vertical_step;
-                        let test_y_down = default_y + offset;
+                        let test_y_down = centered_y + offset;
 
                         if test_y_down >= 0.0 && test_y_down + label.label_height <= self.screen_height {
                             let test_rect_down = Rect {
-                                x: default_x,
+                                x: centered_x,
                                 y: test_y_down,
                                 width: label.label_width,
                                 height: label.label_height,
@@ -352,19 +353,19 @@ impl LabelPlacer {
                                 if !overlaps_icon {
                                     // Trouvé vers le bas sans icône !
                                     let current_best_dist = match &found_no_icon {
-                                        Some(pos) => (pos.y - default_y).abs(),
+                                        Some(pos) => (pos.y - centered_y).abs(),
                                         None => f64::MAX
                                     };
 
                                     if offset < current_best_dist {
                                         // Meilleur que ce qu'on a trouvé avant
-                                        found_no_icon = Some(LabelPosition { x: default_x, y: test_y_down });
-                                        log_to_file(&format!("    ✅ Décalage vertical bas: +{:.1}px → ({:.1}, {:.1}) [pas d'icône, mieux que précédent]", offset, default_x, test_y_down));
+                                        found_no_icon = Some(LabelPosition { x: centered_x, y: test_y_down, is_default_position: false });
+                                        log_to_file(&format!("    ✅ Décalage vertical bas: +{:.1}px → ({:.1}, {:.1}) [pas d'icône, mieux que précédent]", offset, centered_x, test_y_down));
                                         break;
                                     }
                                 } else if found_with_icon.is_none() {
-                                    found_with_icon = Some((LabelPosition { x: default_x, y: test_y_down }, offset));
-                                    log_to_file(&format!("    ⚠️  Décalage vertical bas: +{:.1}px → ({:.1}, {:.1}) [sur icône]", offset, default_x, test_y_down));
+                                    found_with_icon = Some((LabelPosition { x: centered_x, y: test_y_down, is_default_position: false }, offset));
+                                    log_to_file(&format!("    ⚠️  Décalage vertical bas: +{:.1}px → ({:.1}, {:.1}) [sur icône]", offset, centered_x, test_y_down));
                                 }
                             }
                         }
@@ -377,7 +378,7 @@ impl LabelPlacer {
                 let final_choice = match (found_no_icon, found_with_icon) {
                     (Some(pos_no_icon), Some((pos_with_icon, offset_with_icon))) => {
                         // On a trouvé les deux options : comparer les distances
-                        let dist_no_icon = (pos_no_icon.y - default_y).abs();
+                        let dist_no_icon = (pos_no_icon.y - centered_y).abs();
 
                         if dist_no_icon <= max_acceptable_distance {
                             // Position sans icône est raisonnable, utiliser
@@ -399,7 +400,7 @@ impl LabelPlacer {
                         }
                     }
                     (Some(pos), None) => {
-                        let dist = (pos.y - default_y).abs();
+                        let dist = (pos.y - centered_y).abs();
                         log_to_file(&format!("    ✅ Utilise position sans icône ({:.1}px)", dist));
                         pos
                     }
@@ -408,8 +409,8 @@ impl LabelPlacer {
                         pos
                     }
                     (None, None) => {
-                        log_to_file(&format!("    ⚠️  FALLBACK: utilise position par défaut malgré collision"));
-                        LabelPosition { x: default_x, y: default_y }
+                        log_to_file(&format!("    ⚠️  FALLBACK: utilise position centrée malgré collision"));
+                        LabelPosition { x: centered_x, y: centered_y, is_default_position: true }
                     }
                 };
 
@@ -456,34 +457,42 @@ impl LabelPlacer {
                     Direction::North => LabelPosition {
                         x: label.anchor_x - label.label_width / 2.0,
                         y: icon_rect.y - label.label_height - padding,
+                        is_default_position: false,
                     },
                     Direction::NorthEast => LabelPosition {
                         x: icon_rect.x + icon_rect.width + padding,
                         y: icon_rect.y - label.label_height - padding,
+                        is_default_position: false,
                     },
                     Direction::East => LabelPosition {
                         x: icon_rect.x + icon_rect.width + padding,
                         y: label.anchor_y - label.label_height / 2.0,
+                        is_default_position: false,
                     },
                     Direction::SouthEast => LabelPosition {
                         x: icon_rect.x + icon_rect.width + padding,
                         y: icon_rect.y + icon_rect.height + padding,
+                        is_default_position: false,
                     },
                     Direction::South => LabelPosition {
                         x: label.anchor_x - label.label_width / 2.0,
                         y: icon_rect.y + icon_rect.height + padding,
+                        is_default_position: false,
                     },
                     Direction::SouthWest => LabelPosition {
                         x: icon_rect.x - label.label_width - padding,
                         y: icon_rect.y + icon_rect.height + padding,
+                        is_default_position: false,
                     },
                     Direction::West => LabelPosition {
                         x: icon_rect.x - label.label_width - padding,
                         y: label.anchor_y - label.label_height / 2.0,
+                        is_default_position: false,
                     },
                     Direction::NorthWest => LabelPosition {
                         x: icon_rect.x - label.label_width - padding,
                         y: icon_rect.y - label.label_height - padding,
+                        is_default_position: false,
                     },
                 };
                 (direction, position)

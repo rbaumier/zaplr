@@ -307,15 +307,17 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
 
             let labelLayer = createLabelLayer(
                 for: highlight,
-                at: position,
+                at: position.point,
                 size: labelSize,
                 screenHeight: screenHeight
             )
 
-            // Add arrow pointing to icon
-            let arrowLayer = createArrowLayer(from: labelLayer.frame, to: highlight, screenHeight: screenHeight)
-            metalView.layer?.addSublayer(arrowLayer)
-            labelLayers.append(arrowLayer)
+            // Add arrow pointing to icon (only if not at default position)
+            if !position.isDefaultPosition {
+                let arrowLayer = createArrowLayer(from: labelLayer.frame, to: highlight, screenHeight: screenHeight)
+                metalView.layer?.addSublayer(arrowLayer)
+                labelLayers.append(arrowLayer)
+            }
 
             metalView.layer?.addSublayer(labelLayer)
             labelLayers.append(labelLayer)

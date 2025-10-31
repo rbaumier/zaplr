@@ -181,6 +181,7 @@ pub struct LabelInputC {
 pub struct LabelPositionC {
     pub x: f64,
     pub y: f64,
+    pub is_default_position: bool,
 }
 
 #[no_mangle]
@@ -236,7 +237,7 @@ pub extern "C" fn zaplr_label_placer_compute(
 
         let c_positions: Vec<LabelPositionC> = positions
             .into_iter()
-            .map(|p| LabelPositionC { x: p.x, y: p.y })
+            .map(|p| LabelPositionC { x: p.x, y: p.y, is_default_position: p.is_default_position })
             .collect();
 
         let ptr = Box::into_raw(c_positions.into_boxed_slice()) as *mut LabelPositionC;

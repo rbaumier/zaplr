@@ -12,7 +12,6 @@ import {
   Twitter,
   Zap
 } from "lucide";
-import { animate, inView } from "motion";
 
 // Initialize Lucide icons (only the ones we use)
 createIcons({
@@ -140,39 +139,26 @@ faqButtons.forEach((button, index) => {
   });
 });
 
-// Animations with Motion
+// Scroll reveal animations with Intersection Observer
 const animateElements = document.querySelectorAll("[data-animate]");
 
+const animateObserver = new IntersectionObserver(
+  (entries) => {
+    entries.forEach((entry) => {
+      if (entry.isIntersecting) {
+        const delay = parseFloat(entry.target.getAttribute("data-delay") || "0");
+        setTimeout(() => {
+          entry.target.classList.add("animate");
+        }, delay * 1000);
+        animateObserver.unobserve(entry.target);
+      }
+    });
+  },
+  { threshold: 0.3 }
+);
+
 animateElements.forEach((el) => {
-  const animType = el.getAttribute("data-animate");
-  const delay = parseFloat(el.getAttribute("data-delay") || "0");
-
-  if (animType === "fade-up") {
-    (el as HTMLElement).style.opacity = "0";
-    (el as HTMLElement).style.transform = "translateY(20px)";
-
-    inView(
-      el as HTMLElement,
-      () => {
-        animate(
-          el as HTMLElement,
-          { opacity: 1, y: 0 },
-          { duration: 0.6, delay }
-        );
-      },
-      { amount: 0.3 }
-    );
-  } else if (animType === "fade-in") {
-    (el as HTMLElement).style.opacity = "0";
-
-    inView(
-      el as HTMLElement,
-      () => {
-        animate(el as HTMLElement, { opacity: 1 }, { duration: 0.6, delay });
-      },
-      { amount: 0.3 }
-    );
-  }
+  animateObserver.observe(el);
 });
 
 // Header fade-in animation
@@ -180,23 +166,16 @@ const header = document.getElementById("header");
 if (header) {
   header.style.opacity = "0";
   header.style.transform = "translate(-50%, -20px)";
+  header.style.transition = "opacity 0.6s ease-out, transform 0.6s ease-out";
 
-  animate(
-    header,
-    {
-      opacity: 1,
-      y: 0,
-    },
-    { duration: 0.6 }
-  );
+  setTimeout(() => {
+    header.style.opacity = "1";
+    header.style.transform = "translate(-50%, 0)";
+  }, 50);
 }
 
 // Play icon pulse animation
 const playIcon = document.getElementById("play-icon");
 if (playIcon) {
-  animate(
-    playIcon,
-    { scale: [1, 1.05, 1] },
-    { duration: 3, repeat: Infinity, easing: "ease-in-out" }
-  );
+  playIcon.classList.add("pulse-animate");
 }

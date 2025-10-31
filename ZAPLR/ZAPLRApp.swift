@@ -127,6 +127,15 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             return self?.handleKeyEvent(event) ?? event
         }
 
+        // Setup mouse event monitor - hide overlay on any mouse activity
+        NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel, .swipe]) { [weak self] _ in
+            guard let self = self else { return }
+            if self.overlayController.isVisible {
+                debugLog("🖱️ Mouse event detected - hiding overlay")
+                self.overlayController.hide()
+            }
+        }
+
         // Check license status on app launch
         Task { [weak self] in
             self?.licenseStatus = await LicenseManager.shared.checkLicenseStatus()

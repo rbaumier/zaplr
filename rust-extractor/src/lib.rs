@@ -2,6 +2,7 @@ mod ax_bindings;
 mod ax_objc;
 mod extractor;
 mod fuzzy_matcher;
+pub mod label_placement;
 
 use extractor::{extract_elements, print_metrics};
 use std::os::raw::c_char;
@@ -152,5 +153,113 @@ pub extern "C" fn zaplr_free_result(result: *mut ExtractionResult) {
         if !result.error_message.is_null() {
             let _ = CString::from_raw(result.error_message as *mut c_char);
         }
+    }
+}
+
+// ============================================================================
+// Label Placement FFI
+// ============================================================================
+
+use label_placement::{LabelPlacer, LabelInput, LabelPosition};
+
+/// Opaque pointer to LabelPlacer
+pub enum LabelPlacerOpaque {}
+
+#[repr(C)]
+pub struct LabelInputC {
+    pub anchor_x: f64,
+    pub anchor_y: f64,
+    pub icon_width: f64,
+    pub icon_height: f64,
+    pub label_width: f64,
+    pub label_height: f64,
+    pub text_ptr: *const u8,
+    pub text_len: usize,
+}
+
+#[repr(C)]
+pub struct LabelPositionC {
+    pub x: f64,
+    pub y: f64,
+}
+
+#[no_mangle]
+pub extern "C" fn zaplr_label_placer_create(screen_width: f64, screen_height: f64) -> *mut LabelPlacerOpaque {
+    let placer = Box::new(LabelPlacer::new(screen_width, screen_height));
+    Box::into_raw(placer) as *mut LabelPlacerOpaque
+}
+
+#[no_mangle]
+pub extern "C" fn zaplr_label_placer_add(placer_ptr: *mut LabelPlacerOpaque, label: LabelInputC) {
+    if placer_ptr.is_null() {
+        return;
+    }
+
+    unsafe {
+        let placer = &mut *(placer_ptr as *mut LabelPlacer);
+
+        let text = if label.text_ptr.is_null() {
+            String::new()
+        } else {
+            let slice = std::slice::from_raw_parts(label.text_ptr, label.text_len);
+            String::from_utf8_lossy(slice).to_string()
+        };
+
+        placer.add_label(LabelInput {
+            anchor_x: label.anchor_x,
+            anchor_y: label.anchor_y,
+            icon_width: label.icon_width,
+            icon_height: label.icon_height,
+            label_width: label.label_width,
+            label_height: label.label_height,
+            text,
+        });
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn zaplr_label_placer_compute(
+    placer_ptr: *mut LabelPlacerOpaque,
+    out_count: *mut usize
+) -> *mut LabelPositionC {
+    if placer_ptr.is_null() || out_count.is_null() {
+        return std::ptr::null_mut();
+    }
+
+    unsafe {
+        let placer = &mut *(placer_ptr as *mut LabelPlacer);
+        let positions = placer.compute_positions();
+
+        unsafe {
+            *out_count = positions.len();
+        }
+
+        let c_positions: Vec<LabelPositionC> = positions
+            .into_iter()
+            .map(|p| LabelPositionC { x: p.x, y: p.y })
+            .collect();
+
+        let ptr = Box::into_raw(c_positions.into_boxed_slice()) as *mut LabelPositionC;
+        ptr
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn zaplr_label_placer_free(placer_ptr: *mut LabelPlacerOpaque) {
+    if placer_ptr.is_null() {
+        return;
+    }
+    unsafe {
+        let _ = Box::from_raw(placer_ptr as *mut LabelPlacer);
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn zaplr_label_positions_free(positions: *mut LabelPositionC, count: usize) {
+    if positions.is_null() {
+        return;
+    }
+    unsafe {
+        let _ = Vec::from_raw_parts(positions, count, count);
     }
 }

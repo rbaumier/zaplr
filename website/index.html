@@ -69,8 +69,377 @@
     }
     </script>
   </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+  <body class="min-h-screen bg-slate-925">
+    <!-- Header Navigation -->
+    <header class="fixed top-8 left-1/2 -translate-x-1/2 z-50" id="header">
+      <nav class="flex items-center gap-1 bg-white/[0.02] backdrop-blur-sm ring-1 ring-white/10 px-2 py-2">
+        <button data-scroll-to="top" class="px-3 py-2 transition-colors hover:bg-white/5" id="nav-top">
+          <svg width="14" height="19" viewBox="0 0 14 19" xmlns="http://www.w3.org/2000/svg" class="inline-block" aria-label="Zaplr Logo" role="img">
+            <title>Zaplr Logo</title>
+            <rect x="0" y="0" width="14" height="18.667" fill="black"/>
+            <g><rect x="0" y="0" width="4.667" height="4.667" fill="white"/><rect x="0" y="4.667" width="4.667" height="2" fill="#9ca3af" opacity="1"/></g>
+            <g><rect x="4.667" y="0" width="4.667" height="4.667" fill="white"/><rect x="4.667" y="4.667" width="4.667" height="2" fill="#9ca3af" opacity="1"/></g>
+            <g><rect x="9.333" y="0" width="4.667" height="4.667" fill="white"/><rect x="9.333" y="4.667" width="4.667" height="2" fill="#9ca3af" opacity="1"/></g>
+            <g><rect x="9.333" y="4.667" width="4.667" height="4.667" fill="white"/><rect x="9.333" y="9.333" width="4.667" height="2" fill="#9ca3af" opacity="1"/></g>
+            <g><rect x="0" y="9.333" width="4.667" height="4.667" fill="white"/><rect x="0" y="14" width="4.667" height="2" fill="#9ca3af" opacity="1"/></g>
+            <g><rect x="0" y="14" width="4.667" height="4.667" fill="white"/><rect x="0" y="18.667" width="4.667" height="2" fill="#9ca3af" opacity="1"/></g>
+            <g><rect x="4.667" y="14" width="4.667" height="4.667" fill="white"/><rect x="4.667" y="18.667" width="4.667" height="2" fill="#9ca3af" opacity="1"/></g>
+            <g><rect x="9.333" y="14" width="4.667" height="4.667" fill="white"/><rect x="9.333" y="18.667" width="4.667" height="2" fill="#9ca3af" opacity="1"/></g>
+            <rect x="0" y="18.667" width="14" height="2" fill="#9ca3af" opacity="1"/>
+          </svg>
+        </button>
+        <button data-scroll-to="features" class="px-4 py-2 text-sm font-semibold transition-colors text-gray-400 hover:text-white hover:bg-white/5" id="nav-features">Features</button>
+        <button data-scroll-to="pricing" class="px-4 py-2 text-sm font-semibold transition-colors text-gray-400 hover:text-white hover:bg-white/5" id="nav-pricing">Pricing</button>
+        <button data-scroll-to="faq" class="px-4 py-2 text-sm font-semibold transition-colors text-gray-400 hover:text-white hover:bg-white/5" id="nav-faq">FAQ</button>
+      </nav>
+    </header>
+
+    <!-- Hero Section -->
+    <div id="top" class="relative isolate overflow-hidden bg-slate-925">
+      <!-- Dashed Grid Background -->
+      <div class="absolute inset-0 z-0 pointer-events-none" style="
+        background-image:
+          linear-gradient(to right, rgba(165, 180, 252, 0.3) 1px, transparent 1px),
+          linear-gradient(to bottom, rgba(165, 180, 252, 0.3) 1px, transparent 1px);
+        background-size: 40px 40px;
+        background-position: 0 0, 0 0;
+        mask-image:
+          repeating-linear-gradient(to right, black 0px, black 3px, transparent 3px, transparent 8px),
+          repeating-linear-gradient(to bottom, black 0px, black 3px, transparent 3px, transparent 8px),
+          radial-gradient(ellipse 80% 80% at 100% 0%, #000 50%, transparent 90%);
+        -webkit-mask-image:
+          repeating-linear-gradient(to right, black 0px, black 3px, transparent 3px, transparent 8px),
+          repeating-linear-gradient(to bottom, black 0px, black 3px, transparent 3px, transparent 8px),
+          radial-gradient(ellipse 80% 80% at 100% 0%, #000 50%, transparent 90%);
+        mask-composite: intersect;
+        -webkit-mask-composite: source-in;
+      "></div>
+
+      <div class="mx-auto max-w-7xl px-6 pt-24 pb-32 sm:pt-32 lg:px-8 lg:pt-40 lg:pb-48">
+        <div class="mx-auto max-w-4xl text-center">
+          <h1 class="mt-8 text-5xl font-bold tracking-tight text-white sm:text-6xl" style="letter-spacing: -0.03em" data-animate="fade-up">
+            Navigate macOS at the<br />Speed of Thought
+          </h1>
+
+          <p class="mx-auto mt-6 max-w-2xl text-lg text-gray-400" data-animate="fade-up" data-delay="0.1">
+            Stop reaching for your mouse. Navigate any macOS app instantly with keyboard superpowers.
+          </p>
+
+          <div class="mt-10 flex items-center justify-center gap-x-6" data-animate="fade-up" data-delay="0.2">
+            <a
+              href="https://buy.polar.sh/polar_cl_FGpXAKU9cWL9suVKwA4Tvl3VnpiZY76RfWegY4Ru7mW"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex items-center gap-2 bg-white px-3 py-2 text-sm font-semibold text-black hover:bg-gray-200 transition-all duration-150 border-b-[3px] border-gray-400 active:border-b-0 active:translate-y-[3px] active:pb-[calc(0.5rem+3px)]"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" class="w-4 h-4">
+                <path fill="currentColor" d="M12.665 15.358c-.905.844-1.893.711-2.843.311-1.006-.409-1.93-.427-2.991 0-1.33.551-2.03.391-2.825-.31C-.498 10.886.166 4.078 5.28 3.83c1.246.062 2.114.657 2.843.71 1.09-.213 2.133-.826 3.296-.746 1.393.107 2.446.64 3.138 1.6-2.88 1.662-2.197 5.315.443 6.337-.526 1.333-1.21 2.657-2.345 3.635zM8.03 3.778C7.892 1.794 9.563.16 11.483 0c.268 2.293-2.16 4-3.452 3.777"></path>
+              </svg>
+              Download for Mac
+            </a>
+          </div>
+
+          <div class="mt-4 text-sm text-gray-500" data-animate="fade-in" data-delay="0.3">
+            macOS 13.0+ • 15-day free trial
+          </div>
+        </div>
+
+        <!-- Video Mockup -->
+        <div class="mx-auto mt-16 max-w-5xl sm:mt-24" data-animate="fade-up" data-delay="0.4">
+          <div class="relative bg-white/[0.02] p-2 ring-1 ring-white/10 backdrop-blur-sm">
+            <div class="aspect-[16/10] w-full overflow-hidden bg-slate-925/50 ring-1 ring-white/5">
+              <div class="flex items-center justify-center h-full">
+                <div class="text-center space-y-6">
+                  <div class="mx-auto w-20 h-20 bg-white/5 ring-1 ring-white/10 flex items-center justify-center backdrop-blur-sm" id="play-icon">
+                    <svg class="w-10 h-10 text-white/80" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/>
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                  </div>
+                  <div class="text-sm font-medium text-gray-400">Watch Demo</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Features Section -->
+    <div id="features" class="bg-slate-925 py-24 sm:py-32 border-b border-white/5">
+      <div class="mx-auto max-w-2xl px-6 lg:max-w-7xl lg:px-8">
+        <div class="text-center" data-animate="fade-up">
+          <h2 class="text-xl font-semibold text-white">Built for Speed</h2>
+          <p class="text-xl text-gray-400">Everything you need to navigate at ludicrous speed</p>
+        </div>
+
+        <div class="mt-16 grid grid-cols-1 gap-4 sm:mt-20 lg:grid-cols-6 lg:grid-rows-2">
+          <!-- Fuzzy Search -->
+          <div class="group lg:col-span-4" data-animate="fade-up" data-delay="0.1">
+            <div class="relative h-full overflow-hidden bg-white/[0.02] p-8 ring-1 ring-indigo-400/30 backdrop-blur-sm transition-all duration-300 hover:ring-indigo-400/40">
+              <div class="relative inline-flex bg-indigo-500/10 p-3 ring-1 ring-inset ring-indigo-500/20">
+                <i data-lucide="search" class="h-6 w-6 text-indigo-400"></i>
+              </div>
+              <h3 class="relative mt-6 text-sm font-semibold text-white">Fuzzy Search</h3>
+              <p class="relative text-sm text-gray-400">Type approximations, reversed letters, missing characters - no problem. Our intelligent algorithm instantly finds what you're looking for.</p>
+            </div>
+          </div>
+
+          <!-- Spatial Navigation -->
+          <div class="group lg:col-span-2" data-animate="fade-up" data-delay="0.2">
+            <div class="relative h-full overflow-hidden bg-white/[0.02] p-8 ring-1 ring-violet-400/30 backdrop-blur-sm transition-all duration-300 hover:ring-violet-400/40">
+              <div class="relative inline-flex bg-violet-500/10 p-3 ring-1 ring-inset ring-violet-500/20">
+                <i data-lucide="navigation" class="h-6 w-6 text-violet-400"></i>
+              </div>
+              <h3 class="relative mt-6 text-sm font-semibold text-white">Spatial Navigation</h3>
+              <p class="relative text-sm text-gray-400">Arrow keys for intuitive, logical movement through any interface.</p>
+            </div>
+          </div>
+
+          <!-- Icon Recognition -->
+          <div class="group lg:col-span-2" data-animate="fade-up" data-delay="0.3">
+            <div class="relative h-full overflow-hidden bg-white/[0.02] p-8 ring-1 ring-purple-400/30 backdrop-blur-sm transition-all duration-300 hover:ring-purple-400/40">
+              <div class="relative inline-flex bg-purple-500/10 p-3 ring-1 ring-inset ring-purple-500/20">
+                <i data-lucide="eye" class="h-6 w-6 text-purple-400"></i>
+              </div>
+              <h3 class="relative mt-6 text-sm font-semibold text-white">Icon Recognition</h3>
+              <p class="relative text-sm text-gray-400">Descriptive labels appear automatically. No more guessing.</p>
+            </div>
+          </div>
+
+          <!-- Performance -->
+          <div class="group lg:col-span-4" data-animate="fade-up" data-delay="0.4">
+            <div class="relative h-full overflow-hidden bg-white/[0.02] p-8 ring-1 ring-indigo-400/30 backdrop-blur-sm transition-all duration-300 hover:ring-indigo-400/40">
+              <div class="relative inline-flex bg-indigo-500/10 p-3 ring-1 ring-inset ring-indigo-500/20">
+                <i data-lucide="zap" class="h-6 w-6 text-indigo-400"></i>
+              </div>
+              <h3 class="relative mt-6 text-sm font-semibold text-white">Lightning Performance</h3>
+              <p class="relative text-sm text-gray-400">Core engine written in Rust. Sub-10ms response time. Under 50MB memory. Zero CPU when idle.</p>
+              <div class="relative mt-8 grid grid-cols-3 gap-8">
+                <div class="text-center">
+                  <div class="text-2xl font-bold text-white">&lt;10ms</div>
+                  <div class="mt-1 text-xs text-gray-500">Response Time</div>
+                </div>
+                <div class="text-center">
+                  <div class="text-2xl font-bold text-white">Rust</div>
+                  <div class="mt-1 text-xs text-gray-500">Core Engine</div>
+                </div>
+                <div class="text-center">
+                  <div class="text-2xl font-bold text-white">50MB</div>
+                  <div class="mt-1 text-xs text-gray-500">Memory</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- How It Works -->
+    <div class="bg-slate-925 py-24 sm:py-32 border-b border-white/5">
+      <div class="mx-auto max-w-7xl px-6 lg:px-8">
+        <div class="text-center" data-animate="fade-up">
+          <h2 class="text-xl font-semibold text-white">Three Simple Steps</h2>
+          <p class="text-xl text-gray-400">Keyboard mastery in minutes</p>
+        </div>
+
+        <div class="mx-auto mt-16 grid max-w-5xl grid-cols-1 gap-8 sm:grid-cols-3">
+          <div class="text-center" data-animate="fade-up" data-delay="0">
+            <div class="mx-auto inline-flex bg-white/5 p-4 ring-1 ring-white/10">
+              <i data-lucide="keyboard" class="h-6 w-6 text-gray-400"></i>
+            </div>
+            <h3 class="mt-6 text-sm font-semibold text-white">Press ⌥+Z</h3>
+            <p class="text-sm text-gray-400">Activate anywhere with a simple shortcut</p>
+          </div>
+          <div class="text-center" data-animate="fade-up" data-delay="0.1">
+            <div class="mx-auto inline-flex bg-white/5 p-4 ring-1 ring-white/10">
+              <i data-lucide="target" class="h-6 w-6 text-gray-400"></i>
+            </div>
+            <h3 class="mt-6 text-sm font-semibold text-white">Type what you want</h3>
+            <p class="text-sm text-gray-400">Fuzzy search finds it, typos and all</p>
+          </div>
+          <div class="text-center" data-animate="fade-up" data-delay="0.2">
+            <div class="mx-auto inline-flex bg-white/5 p-4 ring-1 ring-white/10">
+              <i data-lucide="zap" class="h-6 w-6 text-gray-400"></i>
+            </div>
+            <h3 class="mt-6 text-sm font-semibold text-white">Hit Enter</h3>
+            <p class="text-sm text-gray-400">Navigate instantly, never touch your mouse</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pricing -->
+    <div id="pricing" class="bg-slate-925 py-24 sm:py-32 border-b border-white/5">
+      <div class="mx-auto max-w-7xl px-6 lg:px-8">
+        <div class="mx-auto max-w-2xl text-center" data-animate="fade-up">
+          <h2 class="text-xl font-semibold text-white">Simple Pricing</h2>
+          <p class="text-xl text-gray-400">One price. Lifetime access. No subscription.</p>
+        </div>
+
+        <div class="mx-auto mt-16 max-w-md bg-white/[0.02] p-8 ring-1 ring-white/10 backdrop-blur-sm" data-animate="fade-up" data-delay="0.2">
+          <div class="relative">
+            <div class="flex items-baseline gap-x-2">
+              <span class="text-5xl font-bold tracking-tight text-white">$29<sup class="text-xl -top-4">99</sup></span>
+            </div>
+
+            <ul class="mt-8 space-y-3">
+              <li class="flex items-center gap-x-3 text-sm text-gray-300">
+                <i data-lucide="check" class="h-5 w-5 flex-none text-indigo-400"></i>
+                Lifetime license with all updates
+              </li>
+              <li class="flex items-center gap-x-3 text-sm text-gray-300">
+                <i data-lucide="check" class="h-5 w-5 flex-none text-indigo-400"></i>
+                Works on all your Macs
+              </li>
+              <li class="flex items-center gap-x-3 text-sm text-gray-300">
+                <i data-lucide="check" class="h-5 w-5 flex-none text-indigo-400"></i>
+                15-day free trial
+              </li>
+              <li class="flex items-center gap-x-3 text-sm text-gray-300">
+                <i data-lucide="check" class="h-5 w-5 flex-none text-indigo-400"></i>
+                30-day money-back guarantee
+              </li>
+              <li class="flex items-center gap-x-3 text-sm text-gray-300">
+                <i data-lucide="check" class="h-5 w-5 flex-none text-indigo-400"></i>
+                Priority email support
+              </li>
+            </ul>
+
+            <a
+              href="https://buy.polar.sh/polar_cl_FGpXAKU9cWL9suVKwA4Tvl3VnpiZY76RfWegY4Ru7mW"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="mt-8 flex items-center justify-center gap-2 w-full bg-white px-3 py-2 pb-1 text-sm font-semibold text-black hover:bg-gray-100 transition-all border-b-4 border-gray-300 active:border-b-0 active:pb-2"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" class="w-4 h-4">
+                <path fill="currentColor" d="M12.665 15.358c-.905.844-1.893.711-2.843.311-1.006-.409-1.93-.427-2.991 0-1.33.551-2.03.391-2.825-.31C-.498 10.886.166 4.078 5.28 3.83c1.246.062 2.114.657 2.843.71 1.09-.213 2.133-.826 3.296-.746 1.393.107 2.446.64 3.138 1.6-2.88 1.662-2.197 5.315.443 6.337-.526 1.333-1.21 2.657-2.345 3.635zM8.03 3.778C7.892 1.794 9.563.16 11.483 0c.268 2.293-2.16 4-3.452 3.777"></path>
+              </svg>
+              Download for Mac
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- FAQ -->
+    <div id="faq" class="bg-slate-925 py-24 sm:py-32 border-b border-white/5">
+      <div class="mx-auto max-w-4xl px-6 lg:px-8">
+        <div class="text-center" data-animate="fade-up">
+          <h2 class="text-xl font-semibold text-white">Questions?</h2>
+          <p class="text-xl text-gray-400">Everything you need to know</p>
+        </div>
+
+        <div class="mt-16 space-y-4">
+          <div class="bg-white/[0.02] ring-1 ring-white/10 overflow-hidden" data-animate="fade-up" data-delay="0">
+            <button class="faq-button w-full p-6 text-left flex items-center justify-between hover:bg-white/[0.02] transition-colors cursor-pointer">
+              <h3 class="text-base font-semibold text-white">Which apps does Zaplr work with?</h3>
+              <i data-lucide="chevron-down" class="h-5 w-5 text-gray-400 transition-transform -rotate-90"></i>
+            </button>
+            <div class="faq-content overflow-hidden" style="max-height: 0; opacity: 0;">
+              <p class="px-6 pb-6 text-sm text-gray-400">All macOS applications that support the Accessibility API - Safari, Chrome, VS Code, Figma, Slack, and virtually every native app.</p>
+            </div>
+          </div>
+
+          <div class="bg-white/[0.02] ring-1 ring-white/10 overflow-hidden" data-animate="fade-up" data-delay="0.1">
+            <button class="faq-button w-full p-6 text-left flex items-center justify-between hover:bg-white/[0.02] transition-colors cursor-pointer">
+              <h3 class="text-base font-semibold text-white">Is there a learning curve?</h3>
+              <i data-lucide="chevron-down" class="h-5 w-5 text-gray-400 transition-transform -rotate-90"></i>
+            </button>
+            <div class="faq-content overflow-hidden" style="max-height: 0; opacity: 0;">
+              <p class="px-6 pb-6 text-sm text-gray-400">Most users become productive within 5 minutes. Press your hotkey, type what you want, hit Enter. The fuzzy search is very forgiving.</p>
+            </div>
+          </div>
+
+          <div class="bg-white/[0.02] ring-1 ring-white/10 overflow-hidden" data-animate="fade-up" data-delay="0.2">
+            <button class="faq-button w-full p-6 text-left flex items-center justify-between hover:bg-white/[0.02] transition-colors cursor-pointer">
+              <h3 class="text-base font-semibold text-white">What's your refund policy?</h3>
+              <i data-lucide="chevron-down" class="h-5 w-5 text-gray-400 transition-transform -rotate-90"></i>
+            </button>
+            <div class="faq-content overflow-hidden" style="max-height: 0; opacity: 0;">
+              <p class="px-6 pb-6 text-sm text-gray-400">30-day money-back guarantee, no questions asked. If Zaplr doesn't work for you, we'll refund you immediately.</p>
+            </div>
+          </div>
+
+          <div class="bg-white/[0.02] ring-1 ring-white/10 overflow-hidden" data-animate="fade-up" data-delay="0.3">
+            <button class="faq-button w-full p-6 text-left flex items-center justify-between hover:bg-white/[0.02] transition-colors cursor-pointer">
+              <h3 class="text-base font-semibold text-white">Does it slow down my Mac?</h3>
+              <i data-lucide="chevron-down" class="h-5 w-5 text-gray-400 transition-transform -rotate-90"></i>
+            </button>
+            <div class="faq-content overflow-hidden" style="max-height: 0; opacity: 0;">
+              <p class="px-6 pb-6 text-sm text-gray-400">No! Written in Rust for maximum performance. Under 50MB memory, near-zero CPU when idle, sub-10ms response time.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-12 text-center" data-animate="fade-in" data-delay="0.4">
+          <p class="text-sm text-gray-500">
+            Still have questions?
+            <a href="mailto:support@zaplr.com" class="font-semibold text-white hover:text-gray-300">Email us</a>
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Final CTA -->
+    <div class="bg-slate-925 py-24 sm:py-32 border-t border-white/10">
+      <div class="mx-auto max-w-7xl px-6 lg:px-8 text-center">
+        <div data-animate="fade-up">
+          <h2 class="text-xl font-semibold text-white">Ready to Navigate at the Speed of Thought?</h2>
+          <p class="mx-auto max-w-xl text-xl text-gray-400">Download Zaplr today. 15-day free trial, no credit card required.</p>
+          <div class="mt-10 flex items-center justify-center gap-x-6">
+            <a
+              href="https://buy.polar.sh/polar_cl_FGpXAKU9cWL9suVKwA4Tvl3VnpiZY76RfWegY4Ru7mW"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex items-center gap-2 bg-white px-3 py-2 pb-1 text-sm font-semibold text-black hover:bg-gray-100 transition-all border-b-4 border-gray-300 active:border-b-0 active:pb-2"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" class="w-4 h-4">
+                <path fill="currentColor" d="M12.665 15.358c-.905.844-1.893.711-2.843.311-1.006-.409-1.93-.427-2.991 0-1.33.551-2.03.391-2.825-.31C-.498 10.886.166 4.078 5.28 3.83c1.246.062 2.114.657 2.843.71 1.09-.213 2.133-.826 3.296-.746 1.393.107 2.446.64 3.138 1.6-2.88 1.662-2.197 5.315.443 6.337-.526 1.333-1.21 2.657-2.345 3.635zM8.03 3.778C7.892 1.794 9.563.16 11.483 0c.268 2.293-2.16 4-3.452 3.777"></path>
+              </svg>
+              Download for Mac
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="py-12 px-6">
+      <div class="max-w-7xl mx-auto">
+        <div class="flex flex-col md:flex-row justify-between items-center gap-6">
+          <div class="flex items-center gap-3">
+            <svg width="14" height="19" viewBox="0 0 14 19" xmlns="http://www.w3.org/2000/svg" class="inline-block" aria-label="Zaplr Logo" role="img">
+              <title>Zaplr Logo</title>
+              <rect x="0" y="0" width="14" height="18.667" fill="black"/>
+              <g><rect x="0" y="0" width="4.667" height="4.667" fill="white"/><rect x="0" y="4.667" width="4.667" height="2" fill="#9ca3af" opacity="1"/></g>
+              <g><rect x="4.667" y="0" width="4.667" height="4.667" fill="white"/><rect x="4.667" y="4.667" width="4.667" height="2" fill="#9ca3af" opacity="1"/></g>
+              <g><rect x="9.333" y="0" width="4.667" height="4.667" fill="white"/><rect x="9.333" y="4.667" width="4.667" height="2" fill="#9ca3af" opacity="1"/></g>
+              <g><rect x="9.333" y="4.667" width="4.667" height="4.667" fill="white"/><rect x="9.333" y="9.333" width="4.667" height="2" fill="#9ca3af" opacity="1"/></g>
+              <g><rect x="0" y="9.333" width="4.667" height="4.667" fill="white"/><rect x="0" y="14" width="4.667" height="2" fill="#9ca3af" opacity="1"/></g>
+              <g><rect x="0" y="14" width="4.667" height="4.667" fill="white"/><rect x="0" y="18.667" width="4.667" height="2" fill="#9ca3af" opacity="1"/></g>
+              <g><rect x="4.667" y="14" width="4.667" height="4.667" fill="white"/><rect x="4.667" y="18.667" width="4.667" height="2" fill="#9ca3af" opacity="1"/></g>
+              <g><rect x="9.333" y="14" width="4.667" height="4.667" fill="white"/><rect x="9.333" y="18.667" width="4.667" height="2" fill="#9ca3af" opacity="1"/></g>
+              <rect x="0" y="18.667" width="14" height="2" fill="#9ca3af" opacity="1"/>
+            </svg>
+            <span class="text-slate-400 text-sm" id="copyright">© 2025 Zaplr. Navigate at the speed of thought.</span>
+          </div>
+
+          <div class="flex items-center gap-8">
+            <a href="#contact" class="text-slate-400 hover:text-indigo-400 transition-colors flex items-center gap-2">
+              <i data-lucide="mail" class="w-4 h-4"></i>
+              Contact
+            </a>
+            <a href="#privacy" class="text-slate-400 hover:text-indigo-400 transition-colors">Privacy Policy</a>
+            <a href="#twitter" class="text-slate-400 hover:text-violet-400 transition-colors flex items-center gap-2">
+              <i data-lucide="twitter" class="w-4 h-4"></i>
+              Twitter
+            </a>
+          </div>
+        </div>
+      </div>
+    </footer>
+
+    <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

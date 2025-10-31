@@ -207,31 +207,23 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
 
     private func calculateLabelSize(for labelText: String) -> CGSize {
         var label = labelText
-        let maxLabelWidth: CGFloat = 200
-        var fontSize: CGFloat = 14
+        let fontSize: CGFloat = 12  // 12px par défaut pour les labels d'icônes
 
-        // Truncate text if too long (max 40 characters)
-        if label.count > 40 {
-            label = String(label.prefix(37)) + "..."
+        // Truncate text if too long (max 10 characters)
+        if label.count > 10 {
+            label = String(label.prefix(7)) + "..."
         }
 
         // Calculate actual text size
         let font = NSFont.boldSystemFont(ofSize: fontSize)
         let attributes: [NSAttributedString.Key: Any] = [.font: font]
-        var textSize = (label as NSString).size(withAttributes: attributes)
+        let textSize = (label as NSString).size(withAttributes: attributes)
 
-        // If text is too wide, try smaller font size
-        if textSize.width > maxLabelWidth {
-            fontSize = 12
-            let smallerFont = NSFont.boldSystemFont(ofSize: fontSize)
-            let smallerAttributes: [NSAttributedString.Key: Any] = [.font: smallerFont]
-            textSize = (label as NSString).size(withAttributes: smallerAttributes)
-        }
-
-        // Add padding around text (12px horizontal, 4px vertical)
+        // Add padding around text (12px horizontal, 2px vertical)
+        // Width adapts automatically to text size
         return CGSize(
-            width: min(textSize.width + 12, maxLabelWidth),
-            height: textSize.height + 4
+            width: textSize.width + 12,
+            height: textSize.height + 2
         )
     }
 
@@ -409,15 +401,21 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         size: CGSize,
         screenHeight: CGFloat
     ) -> CATextLayer {
-        guard let label = highlight.label else {
+        guard let labelText = highlight.label else {
             fatalError("createLabelLayer called without label")
+        }
+
+        // Truncate text if too long (max 10 characters) - matching calculateLabelSize logic
+        var label = labelText
+        if label.count > 10 {
+            label = String(label.prefix(7)) + "..."
         }
 
         // Convert position from screen coords (bottom-left) to layer coords (top-left)
         let layerY = screenHeight - position.y - size.height
 
-        // Determine font size based on label width (matching calculateLabelSize logic)
-        let fontSize: CGFloat = size.width > 200 ? 12 : 14
+        // Use consistent font size (12px as specified)
+        let fontSize: CGFloat = 12
 
         // Create text layer
         let textLayer = CATextLayer()

@@ -23,16 +23,16 @@ fn main() {
     };
 
     let labels_data = vec![
-        // Rangée du haut (y=300, icônes plus petites et espacées)
-        ("Document Settings", 350.0, 300.0),   // 18 chars → 138px
-        ("Edit Preferences", 386.0, 300.0),    // 16 chars → 124px (350 + 32 + 4)
-        ("View Options Panel", 422.0, 300.0),  // 18 chars → 138px
-        ("Help Documentation", 458.0, 300.0),  // 18 chars → 138px
+        // Rangée du haut (y=300, max 10 chars)
+        ("Doc Set", 350.0, 300.0),           // 7 chars
+        ("Edit", 386.0, 300.0),              // 4 chars
+        ("View Opts", 422.0, 300.0),         // 9 chars
+        ("Help", 458.0, 300.0),              // 4 chars
         // Rangée du bas (y = 332, collée à la rangée du haut: 300 + 32)
-        ("System Preferences", 350.0, 332.0),  // 18 chars → 138px
-        ("Advanced Settings", 386.0, 332.0),   // 17 chars → 131px
-        ("Network Configuration", 422.0, 332.0), // 21 chars → 159px
-        ("Security Options", 458.0, 332.0),    // 16 chars → 124px
+        ("System", 350.0, 332.0),            // 6 chars
+        ("Advanced", 386.0, 332.0),          // 8 chars
+        ("Network", 422.0, 332.0),           // 7 chars
+        ("Security", 458.0, 332.0),          // 8 chars
     ];
 
     let test_icons: Vec<(&str, f64, f64, f64, f64, f64, f64)> = labels_data

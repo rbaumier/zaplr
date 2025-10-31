@@ -136,12 +136,12 @@ animateElements.forEach((el) => {
 const header = document.getElementById("header");
 if (header) {
   header.style.opacity = "0";
-  header.style.transform = "translateY(-20px)";
-  header.style.transition = "opacity 0.6s ease-out, transform 0.6s ease-out";
+  header.style.top = "12px"; // Start 20px higher than normal (32px - 20px)
+  header.style.transition = "opacity 0.6s ease-out, top 0.6s ease-out";
 
   setTimeout(() => {
     header.style.opacity = "1";
-    header.style.transform = "translateY(0)";
+    header.style.top = "32px"; // Back to normal (Tailwind's top-8)
   }, 50);
 }
 

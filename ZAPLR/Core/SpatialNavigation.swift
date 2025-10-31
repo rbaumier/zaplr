@@ -11,21 +11,21 @@ enum NavigationDirection {
 // https://github.com/aosp-mirror/platform_frameworks_base/blob/master/core/java/android/view/FocusFinder.java
 
 /// Check if destRect is a candidate for the next focus given the direction
-/// A rect is a candidate if it's at least partially in the given direction from source
+/// A rect is a candidate only if it's truly in the given direction (no overlapping elements)
 private func isCandidate(_ source: CGRect, _ dest: CGRect, _ direction: NavigationDirection) -> Bool {
     switch direction {
     case .left:
-        return (source.minX > dest.maxX || source.maxX >= dest.maxX)
-            && source.minX > dest.minX
+        // Dest must be to the left: its right edge before source's left edge
+        return dest.maxX <= source.minX
     case .right:
-        return (source.maxX < dest.minX || source.minX <= dest.minX)
-            && source.maxX < dest.maxX
+        // Dest must be to the right: its left edge after source's right edge
+        return dest.minX >= source.maxX
     case .up:
-        return (source.minY > dest.maxY || source.maxY >= dest.maxY)
-            && source.minY > dest.minY
+        // Dest must be above: its bottom edge before source's top edge
+        return dest.maxY <= source.minY
     case .down:
-        return (source.maxY < dest.minY || source.minY <= dest.minY)
-            && source.maxY < dest.maxY
+        // Dest must be below: its top edge after source's bottom edge
+        return dest.minY >= source.maxY
     }
 }
 
@@ -49,27 +49,18 @@ private func beamBeats(_ direction: NavigationDirection, _ source: CGRect, _ rec
     let rect1InSrcBeam = beamsOverlap(direction, source, rect1)
     let rect2InSrcBeam = beamsOverlap(direction, source, rect2)
 
-    // If rect2 is in beam or rect1 is not in beam, rect1 doesn't win
-    if rect2InSrcBeam || !rect1InSrcBeam {
+    // If only rect1 is in beam, it wins ALWAYS (absolute priority)
+    if rect1InSrcBeam && !rect2InSrcBeam {
+        return true
+    }
+
+    // If only rect2 is in beam, rect1 loses
+    if rect2InSrcBeam && !rect1InSrcBeam {
         return false
     }
 
-    // We know rect1 is in the beam, and rect2 is not
-
-    // If rect1 is to the direction of source, and rect2 is not, rect1 wins
-    if !isToDirectionOf(direction, source, rect2) {
-        return true
-    }
-
-    // For horizontal directions, being exclusively in beam always wins
-    if direction == .left || direction == .right {
-        return true
-    }
-
-    // For vertical directions, beams only beat up to a point:
-    // rect1 wins as long as rect2 isn't completely closer
-    return majorAxisDistance(direction, source, rect1)
-        < majorAxisDistanceToFarEdge(direction, source, rect2)
+    // If both or neither in beam, fall through to distance comparison
+    return false
 }
 
 /// Check if dest is in the given direction from src (completely in that direction)
@@ -140,10 +131,10 @@ private func minorAxisDistance(_ direction: NavigationDirection, _ source: CGRec
     }
 }
 
-/// Calculate weighted distance: heavily prioritize major axis (13:1 ratio)
-/// This is the "fudge factor" from Android - finely tuned!
+/// Calculate weighted distance: heavily prioritize major axis (25:1 ratio)
+/// Increased from Android's 13:1 to better prioritize direct alignment
 private func getWeightedDistanceFor(_ majorAxisDistance: CGFloat, _ minorAxisDistance: CGFloat) -> CGFloat {
-    return 13 * majorAxisDistance * majorAxisDistance + minorAxisDistance * minorAxisDistance
+    return 25 * majorAxisDistance * majorAxisDistance + minorAxisDistance * minorAxisDistance
 }
 
 /// Is rect1 a better candidate than rect2 for a focus search in a particular direction?

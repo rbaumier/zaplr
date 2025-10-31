@@ -299,17 +299,22 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private func handleKeyEvent(_ event: NSEvent) -> NSEvent? {
         // Escape key - always close overlay if window is visible
         if event.keyCode == 53 {
-            overlayController.hide()
-            return nil
+            if overlayController.isVisible {
+                overlayController.hide()
+                return nil
+            }
+            return event
         }
+
+        // If overlay is not visible, pass all events through to the target app
+        guard overlayController.isVisible else { return event }
 
         // Cmd+Alt+Ctrl+Shift+R - rescan (only when overlay visible)
         if event.keyCode == 15 && // R key
            event.modifierFlags.contains(.command) &&
            event.modifierFlags.contains(.option) &&
            event.modifierFlags.contains(.control) &&
-           event.modifierFlags.contains(.shift) &&
-           overlayController.isVisible {
+           event.modifierFlags.contains(.shift) {
             debugLog("🔄 Rescan hotkey pressed (Cmd+Alt+Ctrl+Shift+R)")
             overlayController.rescan()
             return nil
@@ -371,9 +376,31 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 overlayController.onElementSelected?(result.element, .normal, keepOpen)
                 return nil
             }
+
+            // For other Cmd shortcuts (like Cmd+T), forward to target app
+            forwardEventToTargetApp(event)
+            return nil
         }
 
         return event
+    }
+
+    private func forwardEventToTargetApp(_ event: NSEvent) {
+        // Get the target app (the app behind Zaplr overlay)
+        guard let targetApp = overlayController.currentTargetApp,
+              let cgEvent = event.cgEvent else {
+            return
+        }
+
+        // Get the PSN (Process Serial Number) from the running app
+        let pid = targetApp.processIdentifier
+
+        // Post the event to the target app's event queue
+        cgEvent.postToPid(pid)
+        debugLog("⌨️ Forwarded keyboard event to \(targetApp.bundleIdentifier ?? "unknown")")
+
+        // Close overlay since user is interacting with target app
+        overlayController.hide()
     }
 
     // MARK: - License Window Management

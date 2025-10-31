@@ -1,33 +1,4 @@
 import "./index.css";
-import {
-  createIcons,
-  Check,
-  ChevronDown,
-  Eye,
-  Keyboard,
-  Mail,
-  Navigation,
-  Search,
-  Target,
-  Twitter,
-  Zap
-} from "lucide";
-
-// Initialize Lucide icons (only the ones we use)
-createIcons({
-  icons: {
-    Check,
-    ChevronDown,
-    Eye,
-    Keyboard,
-    Mail,
-    Navigation,
-    Search,
-    Target,
-    Twitter,
-    Zap
-  }
-});
 
 // Update copyright year
 const copyrightEl = document.getElementById("copyright");
@@ -120,7 +91,7 @@ const faqButtons = document.querySelectorAll(".faq-button");
 faqButtons.forEach((button, index) => {
   button.addEventListener("click", () => {
     const content = button.nextElementSibling as HTMLElement;
-    const icon = button.querySelector("[data-lucide]");
+    const icon = button.querySelector("svg");
     const isOpen = content.style.maxHeight !== "0px" && content.style.maxHeight !== "";
 
     if (isOpen) {

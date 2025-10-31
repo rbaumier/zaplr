@@ -1,17 +1,33 @@
 import { motion } from "framer-motion";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
+import { ZaplrLogo } from "@/components/ZaplrLogo";
 
 export function Header() {
   const [activeSection, setActiveSection] = useState("top");
+  const visibleSectionsRef = useRef<Set<string>>(new Set(["top"]));
 
   useEffect(() => {
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
+          const id = entry.target.id || "top";
+
           if (entry.isIntersecting) {
-            setActiveSection(entry.target.id || "top");
+            visibleSectionsRef.current.add(id);
+          } else {
+            visibleSectionsRef.current.delete(id);
           }
         });
+
+        // Find the topmost visible section
+        const sectionOrder = ["top", "features", "pricing", "faq"];
+        const topSection = sectionOrder.find((id) =>
+          visibleSectionsRef.current.has(id)
+        );
+
+        if (topSection) {
+          setActiveSection(topSection);
+        }
       },
       { threshold: 0.3 }
     );
@@ -49,13 +65,11 @@ export function Header() {
       <nav className="flex items-center gap-1 bg-white/[0.02] backdrop-blur-sm ring-1 ring-white/10 px-2 py-2">
         <button
           onClick={() => scrollToSection("top")}
-          className={`px-4 py-2 text-sm font-semibold transition-colors ${
-            isActive("top")
-              ? "text-white bg-white/10"
-              : "text-gray-400 hover:text-white hover:bg-white/5"
+          className={`px-3 py-2 transition-colors ${
+            isActive("top") ? "bg-white/10" : "hover:bg-white/5"
           }`}
         >
-          [Z]
+          <ZaplrLogo size={14} />
         </button>
         <button
           onClick={() => scrollToSection("features")}

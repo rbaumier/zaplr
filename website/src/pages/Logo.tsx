@@ -1,80 +1,16 @@
-export function Logo() {
-  // Pixel size for the 3-column grid
-  const pixelSize = 60;
-  const borderSize = 5;
+import { ZaplrLogo } from "@/components/ZaplrLogo";
 
-  // Define which pixels are active for the Z shape (4 rows x 3 columns)
-  const zPattern = [
-    [1, 1, 1],
-    [0, 0, 1],
-    [1, 0, 0],
-    [1, 1, 1],
-  ];
+export function Logo() {
+  const logoSize = 180; // 3 columns x 60px
 
   return (
     <div className="min-h-screen bg-black flex items-center justify-center p-8">
       <div className="text-center">
         <h1 className="text-white text-2xl font-bold mb-8">Zaplr Logo</h1>
 
-        <svg
-          width={pixelSize * 3}
-          height={pixelSize * 4 + borderSize}
-          viewBox={`0 0 ${pixelSize * 3} ${pixelSize * 4 + borderSize}`}
-          xmlns="http://www.w3.org/2000/svg"
-          className="mx-auto"
-        >
-          {/* Background */}
-          <rect
-            x="0"
-            y="0"
-            width={pixelSize * 3}
-            height={pixelSize * 4}
-            fill="black"
-          />
-
-          {/* Render each pixel of the Z */}
-          {zPattern.map((row, rowIndex) =>
-            row.map((isActive, colIndex) => {
-              if (!isActive) return null;
-
-              const x = colIndex * pixelSize;
-              const y = rowIndex * pixelSize;
-
-              return (
-                <g key={`${rowIndex}-${colIndex}`}>
-                  {/* White pixel */}
-                  <rect
-                    x={x}
-                    y={y}
-                    width={pixelSize}
-                    height={pixelSize}
-                    fill="white"
-                  />
-
-                  {/* Bottom border (dropshadow effect like the button) */}
-                  <rect
-                    x={x}
-                    y={y + pixelSize}
-                    width={pixelSize}
-                    height={borderSize}
-                    fill="#9ca3af"
-                    opacity="1"
-                  />
-                </g>
-              );
-            })
-          )}
-
-          {/* Global bottom border for entire logo */}
-          <rect
-            x="0"
-            y={pixelSize * 4}
-            width={pixelSize * 3}
-            height={borderSize}
-            fill="#9ca3af"
-            opacity="1"
-          />
-        </svg>
+        <div className="mx-auto inline-block">
+          <ZaplrLogo size={logoSize} />
+        </div>
 
         <div className="mt-12 space-y-4">
           <p className="text-gray-400 text-sm">
@@ -106,8 +42,8 @@ export function Logo() {
                 const svg = document.querySelector("svg");
                 if (!svg) return;
                 const canvas = document.createElement("canvas");
-                canvas.width = pixelSize * 3 * 2; // 2x for better quality
-                canvas.height = (pixelSize * 4 + borderSize) * 2;
+                canvas.width = logoSize * 2; // 2x for better quality
+                canvas.height = (logoSize * 4/3 + 5) * 2; // 4 rows / 3 columns ratio + border
                 const ctx = canvas.getContext("2d");
                 if (!ctx) return;
                 const svgData = new XMLSerializer().serializeToString(svg);

@@ -1,4 +1,5 @@
-import { Mail, Twitter } from 'lucide-react';
+import { Mail, Twitter } from "lucide-react";
+import { ZaplrLogo } from "@/components/ZaplrLogo";
 
 export default function Footer() {
   return (
@@ -6,13 +7,10 @@ export default function Footer() {
       <div className="max-w-7xl mx-auto">
         <div className="flex flex-col md:flex-row justify-between items-center gap-6">
           <div className="flex items-center gap-3">
-            <img
-              src="https://i.ibb.co/spHn2DNY/logo-zaplr.png"
-              alt="Zaplr"
-              className="h-8 w-8 object-contain"
-            />
+            <ZaplrLogo size={14} />
             <span className="text-slate-400 text-sm">
-              © 2025 Zaplr. Navigate at the speed of thought.
+              © {new Date().getFullYear()} Zaplr. Navigate at the speed of
+              thought.
             </span>
           </div>
 

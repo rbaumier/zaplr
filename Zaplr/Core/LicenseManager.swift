@@ -47,7 +47,7 @@ class LicenseManager {
     }
 
     private var zaplrDir: URL {
-        appSupportDir.appendingPathComponent("ZAPLR")
+        appSupportDir.appendingPathComponent("Zaplr")
     }
 
     private var validationFile: URL {
@@ -101,8 +101,8 @@ extension LicenseManager {
     }
 
     func validateLicenseKeyFormat(_ key: String) -> Bool {
-        // Format: ZAPLR_xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
-        let pattern = "^ZAPLR_[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+        // Format: Zaplr_xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
+        let pattern = "^Zaplr_[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
         guard let regex = try? NSRegularExpression(pattern: pattern) else {
             return false
         }

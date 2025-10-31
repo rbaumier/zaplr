@@ -2,25 +2,25 @@
 
 ## Overview
 
-ZAPLR uses a 15-day trial system backed by Polar.sh for license management.
+Zaplr uses a 15-day trial system backed by Polar.sh for license management.
 
 ## How It Works
 
 ### Trial Period
 - Trial starts on first app launch
-- Trial duration is determined by the creation date of `~/Library/Application Support/ZAPLR/`
+- Trial duration is determined by the creation date of `~/Library/Application Support/Zaplr/`
 - No server communication during trial
 - After 15 days, the app enters locked mode
 
 ### License Validation
 - Licenses are purchased through Polar.sh
-- Users receive license keys via email (format: `ZAPLR_xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`)
+- Users receive license keys via email (format: `Zaplr_xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`)
 - License validation happens on app launch via Polar.sh API
 - Offline grace period: unlimited (app works offline if previously validated)
 
 ### Data Storage
-- **Trial start date**: Filesystem metadata (`~/Library/Application Support/ZAPLR/` creation date)
-- **Last validation**: Filesystem metadata (`~/Library/Application Support/ZAPLR/.do_not_remove` modification date)
+- **Trial start date**: Filesystem metadata (`~/Library/Application Support/Zaplr/` creation date)
+- **Last validation**: Filesystem metadata (`~/Library/Application Support/Zaplr/.do_not_remove` modification date)
 - **License key**: UserDefaults (`license_key`)
 
 ### Security Approach

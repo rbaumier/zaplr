@@ -1,5 +1,5 @@
 import XCTest
-@testable import ZAPLR
+@testable import Zaplr
 
 final class HotkeyManagerTests: XCTestCase {
     func testHotkeyRegistration() {

@@ -9,7 +9,7 @@ import CoreGraphics
 
 print("""
 ================================================================================
-                    ZAPLR Automated Test Runner
+                    Zaplr Automated Test Runner
 ================================================================================
 """)
 
@@ -20,7 +20,7 @@ Usage: swift TestRunner.swift <scenario_file> [--app-path PATH]
 
 Arguments:
   scenario_file    Path to .scenario file to execute
-  --app-path       Optional: Path to ZAPLR.app (default: /Applications/ZAPLR.app)
+  --app-path       Optional: Path to Zaplr.app (default: /Applications/Zaplr.app)
 
 Example:
   swift TestRunner.swift scenarios/basic_flow.scenario
@@ -30,7 +30,7 @@ Example:
 }
 
 let scenarioPath = CommandLine.arguments[1]
-var appPath = "/Applications/ZAPLR.app"
+var appPath = "/Applications/Zaplr.app"
 
 // Parse optional arguments
 if CommandLine.arguments.count > 2 {
@@ -69,13 +69,13 @@ guard AXIsProcessTrusted() else {
 print("✅ Accessibility permissions granted")
 print("")
 
-// Step 2: Verify ZAPLR.app exists
+// Step 2: Verify Zaplr.app exists
 guard FileManager.default.fileExists(atPath: appPath) else {
-    print("❌ ZAPLR.app not found at: \(appPath)")
+    print("❌ Zaplr.app not found at: \(appPath)")
     print("   Use --app-path to specify location")
     exit(1)
 }
-print("✅ ZAPLR.app found")
+print("✅ Zaplr.app found")
 print("")
 
 // Step 3: Load and parse scenario
@@ -116,11 +116,11 @@ print("   \(scenario.description)")
 print("   \(scenario.lines.count) actions to execute")
 print("")
 
-// Step 4: Kill existing ZAPLR instances
-print("🔄 Stopping existing ZAPLR instances...")
+// Step 4: Kill existing Zaplr instances
+print("🔄 Stopping existing Zaplr instances...")
 let killTask = Process()
 killTask.launchPath = "/usr/bin/killall"
-killTask.arguments = ["-9", "ZAPLR"]
+killTask.arguments = ["-9", "Zaplr"]
 try? killTask.run()
 killTask.waitUntilExit()
 Thread.sleep(forTimeInterval: 1.0)
@@ -133,14 +133,14 @@ try? FileManager.default.removeItem(atPath: walPath)
 print("✅ Event log cleared")
 print("")
 
-// Step 6: Launch ZAPLR in test mode
-print("🚀 Launching ZAPLR in test mode...")
+// Step 6: Launch Zaplr in test mode
+print("🚀 Launching Zaplr in test mode...")
 let env = ProcessInfo.processInfo.environment
 var launchEnv = env
-launchEnv["ZAPLR_TEST_MODE"] = "1"
+launchEnv["Zaplr_TEST_MODE"] = "1"
 
 let task = Process()
-task.launchPath = "\(appPath)/Contents/MacOS/ZAPLR"
+task.launchPath = "\(appPath)/Contents/MacOS/Zaplr"
 task.environment = launchEnv
 
 // Redirect output to log file
@@ -150,7 +150,7 @@ task.standardOutput = stdoutPipe
 task.standardError = stderrPipe
 
 try task.run()
-print("✅ ZAPLR started (PID: \(task.processIdentifier))")
+print("✅ Zaplr started (PID: \(task.processIdentifier))")
 print("")
 
 // Wait for app to initialize
@@ -226,18 +226,18 @@ print("⏳ Waiting for event log to settle...")
 Thread.sleep(forTimeInterval: 1.0)
 print("")
 
-// Step 9: Stop ZAPLR
-print("🛑 Stopping ZAPLR...")
+// Step 9: Stop Zaplr
+print("🛑 Stopping Zaplr...")
 task.terminate()
 task.waitUntilExit()
-print("✅ ZAPLR stopped")
+print("✅ Zaplr stopped")
 print("")
 
 // Step 10: Verify event log exists
 print("🔍 Verifying event log...")
 guard FileManager.default.fileExists(atPath: walPath) else {
     print("❌ Event log not found at: \(walPath)")
-    print("   Make sure event logging is working in ZAPLR")
+    print("   Make sure event logging is working in Zaplr")
     exit(1)
 }
 

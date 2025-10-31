@@ -1,10 +1,10 @@
-# ZAPLR License System - Manual Test Guide
+# Zaplr License System - Manual Test Guide
 
-> **Purpose**: This document provides step-by-step manual testing scenarios for the ZAPLR licensing system. Execute these tests to verify trial period tracking, license validation, and offline functionality.
+> **Purpose**: This document provides step-by-step manual testing scenarios for the Zaplr licensing system. Execute these tests to verify trial period tracking, license validation, and offline functionality.
 
 ## Prerequisites
 
-- ZAPLR app built and available
+- Zaplr app built and available
 - macOS system with Terminal access
 - Internet connection (for online tests)
 - Optional: Valid Polar.sh license key (for offline mode testing)
@@ -19,11 +19,11 @@
 
 1. **Clean existing installation**
    ```bash
-   rm -rf ~/Library/Application\ Support/ZAPLR/
+   rm -rf ~/Library/Application\ Support/Zaplr/
    ```
 
-2. **Launch ZAPLR**
-   - Open the ZAPLR application
+2. **Launch Zaplr**
+   - Open the Zaplr application
 
 3. **Verify trial status**
    - Open the License menu in the menu bar
@@ -37,7 +37,7 @@
 
 - ✅ Menu displays "Trial: 15 days remaining"
 - ✅ Hotkey triggers overlay without showing license popup
-- ✅ Directory `~/Library/Application Support/ZAPLR/` is created
+- ✅ Directory `~/Library/Application Support/Zaplr/` is created
 
 ---
 
@@ -47,17 +47,17 @@
 
 ### Steps
 
-1. **Ensure ZAPLR directory exists**
+1. **Ensure Zaplr directory exists**
    ```bash
-   mkdir -p ~/Library/Application\ Support/ZAPLR/
+   mkdir -p ~/Library/Application\ Support/Zaplr/
    ```
 
 2. **Backdate directory creation to 20+ days ago**
    ```bash
-   touch -t 202501010000 ~/Library/Application\ Support/ZAPLR/
+   touch -t 202501010000 ~/Library/Application\ Support/Zaplr/
    ```
 
-3. **Relaunch ZAPLR**
+3. **Relaunch Zaplr**
    - Quit and reopen the application
 
 4. **Verify expired status**
@@ -98,7 +98,7 @@
    - **Expected**: Error message "Invalid license key format"
 
 3. **Test valid format but fake key**
-   - Enter: `ZAPLR_12345678-1234-1234-1234-123456789012`
+   - Enter: `Zaplr_12345678-1234-1234-1234-123456789012`
    - Click "Activate"
    - **Expected**:
      - Button shows loading indicator
@@ -176,7 +176,7 @@
    - Turn off WiFi
    - OR disconnect ethernet
 
-5. **Relaunch ZAPLR**
+5. **Relaunch Zaplr**
    - Quit and reopen the application
 
 6. **Verify offline status**
@@ -190,7 +190,7 @@
 8. **Reconnect internet**
    - Turn on WiFi/ethernet
 
-9. **Relaunch ZAPLR**
+9. **Relaunch Zaplr**
    - Quit and reopen
 
 10. **Verify back online**
@@ -256,20 +256,20 @@
 ### Valid Format Examples
 
 ```
-ZAPLR_12345678-1234-1234-1234-123456789012
-ZAPLR_abcdefgh-abcd-abcd-abcd-abcdefghijkl
-ZAPLR_ABCDEFGH-ABCD-ABCD-ABCD-ABCDEFGHIJKL
-ZAPLR_a1b2c3d4-5678-90ab-cdef-1234567890ab
+Zaplr_12345678-1234-1234-1234-123456789012
+Zaplr_abcdefgh-abcd-abcd-abcd-abcdefghijkl
+Zaplr_ABCDEFGH-ABCD-ABCD-ABCD-ABCDEFGHIJKL
+Zaplr_a1b2c3d4-5678-90ab-cdef-1234567890ab
 ```
 
 ### Invalid Format Examples
 
 ```
-ZAPLR_123 (too short)
-ZAPLR-12345678-1234-1234-1234-123456789012 (underscore vs hyphen)
+Zaplr_123 (too short)
+Zaplr-12345678-1234-1234-1234-123456789012 (underscore vs hyphen)
 12345678-1234-1234-1234-123456789012 (missing prefix)
-ZAPLR_12345678_1234_1234_1234_123456789012 (underscores instead of hyphens)
-ZAPLR_1234567-1234-1234-1234-123456789012 (wrong segment length)
+Zaplr_12345678_1234_1234_1234_123456789012 (underscores instead of hyphens)
+Zaplr_1234567-1234-1234-1234-123456789012 (wrong segment length)
 ```
 
 ### Steps
@@ -297,7 +297,7 @@ Use this template to record your test results:
 
 ```
 Test Date: __________
-ZAPLR Version: __________
+Zaplr Version: __________
 macOS Version: __________
 
 [ ] Scenario 1: Fresh Install - PASS / FAIL
@@ -338,10 +338,10 @@ _______________________________________
 **Solution**:
 ```bash
 # Check directory creation date
-ls -lU ~/Library/Application\ Support/ZAPLR/
+ls -lU ~/Library/Application\ Support/Zaplr/
 
 # Reset trial by deleting directory
-rm -rf ~/Library/Application\ Support/ZAPLR/
+rm -rf ~/Library/Application\ Support/Zaplr/
 ```
 
 ### License validation always fails
@@ -360,7 +360,7 @@ rm -rf ~/Library/Application\ Support/ZAPLR/
 ping -c 3 api.polar.sh
 
 # Check stored license key
-defaults read com.rbaumier.ZAPLR license_key
+defaults read com.rbaumier.Zaplr license_key
 ```
 
 ### Offline mode not working
@@ -370,10 +370,10 @@ defaults read com.rbaumier.ZAPLR license_key
 **Solution**:
 ```bash
 # Check validation file exists
-ls -l ~/Library/Application\ Support/ZAPLR/.do_not_remove
+ls -l ~/Library/Application\ Support/Zaplr/.do_not_remove
 
 # Check modification date (should be recent)
-ls -lT ~/Library/Application\ Support/ZAPLR/.do_not_remove
+ls -lT ~/Library/Application\ Support/Zaplr/.do_not_remove
 ```
 
 ### Menu not showing license status
@@ -381,7 +381,7 @@ ls -lT ~/Library/Application\ Support/ZAPLR/.do_not_remove
 **Symptom**: License menu missing or status not displaying
 
 **Solution**:
-- Verify ZAPLRApp.swift has license menu integration
+- Verify ZaplrApp.swift has license menu integration
 - Check `licenseStatus` state variable is bound correctly
 - Rebuild app with `./build.sh`
 
@@ -392,7 +392,7 @@ ls -lT ~/Library/Application\ Support/ZAPLR/.do_not_remove
 - **No Automated Tests**: This system relies on manual testing due to filesystem operations and API integration
 - **Real License Required**: Scenario 5 (Offline Mode) requires purchasing a license from Polar.sh
 - **Permissive Design**: Network errors and edge cases favor allowing usage over blocking
-- **Trial Reset**: Deleting `~/Library/Application Support/ZAPLR/` resets the trial (acceptable tradeoff)
+- **Trial Reset**: Deleting `~/Library/Application Support/Zaplr/` resets the trial (acceptable tradeoff)
 
 ---
 

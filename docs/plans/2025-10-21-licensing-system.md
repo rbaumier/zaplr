@@ -2,7 +2,7 @@
 
 > **For Claude:** Use `${SUPERPOWERS_SKILLS_ROOT}/skills/collaboration/executing-plans/SKILL.md` to implement this plan task-by-task.
 
-**Goal:** Implement a 15-day trial system with Polar.sh license validation for ZAPLR macOS app.
+**Goal:** Implement a 15-day trial system with Polar.sh license validation for Zaplr macOS app.
 
 **Architecture:** Filesystem metadata (Application Support folder creation date) serves as the single source of truth for trial start date. License validation uses Polar.sh API with graceful offline fallback. No server-side validation required - licenses are validated directly against Polar API from the macOS app.
 
@@ -13,7 +13,7 @@
 ## Task 1: Create Polar Configuration
 
 **Files:**
-- Create: `ZAPLR/Core/PolarConfig.swift`
+- Create: `Zaplr/Core/PolarConfig.swift`
 
 **Step 1: Create configuration struct**
 
@@ -24,25 +24,25 @@ struct PolarConfig {
     static let organizationID = "rbaumier"
     static let checkoutURL = "https://polar.sh/rbaumier/products/zaplr-license"
     static let validationURL = "https://api.polar.sh/v1/customer-portal/license-keys/validate"
-    static let licenseKeyPrefix = "ZAPLR_"
+    static let licenseKeyPrefix = "Zaplr_"
 }
 ```
 
 **Step 2: Add to Xcode project**
 
 Either:
-- Open Xcode → Right-click ZAPLR/Core → Add Files → Select PolarConfig.swift
+- Open Xcode → Right-click Zaplr/Core → Add Files → Select PolarConfig.swift
 - Or use the existing `add_files_to_xcode.py` script
 
 **Step 3: Verify build**
 
-Run: `xcodebuild -scheme ZAPLR -configuration Debug build -derivedDataPath build 2>&1 | grep -i error`
+Run: `xcodebuild -scheme Zaplr -configuration Debug build -derivedDataPath build 2>&1 | grep -i error`
 Expected: No errors, file compiles
 
 **Step 4: Commit**
 
 ```bash
-git add ZAPLR/Core/PolarConfig.swift
+git add Zaplr/Core/PolarConfig.swift
 git commit -m "feat(license): add Polar.sh configuration"
 ```
 
@@ -51,7 +51,7 @@ git commit -m "feat(license): add Polar.sh configuration"
 ## Task 2: Create License Status Enum
 
 **Files:**
-- Modify: `ZAPLR/Core/LicenseManager.swift` (create new file)
+- Modify: `Zaplr/Core/LicenseManager.swift` (create new file)
 
 **Step 1: Create LicenseStatus enum**
 
@@ -95,13 +95,13 @@ enum LicenseStatus {
 
 **Step 2: Build verification**
 
-Run: `xcodebuild -scheme ZAPLR -configuration Debug build -derivedDataPath build 2>&1 | tail -5`
+Run: `xcodebuild -scheme Zaplr -configuration Debug build -derivedDataPath build 2>&1 | tail -5`
 Expected: Build succeeds
 
 **Step 3: Commit**
 
 ```bash
-git add ZAPLR/Core/LicenseManager.swift
+git add Zaplr/Core/LicenseManager.swift
 git commit -m "feat(license): add LicenseStatus enum"
 ```
 
@@ -110,7 +110,7 @@ git commit -m "feat(license): add LicenseStatus enum"
 ## Task 3: Implement Filesystem Trial Detection
 
 **Files:**
-- Modify: `ZAPLR/Core/LicenseManager.swift`
+- Modify: `Zaplr/Core/LicenseManager.swift`
 
 **Step 1: Add filesystem helper methods**
 
@@ -124,7 +124,7 @@ class LicenseManager {
     }
 
     private var zaplrDir: URL {
-        appSupportDir.appendingPathComponent("ZAPLR")
+        appSupportDir.appendingPathComponent("Zaplr")
     }
 
     private var validationFile: URL {
@@ -161,13 +161,13 @@ class LicenseManager {
 
 **Step 2: Build and verify**
 
-Run: `xcodebuild -scheme ZAPLR -configuration Debug build -derivedDataPath build 2>&1 | tail -5`
+Run: `xcodebuild -scheme Zaplr -configuration Debug build -derivedDataPath build 2>&1 | tail -5`
 Expected: Build succeeds
 
 **Step 3: Commit**
 
 ```bash
-git add ZAPLR/Core/LicenseManager.swift
+git add Zaplr/Core/LicenseManager.swift
 git commit -m "feat(license): add filesystem-based trial date detection"
 ```
 
@@ -176,7 +176,7 @@ git commit -m "feat(license): add filesystem-based trial date detection"
 ## Task 4: Implement License Key Storage
 
 **Files:**
-- Modify: `ZAPLR/Core/LicenseManager.swift`
+- Modify: `Zaplr/Core/LicenseManager.swift`
 
 **Step 1: Add UserDefaults helpers**
 
@@ -199,8 +199,8 @@ extension LicenseManager {
     }
 
     func validateLicenseKeyFormat(_ key: String) -> Bool {
-        // Format: ZAPLR_xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
-        let pattern = "^ZAPLR_[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+        // Format: Zaplr_xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
+        let pattern = "^Zaplr_[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
         guard let regex = try? NSRegularExpression(pattern: pattern) else {
             return false
         }
@@ -212,13 +212,13 @@ extension LicenseManager {
 
 **Step 2: Build verification**
 
-Run: `xcodebuild -scheme ZAPLR -configuration Debug build -derivedDataPath build 2>&1 | tail -5`
+Run: `xcodebuild -scheme Zaplr -configuration Debug build -derivedDataPath build 2>&1 | tail -5`
 Expected: Build succeeds
 
 **Step 3: Commit**
 
 ```bash
-git add ZAPLR/Core/LicenseManager.swift
+git add Zaplr/Core/LicenseManager.swift
 git commit -m "feat(license): add license key storage and format validation"
 ```
 
@@ -227,7 +227,7 @@ git commit -m "feat(license): add license key storage and format validation"
 ## Task 5: Implement Validation File Management
 
 **Files:**
-- Modify: `ZAPLR/Core/LicenseManager.swift`
+- Modify: `Zaplr/Core/LicenseManager.swift`
 
 **Step 1: Add validation date helpers**
 
@@ -250,13 +250,13 @@ extension LicenseManager {
 
 **Step 2: Build verification**
 
-Run: `xcodebuild -scheme ZAPLR -configuration Debug build -derivedDataPath build 2>&1 | tail -5`
+Run: `xcodebuild -scheme Zaplr -configuration Debug build -derivedDataPath build 2>&1 | tail -5`
 Expected: Build succeeds
 
 **Step 3: Commit**
 
 ```bash
-git add ZAPLR/Core/LicenseManager.swift
+git add Zaplr/Core/LicenseManager.swift
 git commit -m "feat(license): add validation timestamp tracking via filesystem"
 ```
 
@@ -265,7 +265,7 @@ git commit -m "feat(license): add validation timestamp tracking via filesystem"
 ## Task 6: Implement Polar API Validation
 
 **Files:**
-- Modify: `ZAPLR/Core/LicenseManager.swift`
+- Modify: `Zaplr/Core/LicenseManager.swift`
 
 **Step 1: Add async validation method**
 
@@ -329,13 +329,13 @@ extension LicenseManager {
 
 **Step 2: Build verification**
 
-Run: `xcodebuild -scheme ZAPLR -configuration Debug build -derivedDataPath build 2>&1 | tail -5`
+Run: `xcodebuild -scheme Zaplr -configuration Debug build -derivedDataPath build 2>&1 | tail -5`
 Expected: Build succeeds
 
 **Step 3: Commit**
 
 ```bash
-git add ZAPLR/Core/LicenseManager.swift
+git add Zaplr/Core/LicenseManager.swift
 git commit -m "feat(license): implement Polar.sh API validation with offline fallback"
 ```
 
@@ -344,7 +344,7 @@ git commit -m "feat(license): implement Polar.sh API validation with offline fal
 ## Task 7: Implement Main License Check Logic
 
 **Files:**
-- Modify: `ZAPLR/Core/LicenseManager.swift`
+- Modify: `Zaplr/Core/LicenseManager.swift`
 
 **Step 1: Add checkLicenseStatus method**
 
@@ -374,13 +374,13 @@ extension LicenseManager {
 
 **Step 2: Build verification**
 
-Run: `xcodebuild -scheme ZAPLR -configuration Debug build -derivedDataPath build 2>&1 | tail -5`
+Run: `xcodebuild -scheme Zaplr -configuration Debug build -derivedDataPath build 2>&1 | tail -5`
 Expected: Build succeeds
 
 **Step 3: Commit**
 
 ```bash
-git add ZAPLR/Core/LicenseManager.swift
+git add Zaplr/Core/LicenseManager.swift
 git commit -m "feat(license): implement main license status check logic"
 ```
 
@@ -389,7 +389,7 @@ git commit -m "feat(license): implement main license status check logic"
 ## Task 8: Create License Entry Window UI
 
 **Files:**
-- Create: `ZAPLR/UI/LicenseWindow.swift`
+- Create: `Zaplr/UI/LicenseWindow.swift`
 
 **Step 1: Create SwiftUI window view**
 
@@ -411,7 +411,7 @@ struct LicenseWindow: View {
                 .font(.title2)
                 .fontWeight(.semibold)
 
-            TextField("ZAPLR_xxxx-xxxx-xxxx-xxxx", text: $licenseKey)
+            TextField("Zaplr_xxxx-xxxx-xxxx-xxxx", text: $licenseKey)
                 .textFieldStyle(.roundedBorder)
                 .font(.system(.body, design: .monospaced))
                 .frame(width: 400)
@@ -504,17 +504,17 @@ struct LicenseWindow: View {
 
 **Step 2: Add to Xcode project**
 
-Add file to ZAPLR/UI folder in Xcode project.
+Add file to Zaplr/UI folder in Xcode project.
 
 **Step 3: Build verification**
 
-Run: `xcodebuild -scheme ZAPLR -configuration Debug build -derivedDataPath build 2>&1 | tail -5`
+Run: `xcodebuild -scheme Zaplr -configuration Debug build -derivedDataPath build 2>&1 | tail -5`
 Expected: Build succeeds
 
 **Step 4: Commit**
 
 ```bash
-git add ZAPLR/UI/LicenseWindow.swift
+git add Zaplr/UI/LicenseWindow.swift
 git commit -m "feat(license): add license entry window UI"
 ```
 
@@ -523,7 +523,7 @@ git commit -m "feat(license): add license entry window UI"
 ## Task 9: Create Trial Expired Popup UI
 
 **Files:**
-- Create: `ZAPLR/UI/TrialExpiredPopup.swift`
+- Create: `Zaplr/UI/TrialExpiredPopup.swift`
 
 **Step 1: Create popup view**
 
@@ -545,7 +545,7 @@ struct TrialExpiredPopup: View {
                     .font(.title2)
                     .fontWeight(.semibold)
 
-                Text("Purchase a license to continue using ZAPLR")
+                Text("Purchase a license to continue using Zaplr")
                     .font(.body)
                     .foregroundColor(.secondary)
             }
@@ -584,30 +584,30 @@ struct TrialExpiredPopup: View {
 
 **Step 2: Add to Xcode project**
 
-Add file to ZAPLR/UI folder in Xcode project.
+Add file to Zaplr/UI folder in Xcode project.
 
 **Step 3: Build verification**
 
-Run: `xcodebuild -scheme ZAPLR -configuration Debug build -derivedDataPath build 2>&1 | tail -5`
+Run: `xcodebuild -scheme Zaplr -configuration Debug build -derivedDataPath build 2>&1 | tail -5`
 Expected: Build succeeds
 
 **Step 4: Commit**
 
 ```bash
-git add ZAPLR/UI/TrialExpiredPopup.swift
+git add Zaplr/UI/TrialExpiredPopup.swift
 git commit -m "feat(license): add trial expired popup UI"
 ```
 
 ---
 
-## Task 10: Integrate License Check in ZAPLRApp
+## Task 10: Integrate License Check in ZaplrApp
 
 **Files:**
-- Modify: `ZAPLR/ZAPLRApp.swift`
+- Modify: `Zaplr/ZaplrApp.swift`
 
 **Step 1: Add license state properties**
 
-Find the `@State` properties in ZAPLRApp and add:
+Find the `@State` properties in ZaplrApp and add:
 
 ```swift
 @State private var licenseStatus: LicenseStatus = .trialActive(daysRemaining: 15)
@@ -672,7 +672,7 @@ Test:
 **Step 6: Commit**
 
 ```bash
-git add ZAPLR/ZAPLRApp.swift
+git add Zaplr/ZaplrApp.swift
 git commit -m "feat(license): integrate license check in app launch and hotkey"
 ```
 
@@ -681,7 +681,7 @@ git commit -m "feat(license): integrate license check in app launch and hotkey"
 ## Task 11: Add Menu Bar License Status
 
 **Files:**
-- Modify: `ZAPLR/ZAPLRApp.swift` (or wherever menu is defined)
+- Modify: `Zaplr/ZaplrApp.swift` (or wherever menu is defined)
 
 **Step 1: Add menu items**
 
@@ -729,7 +729,7 @@ Test:
 **Step 3: Commit**
 
 ```bash
-git add ZAPLR/ZAPLRApp.swift
+git add Zaplr/ZaplrApp.swift
 git commit -m "feat(license): add license menu with status and actions"
 ```
 
@@ -741,17 +741,17 @@ git commit -m "feat(license): add license menu with status and actions"
 
 **Test Scenario 1: Fresh Install (Trial)**
 
-1. Delete `~/Library/Application Support/ZAPLR/`
-2. Launch ZAPLR
+1. Delete `~/Library/Application Support/Zaplr/`
+2. Launch Zaplr
 3. Verify: Menu shows "Trial: 15 days remaining"
 4. Press hotkey
 5. Verify: Overlay appears normally
 
 **Test Scenario 2: Trial Expiry Simulation**
 
-1. Locate `~/Library/Application Support/ZAPLR/`
-2. Run: `touch -t 202501010000 ~/Library/Application\ Support/ZAPLR/`
-3. Relaunch ZAPLR
+1. Locate `~/Library/Application Support/Zaplr/`
+2. Run: `touch -t 202501010000 ~/Library/Application\ Support/Zaplr/`
+3. Relaunch Zaplr
 4. Verify: Menu shows "Trial expired"
 5. Press hotkey
 6. Verify: Trial expired popup appears instead of overlay
@@ -761,7 +761,7 @@ git commit -m "feat(license): add license menu with status and actions"
 1. Click "I have a license" in popup
 2. Enter invalid format key: "abc123"
 3. Verify: Error "Invalid license key format"
-4. Enter valid format but fake key: "ZAPLR_12345678-1234-1234-1234-123456789012"
+4. Enter valid format but fake key: "Zaplr_12345678-1234-1234-1234-123456789012"
 5. Click "Activate"
 6. Verify: Shows "Invalid or revoked license" (Polar API rejects)
 
@@ -778,7 +778,7 @@ git commit -m "feat(license): add license menu with status and actions"
 1. Activate valid license while online
 2. Verify: Menu shows "Licensed"
 3. Disconnect internet (turn off WiFi)
-4. Relaunch ZAPLR
+4. Relaunch Zaplr
 5. Verify: Menu shows "Licensed (offline, last validated: [date])"
 6. Press hotkey
 7. Verify: Overlay works normally
@@ -818,25 +818,25 @@ git commit -m "docs: add manual test results for license system"
 
 ## Overview
 
-ZAPLR uses a 15-day trial system backed by Polar.sh for license management.
+Zaplr uses a 15-day trial system backed by Polar.sh for license management.
 
 ## How It Works
 
 ### Trial Period
 - Trial starts on first app launch
-- Trial duration is determined by the creation date of `~/Library/Application Support/ZAPLR/`
+- Trial duration is determined by the creation date of `~/Library/Application Support/Zaplr/`
 - No server communication during trial
 - After 15 days, the app enters locked mode
 
 ### License Validation
 - Licenses are purchased through Polar.sh
-- Users receive license keys via email (format: `ZAPLR_xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`)
+- Users receive license keys via email (format: `Zaplr_xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`)
 - License validation happens on app launch via Polar.sh API
 - Offline grace period: unlimited (app works offline if previously validated)
 
 ### Data Storage
-- **Trial start date**: Filesystem metadata (`~/Library/Application Support/ZAPLR/` creation date)
-- **Last validation**: Filesystem metadata (`~/Library/Application Support/ZAPLR/.do_not_remove` modification date)
+- **Trial start date**: Filesystem metadata (`~/Library/Application Support/Zaplr/` creation date)
+- **Last validation**: Filesystem metadata (`~/Library/Application Support/Zaplr/.do_not_remove` modification date)
 - **License key**: UserDefaults (`license_key`)
 
 ### Security Approach

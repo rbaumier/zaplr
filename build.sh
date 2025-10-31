@@ -6,25 +6,25 @@ echo "🦀 Building Rust extractor..."
 cd rust-extractor && cargo build --release && cd ..
 
 # Copy dylib to where Xcode can find it
-mkdir -p ZAPLR/Frameworks
-cp rust-extractor/target/release/libzaplr_ax.dylib ZAPLR/Frameworks/
+mkdir -p Zaplr/Frameworks
+cp rust-extractor/target/release/libzaplr_ax.dylib Zaplr/Frameworks/
 
 echo "🔨 Building Zaplr..."
-xcodebuild -scheme ZAPLR -configuration Debug -derivedDataPath build clean build 2>&1 | tail -10
+xcodebuild -scheme Zaplr -configuration Debug -derivedDataPath build clean build 2>&1 | tail -10
 
 # Copy dylib to app bundle Frameworks folder before deployment
 echo "📦 Copying dylib to app bundle..."
-mkdir -p build/Build/Products/Debug/ZAPLR.app/Contents/Frameworks
-cp ZAPLR/Frameworks/libzaplr_ax.dylib build/Build/Products/Debug/ZAPLR.app/Contents/Frameworks/
+mkdir -p build/Build/Products/Debug/Zaplr.app/Contents/Frameworks
+cp Zaplr/Frameworks/libzaplr_ax.dylib build/Build/Products/Debug/Zaplr.app/Contents/Frameworks/
 
 echo "📦 Deploying to /Applications (preserving permissions)..."
 # Use rsync to preserve app signature and permissions
-rsync -a --delete build/Build/Products/Debug/ZAPLR.app/ /Applications/ZAPLR.app/
+rsync -a --delete build/Build/Products/Debug/Zaplr.app/ /Applications/Zaplr.app/
 
 echo "🔄 Restarting Zaplr..."
-osascript -e 'tell application "ZAPLR" to quit' 2>/dev/null || true
+osascript -e 'tell application "Zaplr" to quit' 2>/dev/null || true
 sleep 1
-open -a ZAPLR
+open -a Zaplr
 sleep 2
 
 echo "✅ Build complete! Zaplr is running."

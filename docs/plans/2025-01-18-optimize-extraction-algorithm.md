@@ -29,7 +29,7 @@
 ## Task 1: Skip Non-Clickable Container Subtrees
 
 **Files:**
-- Modify: `ZAPLR/Core/AccessibilityExtractor.swift:278-405`
+- Modify: `Zaplr/Core/AccessibilityExtractor.swift:278-405`
 
 **Context:** Currently we traverse every element including deep container hierarchies (AXGroup, AXScrollArea, AXSplitGroup) that rarely contain clickable children directly. We should check if a container has clickable children BEFORE recursing into it.
 
@@ -91,7 +91,7 @@ Expected:
 **Step 4: Commit**
 
 ```bash
-git add ZAPLR/Core/AccessibilityExtractor.swift
+git add Zaplr/Core/AccessibilityExtractor.swift
 git commit -m "perf: skip non-clickable container subtrees
 
 Skip AXGroup, AXScrollArea, AXToolbar etc. to avoid traversing
@@ -107,7 +107,7 @@ Expected: 500ms → 250-350ms (30-50% faster)
 ## Task 2: Batch Fetch Role + Children Together
 
 **Files:**
-- Modify: `ZAPLR/Core/AccessibilityExtractor.swift:278-405`
+- Modify: `Zaplr/Core/AccessibilityExtractor.swift:278-405`
 
 **Context:** Currently we call `getAttribute` for role (line 289), then separately for children (line 395). Each is an IPC roundtrip. We can fetch both in a single call using `getAttributes`.
 
@@ -162,7 +162,7 @@ Expected:
 **Step 4: Commit**
 
 ```bash
-git add ZAPLR/Core/AccessibilityExtractor.swift
+git add Zaplr/Core/AccessibilityExtractor.swift
 git commit -m "perf: batch fetch role and children together
 
 Single IPC call to get both role and children list.
@@ -177,7 +177,7 @@ Expected: Additional 30-40% improvement (250ms → 150-200ms)
 ## Task 3: Early Skip Based on Clickability
 
 **Files:**
-- Modify: `ZAPLR/Core/AccessibilityExtractor.swift:342-387`
+- Modify: `Zaplr/Core/AccessibilityExtractor.swift:342-387`
 
 **Context:** We check clickableRoles after traversing. We can check earlier and skip fetching attributes for non-clickable elements entirely.
 
@@ -248,7 +248,7 @@ Expected:
 **Step 3: Commit**
 
 ```bash
-git add ZAPLR/Core/AccessibilityExtractor.swift
+git add Zaplr/Core/AccessibilityExtractor.swift
 git commit -m "perf: skip attribute fetch for non-clickable elements
 
 Check role clickability before expensive attribute fetching.
@@ -264,7 +264,7 @@ Combined total: 500ms → <120ms (76%+ faster)
 ## Task 4: Add Performance Instrumentation
 
 **Files:**
-- Modify: `ZAPLR/Core/AccessibilityExtractor.swift:278-405`
+- Modify: `Zaplr/Core/AccessibilityExtractor.swift:278-405`
 
 **Step 1: Add counters for analysis**
 
@@ -324,7 +324,7 @@ Expected output:
 **Step 5: Commit**
 
 ```bash
-git add ZAPLR/Core/AccessibilityExtractor.swift
+git add Zaplr/Core/AccessibilityExtractor.swift
 git commit -m "perf: add traversal performance instrumentation
 
 Track elements traversed, skipped, and attribute fetches.

@@ -1,5 +1,5 @@
 import XCTest
-@testable import ZAPLR
+@testable import Zaplr
 
 class LicenseSystemTests: XCTestCase {
 
@@ -58,7 +58,7 @@ class LicenseSystemTests: XCTestCase {
     // MARK: - License Key Format Validation Tests
 
     func testValidateLicenseKeyFormat_ValidKey() {
-        let validKey = "ZAPLR_12345678-1234-1234-1234-123456789abc"
+        let validKey = "Zaplr_12345678-1234-1234-1234-123456789abc"
         XCTAssertTrue(
             LicenseManager.shared.validateLicenseKeyFormat(validKey),
             "Valid license key format should pass validation"
@@ -66,7 +66,7 @@ class LicenseSystemTests: XCTestCase {
     }
 
     func testValidateLicenseKeyFormat_ValidKeyUppercase() {
-        let validKey = "ZAPLR_ABCDEF12-ABCD-ABCD-ABCD-ABCDEFABCDEF"
+        let validKey = "Zaplr_ABCDEF12-ABCD-ABCD-ABCD-ABCDEFABCDEF"
         XCTAssertTrue(
             LicenseManager.shared.validateLicenseKeyFormat(validKey),
             "Valid uppercase license key should pass validation"
@@ -82,7 +82,7 @@ class LicenseSystemTests: XCTestCase {
     }
 
     func testValidateLicenseKeyFormat_MissingDashes() {
-        let invalidKey = "ZAPLR_12345678123412341234123456789abc"
+        let invalidKey = "Zaplr_12345678123412341234123456789abc"
         XCTAssertFalse(
             LicenseManager.shared.validateLicenseKeyFormat(invalidKey),
             "License key without dashes should fail validation"
@@ -90,7 +90,7 @@ class LicenseSystemTests: XCTestCase {
     }
 
     func testValidateLicenseKeyFormat_TooShort() {
-        let invalidKey = "ZAPLR_1234-1234-1234-1234"
+        let invalidKey = "Zaplr_1234-1234-1234-1234"
         XCTAssertFalse(
             LicenseManager.shared.validateLicenseKeyFormat(invalidKey),
             "License key too short should fail validation"
@@ -98,7 +98,7 @@ class LicenseSystemTests: XCTestCase {
     }
 
     func testValidateLicenseKeyFormat_TooLong() {
-        let invalidKey = "ZAPLR_12345678-1234-1234-1234-123456789abcdef"
+        let invalidKey = "Zaplr_12345678-1234-1234-1234-123456789abcdef"
         XCTAssertFalse(
             LicenseManager.shared.validateLicenseKeyFormat(invalidKey),
             "License key too long should fail validation"
@@ -122,7 +122,7 @@ class LicenseSystemTests: XCTestCase {
     // MARK: - License Key Storage Tests
 
     func testSaveAndGetLicenseKey() {
-        let testKey = "ZAPLR_12345678-1234-1234-1234-123456789abc"
+        let testKey = "Zaplr_12345678-1234-1234-1234-123456789abc"
 
         // Save the key
         LicenseManager.shared.saveLicenseKey(testKey)
@@ -137,7 +137,7 @@ class LicenseSystemTests: XCTestCase {
     }
 
     func testClearLicenseKey() {
-        let testKey = "ZAPLR_12345678-1234-1234-1234-123456789abc"
+        let testKey = "Zaplr_12345678-1234-1234-1234-123456789abc"
 
         // Save the key
         LicenseManager.shared.saveLicenseKey(testKey)
@@ -242,7 +242,7 @@ class LicenseSystemTests: XCTestCase {
 
     func testCheckLicenseStatus_WithInvalidLicense_ReturnsInvalid() async {
         // Set an invalid license key
-        let invalidKey = "ZAPLR_00000000-0000-0000-0000-000000000000"
+        let invalidKey = "Zaplr_00000000-0000-0000-0000-000000000000"
         LicenseManager.shared.saveLicenseKey(invalidKey)
 
         // Check license status
@@ -267,7 +267,7 @@ class LicenseSystemTests: XCTestCase {
     // MARK: - Edge Cases
 
     func testLicenseKeyStorage_HandlesSpecialCharacters() {
-        let keyWithSpaces = "  ZAPLR_12345678-1234-1234-1234-123456789abc  "
+        let keyWithSpaces = "  Zaplr_12345678-1234-1234-1234-123456789abc  "
 
         LicenseManager.shared.saveLicenseKey(keyWithSpaces)
         let retrieved = LicenseManager.shared.getLicenseKey()
@@ -279,7 +279,7 @@ class LicenseSystemTests: XCTestCase {
     }
 
     func testLicenseKeyValidation_TrimsWhitespace() {
-        let keyWithSpaces = "  ZAPLR_12345678-1234-1234-1234-123456789abc  "
+        let keyWithSpaces = "  Zaplr_12345678-1234-1234-1234-123456789abc  "
 
         // Validation should fail with whitespace (strict format)
         XCTAssertFalse(

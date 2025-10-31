@@ -17,15 +17,15 @@
 **Goal:** Mesurer précisément chaque micro-phase du pipeline pour identifier les vrais bottlenecks
 
 **Files:**
-- Modify: `ZAPLR/Core/HotkeyManager.swift` (add timestamp capture)
-- Modify: `ZAPLR/ZAPLRApp.swift:58-93` (showOverlay profiling)
-- Modify: `ZAPLR/UI/OverlayWindow.swift` (show() profiling)
-- Modify: `ZAPLR/Core/AccessibilityExtractor.swift` (detailed phase timing)
-- Create: `ZAPLR/Utils/PerformanceProfiler.swift` (centralized profiling)
+- Modify: `Zaplr/Core/HotkeyManager.swift` (add timestamp capture)
+- Modify: `Zaplr/ZaplrApp.swift:58-93` (showOverlay profiling)
+- Modify: `Zaplr/UI/OverlayWindow.swift` (show() profiling)
+- Modify: `Zaplr/Core/AccessibilityExtractor.swift` (detailed phase timing)
+- Create: `Zaplr/Utils/PerformanceProfiler.swift` (centralized profiling)
 
 **Step 1: Create PerformanceProfiler utility**
 
-Create `ZAPLR/Utils/PerformanceProfiler.swift`:
+Create `Zaplr/Utils/PerformanceProfiler.swift`:
 
 ```swift
 import Foundation
@@ -70,7 +70,7 @@ class PerformanceProfiler {
 
 **Step 2: Add profiling to hotkey capture**
 
-Modify `ZAPLR/Core/HotkeyManager.swift` in `registerHotkey()`:
+Modify `Zaplr/Core/HotkeyManager.swift` in `registerHotkey()`:
 
 ```swift
 EventHotKeyInstall(eventType, { event, userData in
@@ -92,7 +92,7 @@ EventHotKeyInstall(eventType, { event, userData in
 
 **Step 3: Add profiling to showOverlay**
 
-Modify `ZAPLR/ZAPLRApp.swift` in `showOverlay()`:
+Modify `Zaplr/ZaplrApp.swift` in `showOverlay()`:
 
 ```swift
 private func showOverlay(targetApp: NSRunningApplication?) {
@@ -118,7 +118,7 @@ private func showOverlay(targetApp: NSRunningApplication?) {
 
 **Step 4: Add profiling to overlay window show**
 
-Modify `ZAPLR/UI/OverlayWindow.swift` in `show()`:
+Modify `Zaplr/UI/OverlayWindow.swift` in `show()`:
 
 ```swift
 func show(targetApp: NSRunningApplication?) {
@@ -155,7 +155,7 @@ func show(targetApp: NSRunningApplication?) {
 
 **Step 5: Add detailed extraction profiling**
 
-Modify `ZAPLR/Core/AccessibilityExtractor.swift` in `extractElements()`:
+Modify `Zaplr/Core/AccessibilityExtractor.swift` in `extractElements()`:
 
 ```swift
 func extractElements(...) async -> Result<[UIElement], AccessibilityError> {
@@ -314,12 +314,12 @@ git commit -m "docs: detailed performance analysis from 10 samples"
 **Solution:** Create window at app launch, keep it hidden, just show it on hotkey
 
 **Files:**
-- Modify: `ZAPLR/UI/OverlayWindow.swift`
-- Modify: `ZAPLR/ZAPLRApp.swift:33-37`
+- Modify: `Zaplr/UI/OverlayWindow.swift`
+- Modify: `Zaplr/ZaplrApp.swift:33-37`
 
 **Step 1: Pre-create window at app launch**
 
-Modify `ZAPLR/ZAPLRApp.swift` in `applicationDidFinishLaunching()`:
+Modify `Zaplr/ZaplrApp.swift` in `applicationDidFinishLaunching()`:
 
 ```swift
 func applicationDidFinishLaunching(_ notification: Notification) {
@@ -337,7 +337,7 @@ func applicationDidFinishLaunching(_ notification: Notification) {
 
 **Step 2: Implement prewarmWindow()**
 
-Add to `ZAPLR/UI/OverlayWindowController`:
+Add to `Zaplr/UI/OverlayWindowController`:
 
 ```swift
 func prewarmWindow() {
@@ -357,7 +357,7 @@ func prewarmWindow() {
 
 **Step 3: Simplify show() to just makeKeyAndOrderFront**
 
-Modify `show()` in `ZAPLR/UI/OverlayWindowController`:
+Modify `show()` in `Zaplr/UI/OverlayWindowController`:
 
 ```swift
 func show(targetApp: NSRunningApplication?) {
@@ -408,7 +408,7 @@ Part of maximum performance optimization plan."
 **Solution:** Cache the AXUIElement for each app PID with 30s TTL
 
 **Files:**
-- Modify: `ZAPLR/Core/AccessibilityExtractor.swift`
+- Modify: `Zaplr/Core/AccessibilityExtractor.swift`
 
 **Step 1: Add AXUIElement cache**
 
@@ -498,7 +498,7 @@ Part of maximum performance optimization plan."
 **Solution:** Use TaskGroup to fetch children in parallel
 
 **Files:**
-- Modify: `ZAPLR/Core/AccessibilityExtractor.swift:354-361`
+- Modify: `Zaplr/Core/AccessibilityExtractor.swift:354-361`
 
 **Step 1: Parallelize recursive extraction**
 
@@ -567,8 +567,8 @@ Part of maximum performance optimization plan."
 **Solution:** Show overlay immediately with "Loading..." state, populate asynchronously
 
 **Files:**
-- Modify: `ZAPLR/UI/OverlayWindow.swift`
-- Modify: `ZAPLR/UI/MainContentView.swift`
+- Modify: `Zaplr/UI/OverlayWindow.swift`
+- Modify: `Zaplr/UI/MainContentView.swift`
 
 **Step 1: Add loading state**
 
@@ -687,7 +687,7 @@ Part of maximum performance optimization plan."
 **Solution:** Pre-allocate buffer pool, reuse buffers
 
 **Files:**
-- Modify: `ZAPLR/Rendering/HighlightRenderer.swift`
+- Modify: `Zaplr/Rendering/HighlightRenderer.swift`
 
 **Step 1: Add buffer pool**
 
@@ -807,7 +807,7 @@ Create `tests/performance_test.sh`:
 ```bash
 #!/bin/bash
 
-echo "=== ZAPLR Performance Test Suite ==="
+echo "=== Zaplr Performance Test Suite ==="
 echo ""
 
 # Clear log

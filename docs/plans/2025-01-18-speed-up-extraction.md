@@ -26,7 +26,7 @@
 ## Task 1: Limit Recursion Depth for Faster Traversal
 
 **Files:**
-- Modify: `ZAPLR/Core/AccessibilityExtractor.swift:282-286`
+- Modify: `Zaplr/Core/AccessibilityExtractor.swift:282-286`
 
 **Context:** Currently maxDepth=15 allows traversing very deep trees. Most clickable UI elements (buttons, links, text fields) are within 5 levels of the window root. Reducing depth will skip deep nested containers that rarely contain actionable elements.
 
@@ -69,7 +69,7 @@ Expected:
 **Step 4: Commit**
 
 ```bash
-git add ZAPLR/Core/AccessibilityExtractor.swift
+git add Zaplr/Core/AccessibilityExtractor.swift
 git commit -m "perf: limit recursion depth to 5 for faster extraction
 
 Reduces tree traversal from 15 to 5 levels deep.
@@ -84,7 +84,7 @@ Expected: 20-40% faster extraction (500ms → 300-400ms)
 ## Task 2: Early Termination When Enough Elements Found
 
 **Files:**
-- Modify: `ZAPLR/Core/AccessibilityExtractor.swift:278-405`
+- Modify: `Zaplr/Core/AccessibilityExtractor.swift:278-405`
 
 **Context:** Continue extracting until we have enough clickable elements. Most users need <50 elements visible at once. Stop traversing when we hit this limit.
 
@@ -135,7 +135,7 @@ Expected:
 **Step 4: Commit**
 
 ```bash
-git add ZAPLR/Core/AccessibilityExtractor.swift
+git add Zaplr/Core/AccessibilityExtractor.swift
 git commit -m "perf: add early termination at 50 elements
 
 Stops tree traversal when enough clickable elements found.
@@ -152,8 +152,8 @@ Expected: Additional 25% improvement (300ms → 200-250ms)
 **Files:**
 - Modify: `zaplr-ax/src/lib.rs`
 - Modify: `zaplr-ax/src/ax_bindings.rs`
-- Modify: `ZAPLR/Rust/RustBridge.swift`
-- Modify: `ZAPLR/Core/AccessibilityExtractor.swift:348-387`
+- Modify: `Zaplr/Rust/RustBridge.swift`
+- Modify: `Zaplr/Core/AccessibilityExtractor.swift:348-387`
 
 **Context:** Swift→C→macOS API has overhead. Rust can call Accessibility API directly with less overhead. Current batch attribute fetching in Swift takes ~6-7ms per element. Rust can do this in ~1ms.
 
@@ -246,7 +246,7 @@ pub type CFBooleanRef = *const c_void;
 
 **Step 3: Add Swift bridge function**
 
-In `ZAPLR/Rust/RustBridge.swift`:
+In `Zaplr/Rust/RustBridge.swift`:
 
 ```swift
 func extractElementAttributes(_ element: AXUIElement) -> (title: String, frame: CGRect, isHidden: Bool)? {
@@ -300,7 +300,7 @@ Expected:
 **Step 6: Commit**
 
 ```bash
-git add zaplr-ax/src/lib.rs zaplr-ax/src/ax_bindings.rs ZAPLR/Rust/RustBridge.swift ZAPLR/Core/AccessibilityExtractor.swift
+git add zaplr-ax/src/lib.rs zaplr-ax/src/ax_bindings.rs Zaplr/Rust/RustBridge.swift Zaplr/Core/AccessibilityExtractor.swift
 git commit -m "perf: move attribute fetching to Rust for 5-10x speed
 
 Uses AXUIElementCopyMultipleAttributeValues for single IPC call.

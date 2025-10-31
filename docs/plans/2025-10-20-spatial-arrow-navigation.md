@@ -13,11 +13,11 @@
 ### Task 1: Create Spatial Navigation Algorithm
 
 **Files:**
-- Create: `ZAPLR/Core/SpatialNavigation.swift`
+- Create: `Zaplr/Core/SpatialNavigation.swift`
 
 **Step 1: Create the file with enum and function signature**
 
-Create `ZAPLR/Core/SpatialNavigation.swift`:
+Create `Zaplr/Core/SpatialNavigation.swift`:
 
 ```swift
 import Foundation
@@ -146,7 +146,7 @@ Expected: App builds successfully, no navigation changes yet (we haven't wired i
 **Step 6: Commit**
 
 ```bash
-git add ZAPLR/Core/SpatialNavigation.swift
+git add Zaplr/Core/SpatialNavigation.swift
 git commit -m "feat: add spatial navigation algorithm with weighted cone search"
 ```
 
@@ -155,12 +155,12 @@ git commit -m "feat: add spatial navigation algorithm with weighted cone search"
 ### Task 2: Wire Up Left/Right Arrow Keys
 
 **Files:**
-- Modify: `ZAPLR/ZAPLRApp.swift:251-258` (arrow key handlers)
-- Modify: `ZAPLR/UI/OverlayWindow.swift:658-664` (moveSelection function)
+- Modify: `Zaplr/ZaplrApp.swift:251-258` (arrow key handlers)
+- Modify: `Zaplr/UI/OverlayWindow.swift:658-664` (moveSelection function)
 
 **Step 1: Import SpatialNavigation and add Left/Right handlers**
 
-In `ZAPLR/ZAPLRApp.swift`, locate the arrow key handling section (around line 251):
+In `Zaplr/ZaplrApp.swift`, locate the arrow key handling section (around line 251):
 
 ```swift
 // Arrow keys - normal navigation
@@ -194,7 +194,7 @@ if event.keyCode == 125 { // Down arrow
 
 **Step 2: Add new moveSelectionSpatial method**
 
-In `ZAPLR/UI/OverlayWindow.swift`, replace the existing `moveSelection(by:)` function (line 658):
+In `Zaplr/UI/OverlayWindow.swift`, replace the existing `moveSelection(by:)` function (line 658):
 
 ```swift
 func moveSelection(by offset: Int) {
@@ -268,7 +268,7 @@ Expected: See log messages like "🎯 Spatial nav down: moved to index 3"
 **Step 6: Commit**
 
 ```bash
-git add ZAPLR/ZAPLRApp.swift ZAPLR/UI/OverlayWindow.swift
+git add Zaplr/ZaplrApp.swift Zaplr/UI/OverlayWindow.swift
 git commit -m "feat: wire up spatial navigation for all arrow keys"
 ```
 
@@ -277,7 +277,7 @@ git commit -m "feat: wire up spatial navigation for all arrow keys"
 ### Task 3: Test Edge Cases and Refine
 
 **Files:**
-- Modify: `ZAPLR/Core/SpatialNavigation.swift` (if bugs found)
+- Modify: `Zaplr/Core/SpatialNavigation.swift` (if bugs found)
 
 **Step 1: Test no initial selection**
 
@@ -321,7 +321,7 @@ If navigation feels wrong, adjust weights in `SpatialNavigation.swift`:
 **Step 6: Commit any fixes**
 
 ```bash
-git add ZAPLR/Core/SpatialNavigation.swift
+git add Zaplr/Core/SpatialNavigation.swift
 git commit -m "fix: adjust spatial navigation weights for better UX"
 ```
 
@@ -330,11 +330,11 @@ git commit -m "fix: adjust spatial navigation weights for better UX"
 ### Task 4: Remove Linear Navigation (Cleanup)
 
 **Files:**
-- Modify: `ZAPLR/UI/OverlayWindow.swift:658-664`
+- Modify: `Zaplr/UI/OverlayWindow.swift:658-664`
 
 **Step 1: Remove legacy moveSelection function**
 
-In `ZAPLR/UI/OverlayWindow.swift`, delete the old `moveSelection(by:)` function:
+In `Zaplr/UI/OverlayWindow.swift`, delete the old `moveSelection(by:)` function:
 
 ```swift
 /// Legacy linear navigation (kept for reference, can be removed later)
@@ -355,7 +355,7 @@ Expected: Build succeeds (no compilation errors about missing function)
 **Step 3: Commit**
 
 ```bash
-git add ZAPLR/UI/OverlayWindow.swift
+git add Zaplr/UI/OverlayWindow.swift
 git commit -m "refactor: remove linear navigation, spatial is now primary"
 ```
 

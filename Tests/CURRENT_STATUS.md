@@ -5,8 +5,8 @@
 All the automated test infrastructure is **fully implemented**:
 
 1. **Event Logging** - Complete
-   - `ZAPLR/Core/TestEvent.swift` - 12 event types
-   - `ZAPLR/Core/EventLogger.swift` - Thread-safe WAL logger
+   - `Zaplr/Core/TestEvent.swift` - 12 event types
+   - `Zaplr/Core/EventLogger.swift` - Thread-safe WAL logger
    - Integrated in 3 files (14 logging points total)
    - Builds successfully
 
@@ -30,7 +30,7 @@ All the automated test infrastructure is **fully implemented**:
 
 ## ⚠️ Current Blocker
 
-**The event logging doesn't activate because `ZAPLR_TEST_MODE=1` environment variable isn't being read by the app.**
+**The event logging doesn't activate because `Zaplr_TEST_MODE=1` environment variable isn't being read by the app.**
 
 ### Why This Happens
 
@@ -38,7 +38,7 @@ macOS GUI apps launched via Finder or `open` don't inherit environment variables
 
 ### What We Tried
 
-1. ✅ `launchctl setenv ZAPLR_TEST_MODE 1` - Correct approach but requires logout/login
+1. ✅ `launchctl setenv Zaplr_TEST_MODE 1` - Correct approach but requires logout/login
 2. ✅ Modified `TestRunner.swift` to set environment - Doesn't work for GUI apps
 3. ✅ Build succeeds, all code compiles
 4. ❌ App doesn't create `/tmp/zaplr-events.jsonl` because environment var not detected
@@ -47,11 +47,11 @@ macOS GUI apps launched via Finder or `open` don't inherit environment variables
 
 ### Option 1: Restart Your Mac (Simplest)
 
-After setting `launchctl setenv ZAPLR_TEST_MODE 1`, a full logout/login or restart ensures all GUI apps see the environment variable.
+After setting `launchctl setenv Zaplr_TEST_MODE 1`, a full logout/login or restart ensures all GUI apps see the environment variable.
 
 ```bash
 # Set it
-launchctl setenv ZAPLR_TEST_MODE 1
+launchctl setenv Zaplr_TEST_MODE 1
 
 # Logout and login, or restart
 
@@ -63,11 +63,11 @@ swift TestRunner.swift scenarios/basic_flow.scenario
 
 ### Option 2: Modify EventLogger to Always Log (Quick Test)
 
-Temporarily change line 18 in `ZAPLR/Core/EventLogger.swift`:
+Temporarily change line 18 in `Zaplr/Core/EventLogger.swift`:
 
 ```swift
 // Change from:
-self.isEnabled = ProcessInfo.processInfo.environment["ZAPLR_TEST_MODE"] == "1"
+self.isEnabled = ProcessInfo.processInfo.environment["Zaplr_TEST_MODE"] == "1"
 
 // To:
 self.isEnabled = true  // Always log for testing
@@ -82,12 +82,12 @@ swift TestRunner.swift scenarios/basic_flow.scenario
 
 ### Option 3: Use Info.plist Environment (Production-Ready)
 
-Add environment variables to `ZAPLR/Info.plist`:
+Add environment variables to `Zaplr/Info.plist`:
 
 ```xml
 <key>LSEnvironment</key>
 <dict>
-    <key>ZAPLR_TEST_MODE</key>
+    <key>Zaplr_TEST_MODE</key>
     <string>1</string>
 </dict>
 ```
@@ -99,7 +99,7 @@ This embeds the environment variable in the app bundle.
 Modify the app to accept a command-line argument:
 
 ```swift
-// In ZAPLRApp.swift applicationDidFinishLaunching
+// In ZaplrApp.swift applicationDidFinishLaunching
 let args = CommandLine.arguments
 let testMode = args.contains("--test-mode")
 if testMode {
@@ -109,7 +109,7 @@ if testMode {
 
 Then launch with:
 ```bash
-/Applications/ZAPLR.app/Contents/MacOS/ZAPLR --test-mode
+/Applications/Zaplr.app/Contents/MacOS/Zaplr --test-mode
 ```
 
 ## ✅ How to Test (Once Environment Works)
@@ -125,7 +125,7 @@ cd Tests
 swift TestRunner.swift scenarios/basic_flow.scenario
 
 # The test will:
-# - Launch ZAPLR
+# - Launch Zaplr
 # - Simulate hotkey press
 # - Type search query
 # - Press Return
@@ -137,16 +137,16 @@ swift TestRunner.swift scenarios/basic_flow.scenario
 
 ```
 ================================================================================
-                    ZAPLR Automated Test Runner
+                    Zaplr Automated Test Runner
 ================================================================================
 📋 Scenario: scenarios/basic_flow.scenario
-📱 App: /Applications/ZAPLR.app
+📱 App: /Applications/Zaplr.app
 📝 Event Log: /tmp/zaplr-events.jsonl
 
 🔐 Checking accessibility permissions...
 ✅ Accessibility permissions granted
 
-✅ ZAPLR.app found
+✅ Zaplr.app found
 
 📖 Loading scenario...
 ✅ Scenario loaded: Basic Flow

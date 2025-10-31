@@ -1,4 +1,4 @@
-# ZAPLR v0.1 Automated Test Infrastructure
+# Zaplr v0.1 Automated Test Infrastructure
 
 **Fully automated end-to-end testing** using CGEvent-based UI automation and Write-Ahead Log (WAL) verification.
 
@@ -6,26 +6,26 @@
 
 ```bash
 # 1. Set test mode globally (macOS requirement for GUI apps)
-launchctl setenv ZAPLR_TEST_MODE 1
+launchctl setenv Zaplr_TEST_MODE 1
 
-# 2. Build and install ZAPLR
+# 2. Build and install Zaplr
 cd /Users/rbaumier/www/zaplr
-xcodebuild -project ZAPLR.xcodeproj -scheme ZAPLR -configuration Debug build
-cp -R ~/Library/Developer/Xcode/DerivedData/ZAPLR-*/Build/Products/Debug/ZAPLR.app /Applications/
+xcodebuild -project Zaplr.xcodeproj -scheme Zaplr -configuration Debug build
+cp -R ~/Library/Developer/Xcode/DerivedData/Zaplr-*/Build/Products/Debug/Zaplr.app /Applications/
 
 # 3. Run automated tests
 cd Tests
 swift TestRunner.swift scenarios/basic_flow.scenario
 
 # 4. Clean up (optional)
-launchctl unsetenv ZAPLR_TEST_MODE
+launchctl unsetenv Zaplr_TEST_MODE
 ```
 
 ## What This Does
 
 The test infrastructure provides **zero-touch automated testing**:
 
-1. Launches ZAPLR in test mode (event logging enabled)
+1. Launches Zaplr in test mode (event logging enabled)
 2. Simulates user actions via CGEvent automation
 3. Captures all events to `/tmp/zaplr-events.jsonl`
 4. Verifies behavior matches expected scenario
@@ -37,7 +37,7 @@ The test infrastructure provides **zero-touch automated testing**:
 
 ```
 ┌──────────────┐      ┌──────────────┐      ┌──────────────┐
-│ TestRunner   │─────>│  ZAPLR.app   │─────>│ Event Log    │
+│ TestRunner   │─────>│  Zaplr.app   │─────>│ Event Log    │
 │ (CGEvent)    │      │  (test mode) │      │ (WAL)        │
 └──────────────┘      └──────────────┘      └──────────────┘
        │                     │                      │
@@ -51,9 +51,9 @@ The test infrastructure provides **zero-touch automated testing**:
 ## Components
 
 ###  Core Event Logging
-- **ZAPLR/Core/TestEvent.swift** - 12 event types
-- **ZAPLR/Core/EventLogger.swift** - Thread-safe WAL writer
-- Integrated into: ZAPLRApp.swift, OverlayWindow.swift, AccessibilityExtractor.swift
+- **Zaplr/Core/TestEvent.swift** - 12 event types
+- **Zaplr/Core/EventLogger.swift** - Thread-safe WAL writer
+- Integrated into: ZaplrApp.swift, OverlayWindow.swift, AccessibilityExtractor.swift
 
 ### Automation Engine
 - **Tests/ActionExecutor.swift** - CGEvent-based UI automation
@@ -133,23 +133,23 @@ Grant your terminal accessibility permissions:
 macOS GUI apps don't inherit shell environment variables, so set it globally:
 
 ```bash
-launchctl setenv ZAPLR_TEST_MODE 1
+launchctl setenv Zaplr_TEST_MODE 1
 ```
 
 To disable after testing:
 
 ```bash
-launchctl unsetenv ZAPLR_TEST_MODE
+launchctl unsetenv Zaplr_TEST_MODE
 ```
 
-**Why this is needed:** The `EventLogger` checks `ProcessInfo.processInfo.environment["ZAPLR_TEST_MODE"]` to enable logging. GUI apps launched via `open` or Finder don't get shell variables, so we use `launchctl setenv` to set it in the user's launchd environment.
+**Why this is needed:** The `EventLogger` checks `ProcessInfo.processInfo.environment["Zaplr_TEST_MODE"]` to enable logging. GUI apps launched via `open` or Finder don't get shell variables, so we use `launchctl setenv` to set it in the user's launchd environment.
 
-### 3. Build and Install ZAPLR
+### 3. Build and Install Zaplr
 
 ```bash
 cd /Users/rbaumier/www/zaplr
-xcodebuild -project ZAPLR.xcodeproj -scheme ZAPLR -configuration Debug build
-cp -R ~/Library/Developer/Xcode/DerivedData/ZAPLR-*/Build/Products/Debug/ZAPLR.app /Applications/
+xcodebuild -project Zaplr.xcodeproj -scheme Zaplr -configuration Debug build
+cp -R ~/Library/Developer/Xcode/DerivedData/Zaplr-*/Build/Products/Debug/Zaplr.app /Applications/
 ```
 
 ## Usage
@@ -246,9 +246,9 @@ swift TestRunner.swift scenarios/basic_flow.scenario
 **Problem:** `/tmp/zaplr-events.jsonl` is empty or doesn't exist
 
 **Solution:**
-1. Verify test mode is set: `launchctl getenv ZAPLR_TEST_MODE` (should output `1`)
-2. If not set: `launchctl setenv ZAPLR_TEST_MODE 1`
-3. Restart ZAPLR
+1. Verify test mode is set: `launchctl getenv Zaplr_TEST_MODE` (should output `1`)
+2. If not set: `launchctl setenv Zaplr_TEST_MODE 1`
+3. Restart Zaplr
 4. Check EventLogger.swift:30 integration is correct
 
 ### Accessibility permission denied
@@ -270,7 +270,7 @@ swift TestRunner.swift scenarios/basic_flow.scenario
 python3 add_files_to_xcode.py
 
 # Rebuild
-xcodebuild -project ZAPLR.xcodeproj -scheme ZAPLR clean build
+xcodebuild -project Zaplr.xcodeproj -scheme Zaplr clean build
 ```
 
 ### Tests are slow
@@ -380,4 +380,4 @@ Events use JSON Lines format (`.jsonl`) - one JSON object per line:
 
 ## License
 
-Part of ZAPLR v0.1 internal testing infrastructure.
+Part of Zaplr v0.1 internal testing infrastructure.

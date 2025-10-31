@@ -1,5 +1,5 @@
 #!/bin/bash
-# ZAPLR Automated Test Runner
+# Zaplr Automated Test Runner
 # Usage: ./test.sh [scenario_file] [--manual]
 
 set -e
@@ -23,7 +23,7 @@ BLUE='\033[0;34m'
 NC='\033[0m' # No Color
 
 echo "======================================"
-echo " ZAPLR Automated Test Runner"
+echo " Zaplr Automated Test Runner"
 echo "======================================"
 echo ""
 

@@ -15,7 +15,7 @@ struct LicenseWindow: View {
                 .font(.title2)
                 .fontWeight(.semibold)
 
-            TextField("ZAPLR_xxxx-xxxx-xxxx-xxxx", text: $licenseKey)
+            TextField("Zaplr_xxxx-xxxx-xxxx-xxxx", text: $licenseKey)
                 .textFieldStyle(.roundedBorder)
                 .font(.system(.body, design: .monospaced))
                 .frame(width: 400)

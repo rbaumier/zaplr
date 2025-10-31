@@ -892,12 +892,12 @@ git commit -m "feat: add C-compatible FFI interface for Swift integration"
 ## Task 6: Create Swift FFI Bridge (Test-Only)
 
 **Files:**
-- Create: `ZAPLR/Rust/RustBridge.swift`
+- Create: `Zaplr/Rust/RustBridge.swift`
 - Modify: `build.sh` (copy dylib before build)
 
 **Step 1: Create RustBridge.swift with FFI declarations**
 
-Create `ZAPLR/Rust/RustBridge.swift`:
+Create `Zaplr/Rust/RustBridge.swift`:
 
 ```swift
 import Foundation
@@ -1030,7 +1030,7 @@ class RustExtractor {
 
 **Step 2: Make UIElement.axElement optional**
 
-Modify `ZAPLR/Core/UIElement.swift`:
+Modify `Zaplr/Core/UIElement.swift`:
 
 ```swift
 import Foundation
@@ -1061,20 +1061,20 @@ echo "🦀 Building Rust extractor..."
 cd rust-extractor && cargo build --release && cd ..
 
 # Copy dylib to where Xcode can find it
-mkdir -p ZAPLR/Frameworks
-cp rust-extractor/target/release/libzaplr_ax.dylib ZAPLR/Frameworks/
+mkdir -p Zaplr/Frameworks
+cp rust-extractor/target/release/libzaplr_ax.dylib Zaplr/Frameworks/
 
 echo "🔨 Building Zaplr..."
-xcodebuild -scheme ZAPLR -configuration Debug -derivedDataPath build clean build 2>&1 | tail -10
+xcodebuild -scheme Zaplr -configuration Debug -derivedDataPath build clean build 2>&1 | tail -10
 
 echo "📦 Deploying to /Applications (preserving permissions)..."
 # Use rsync to preserve app signature and permissions
-rsync -a --delete build/Build/Products/Debug/ZAPLR.app/ /Applications/ZAPLR.app/
+rsync -a --delete build/Build/Products/Debug/Zaplr.app/ /Applications/Zaplr.app/
 
 echo "🔄 Restarting Zaplr..."
-osascript -e 'tell application "ZAPLR" to quit' 2>/dev/null || true
+osascript -e 'tell application "Zaplr" to quit' 2>/dev/null || true
 sleep 1
-open -a ZAPLR
+open -a Zaplr
 sleep 2
 
 echo "✅ Build complete! Zaplr is running."
@@ -1086,33 +1086,33 @@ echo "   - Use Cmd+Alt+Ctrl+Shift+F to test"
 
 Run:
 ```bash
-open ZAPLR.xcodeproj
+open Zaplr.xcodeproj
 ```
 
 In Xcode:
-1. Right-click "ZAPLR" folder in navigator
-2. Select "Add Files to ZAPLR..."
-3. Navigate to ZAPLR/Rust/
+1. Right-click "Zaplr" folder in navigator
+2. Select "Add Files to Zaplr..."
+3. Navigate to Zaplr/Rust/
 4. Select RustBridge.swift
-5. Ensure "Add to targets: ZAPLR" is checked
+5. Ensure "Add to targets: Zaplr" is checked
 6. Click "Add"
 
 **Step 5: Add libzaplr_ax.dylib to Xcode project**
 
 In Xcode:
-1. Select project "ZAPLR" in navigator
-2. Select target "ZAPLR"
+1. Select project "Zaplr" in navigator
+2. Select target "Zaplr"
 3. Go to "General" tab
 4. Under "Frameworks, Libraries, and Embedded Content"
 5. Click "+" button
 6. Click "Add Other..." → "Add Files..."
-7. Navigate to ZAPLR/Frameworks/libzaplr_ax.dylib
+7. Navigate to Zaplr/Frameworks/libzaplr_ax.dylib
 8. Click "Open"
 9. Set "Embed" to "Embed & Sign"
 
 **Step 6: Test connection from Swift**
 
-Modify `ZAPLR/ZAPLRApp.swift` to add after `applicationDidFinishLaunching`:
+Modify `Zaplr/ZaplrApp.swift` to add after `applicationDidFinishLaunching`:
 
 ```swift
 func applicationDidFinishLaunching(_ notification: Notification) {
@@ -1156,7 +1156,7 @@ Expected: App works normally with Swift extraction
 **Step 9: Commit**
 
 ```bash
-git add ZAPLR/ build.sh ZAPLR.xcodeproj/
+git add Zaplr/ build.sh Zaplr.xcodeproj/
 git commit -m "feat: add Swift FFI bridge with Rust connection test"
 ```
 
@@ -1165,11 +1165,11 @@ git commit -m "feat: add Swift FFI bridge with Rust connection test"
 ## Task 7: Integrate Rust Extraction (Rust Only)
 
 **Files:**
-- Modify: `ZAPLR/Core/AccessibilityExtractor.swift:52` (replace with Rust-only)
+- Modify: `Zaplr/Core/AccessibilityExtractor.swift:52` (replace with Rust-only)
 
 **Step 1: Replace AccessibilityExtractor with Rust-only version**
 
-Modify `ZAPLR/Core/AccessibilityExtractor.swift`, in `extractElements` function around line 52, replace existing extraction with:
+Modify `Zaplr/Core/AccessibilityExtractor.swift`, in `extractElements` function around line 52, replace existing extraction with:
 
 ```swift
 func extractElements(targetApp: NSRunningApplication? = nil, timeout: TimeInterval = 0.5) async -> Result<[UIElement], AccessibilityError> {
@@ -1276,7 +1276,7 @@ Expected: Clicking works via mouse simulation (since axElement is nil)
 **Step 7: Commit**
 
 ```bash
-git add ZAPLR/
+git add Zaplr/
 git commit -m "feat: integrate Rust extraction (Rust only, no fallback)"
 ```
 
@@ -1285,11 +1285,11 @@ git commit -m "feat: integrate Rust extraction (Rust only, no fallback)"
 ## Task 8: Fix Click Functionality for Rust Elements
 
 **Files:**
-- Modify: `ZAPLR/ZAPLRApp.swift:61` (clickElement function)
+- Modify: `Zaplr/ZaplrApp.swift:61` (clickElement function)
 
 **Step 1: Update clickElement to handle nil axElement**
 
-Modify `ZAPLR/ZAPLRApp.swift`, the `clickElement` function around line 61:
+Modify `Zaplr/ZaplrApp.swift`, the `clickElement` function around line 61:
 
 ```swift
 private func clickElement(_ element: UIElement, keepOpen: Bool) {
@@ -1393,7 +1393,7 @@ Expected: All clicks work via mouse simulation
 **Step 4: Commit**
 
 ```bash
-git add ZAPLR/
+git add Zaplr/
 git commit -m "fix: update click handling for Rust-extracted elements"
 ```
 
@@ -1402,11 +1402,11 @@ git commit -m "fix: update click handling for Rust-extracted elements"
 ## Task 9: Update Icon Detection for Rust Elements
 
 **Files:**
-- Modify: `ZAPLR/UI/OverlayWindow.swift:319` (icon detection)
+- Modify: `Zaplr/UI/OverlayWindow.swift:319` (icon detection)
 
 **Step 1: Update icon detection to handle nil axElement**
 
-Modify `ZAPLR/UI/OverlayWindow.swift`, around line 319 in the highlight rendering code:
+Modify `Zaplr/UI/OverlayWindow.swift`, around line 319 in the highlight rendering code:
 
 ```swift
 // When no filter: only show labels for icons, no highlights
@@ -1471,7 +1471,7 @@ Expected: Icon detection works with heuristic for Rust extraction
 **Step 5: Commit**
 
 ```bash
-git add ZAPLR/
+git add Zaplr/
 git commit -m "fix: update icon detection for Rust-extracted elements"
 ```
 
@@ -1619,7 +1619,7 @@ print("======================================")
 
 // Test 1: Library loads
 print("\n1. Testing library loads...")
-let dylibPath = "ZAPLR/Frameworks/libzaplr_ax.dylib"
+let dylibPath = "Zaplr/Frameworks/libzaplr_ax.dylib"
 let fileExists = FileManager.default.fileExists(atPath: dylibPath)
 print("   dylib exists: \(fileExists ? "✅" : "❌")")
 guard fileExists else {
@@ -1643,7 +1643,7 @@ guard result == 42 else {
 print("\n3. Testing app launches...")
 let task = Process()
 task.launchPath = "/usr/bin/pgrep"
-task.arguments = ["ZAPLR"]
+task.arguments = ["Zaplr"]
 let pipe = Pipe()
 task.standardOutput = pipe
 task.launch()
@@ -1653,13 +1653,13 @@ let data = pipe.fileHandleForReading.readDataToEndOfFile()
 let output = String(data: data, encoding: .utf8) ?? ""
 let isRunning = !output.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
 
-print("   ZAPLR running: \(isRunning ? "✅" : "⚠️  (not running, but build succeeded)")")
+print("   Zaplr running: \(isRunning ? "✅" : "⚠️  (not running, but build succeeded)")")
 
 // Test 4: Check for crash logs
 print("\n4. Checking for recent crashes...")
 let crashPath = NSString(string: "~/Library/Logs/DiagnosticReports/").expandingTildeInPath
 let crashFiles = try? FileManager.default.contentsOfDirectory(atPath: crashPath)
-let zaplrCrashes = crashFiles?.filter { $0.contains("ZAPLR") && $0.contains("crash") } ?? []
+let zaplrCrashes = crashFiles?.filter { $0.contains("Zaplr") && $0.contains("crash") } ?? []
 let recentCrashes = zaplrCrashes.filter { filename in
     if let attrs = try? FileManager.default.attributesOfItem(atPath: "\(crashPath)/\(filename)"),
        let modDate = attrs[.modificationDate] as? Date {
@@ -1712,7 +1712,7 @@ Expected: All tests pass, app deploys and runs
 Temporarily break the test by renaming dylib:
 
 ```bash
-mv ZAPLR/Frameworks/libzaplr_ax.dylib ZAPLR/Frameworks/libzaplr_ax.dylib.bak
+mv Zaplr/Frameworks/libzaplr_ax.dylib Zaplr/Frameworks/libzaplr_ax.dylib.bak
 ./build.sh
 ```
 
@@ -1720,7 +1720,7 @@ Expected: Build fails with "dylib not found" error
 
 Restore:
 ```bash
-mv ZAPLR/Frameworks/libzaplr_ax.dylib.bak ZAPLR/Frameworks/libzaplr_ax.dylib
+mv Zaplr/Frameworks/libzaplr_ax.dylib.bak Zaplr/Frameworks/libzaplr_ax.dylib
 ./build.sh
 ```
 

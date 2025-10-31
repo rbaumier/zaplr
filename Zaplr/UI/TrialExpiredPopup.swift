@@ -15,7 +15,7 @@ struct TrialExpiredPopup: View {
                     .font(.title2)
                     .fontWeight(.semibold)
 
-                Text("Purchase a license to continue using ZAPLR")
+                Text("Purchase a license to continue using Zaplr")
                     .font(.body)
                     .foregroundColor(.secondary)
             }

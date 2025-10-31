@@ -13,7 +13,7 @@
 ## Task 1: Create Preference Section Enum and Sidebar
 
 **Files:**
-- Create: `ZAPLR/UI/PreferencesSidebar.swift`
+- Create: `Zaplr/UI/PreferencesSidebar.swift`
 
 **Step 1: Create PreferenceSection enum**
 
@@ -54,13 +54,13 @@ struct PreferencesSidebar: View {
 
 **Step 3: Build and verify**
 
-Run: `xcodebuild -project ZAPLR.xcodeproj -scheme ZAPLR build`
+Run: `xcodebuild -project Zaplr.xcodeproj -scheme Zaplr build`
 Expected: Build succeeds
 
 **Step 4: Commit**
 
 ```bash
-git add ZAPLR/UI/PreferencesSidebar.swift
+git add Zaplr/UI/PreferencesSidebar.swift
 git commit -m "feat: add preferences sidebar with section enum"
 ```
 
@@ -69,7 +69,7 @@ git commit -m "feat: add preferences sidebar with section enum"
 ## Task 2: Create HotkeyRecorder Component
 
 **Files:**
-- Create: `ZAPLR/UI/HotkeyRecorderView.swift`
+- Create: `Zaplr/UI/HotkeyRecorderView.swift`
 
 **Step 1: Create HotkeyRecorderView structure**
 
@@ -183,13 +183,13 @@ extension NSEvent.ModifierFlags {
 
 **Step 2: Build and verify**
 
-Run: `xcodebuild -project ZAPLR.xcodeproj -scheme ZAPLR build`
+Run: `xcodebuild -project Zaplr.xcodeproj -scheme Zaplr build`
 Expected: Build succeeds
 
 **Step 3: Commit**
 
 ```bash
-git add ZAPLR/UI/HotkeyRecorderView.swift
+git add Zaplr/UI/HotkeyRecorderView.swift
 git commit -m "feat: add hotkey recorder component with silent validation"
 ```
 
@@ -198,7 +198,7 @@ git commit -m "feat: add hotkey recorder component with silent validation"
 ## Task 3: Create ShortcutsPreferencesView
 
 **Files:**
-- Create: `ZAPLR/UI/ShortcutsPreferencesView.swift`
+- Create: `Zaplr/UI/ShortcutsPreferencesView.swift`
 
 **Step 1: Create ShortcutsPreferencesView**
 
@@ -254,13 +254,13 @@ struct ShortcutsPreferencesView: View {
 
 **Step 2: Build and verify**
 
-Run: `xcodebuild -project ZAPLR.xcodeproj -scheme ZAPLR build`
+Run: `xcodebuild -project Zaplr.xcodeproj -scheme Zaplr build`
 Expected: Build succeeds
 
 **Step 3: Commit**
 
 ```bash
-git add ZAPLR/UI/ShortcutsPreferencesView.swift
+git add Zaplr/UI/ShortcutsPreferencesView.swift
 git commit -m "feat: add shortcuts preferences view with hotkey recorders"
 ```
 
@@ -269,8 +269,8 @@ git commit -m "feat: add shortcuts preferences view with hotkey recorders"
 ## Task 4: Create LicensePreferencesView
 
 **Files:**
-- Create: `ZAPLR/UI/LicensePreferencesView.swift`
-- Reference: `ZAPLR/UI/LicenseWindow.swift` (existing logic to adapt)
+- Create: `Zaplr/UI/LicensePreferencesView.swift`
+- Reference: `Zaplr/UI/LicenseWindow.swift` (existing logic to adapt)
 
 **Step 1: Create LicensePreferencesView with status display**
 
@@ -341,7 +341,7 @@ struct LicensePreferencesView: View {
                     Text(LicenseManager.shared.isLicensed ? "Change License" : "Enter License Key")
                         .font(.headline)
 
-                    TextField("ZAPLR_xxxx-xxxx-xxxx-xxxx", text: $licenseKey)
+                    TextField("Zaplr_xxxx-xxxx-xxxx-xxxx", text: $licenseKey)
                         .textFieldStyle(.roundedBorder)
                         .font(.system(.body, design: .monospaced))
                         .disabled(isValidating)
@@ -448,13 +448,13 @@ struct LicensePreferencesView: View {
 
 **Step 2: Build and verify**
 
-Run: `xcodebuild -project ZAPLR.xcodeproj -scheme ZAPLR build`
+Run: `xcodebuild -project Zaplr.xcodeproj -scheme Zaplr build`
 Expected: Build succeeds
 
 **Step 3: Commit**
 
 ```bash
-git add ZAPLR/UI/LicensePreferencesView.swift
+git add Zaplr/UI/LicensePreferencesView.swift
 git commit -m "feat: add license preferences view with status display"
 ```
 
@@ -463,7 +463,7 @@ git commit -m "feat: add license preferences view with status display"
 ## Task 5: Create PreferencesWindow Container
 
 **Files:**
-- Create: `ZAPLR/UI/PreferencesWindow.swift`
+- Create: `Zaplr/UI/PreferencesWindow.swift`
 
 **Step 1: Create PreferencesWindow with NavigationSplitView**
 
@@ -497,13 +497,13 @@ struct PreferencesWindow: View {
 
 **Step 2: Build and verify**
 
-Run: `xcodebuild -project ZAPLR.xcodeproj -scheme ZAPLR build`
+Run: `xcodebuild -project Zaplr.xcodeproj -scheme Zaplr build`
 Expected: Build succeeds
 
 **Step 3: Commit**
 
 ```bash
-git add ZAPLR/UI/PreferencesWindow.swift
+git add Zaplr/UI/PreferencesWindow.swift
 git commit -m "feat: add preferences window with navigation split view"
 ```
 
@@ -512,7 +512,7 @@ git commit -m "feat: add preferences window with navigation split view"
 ## Task 6: Update HotkeyManager for Dynamic Hotkeys
 
 **Files:**
-- Modify: `ZAPLR/Core/HotkeyManager.swift`
+- Modify: `Zaplr/Core/HotkeyManager.swift`
 
 **Step 1: Add support for multiple hotkeys and dynamic registration**
 
@@ -619,13 +619,13 @@ func unregisterHotkey() {
 
 **Step 2: Build and verify**
 
-Run: `xcodebuild -project ZAPLR.xcodeproj -scheme ZAPLR build`
+Run: `xcodebuild -project Zaplr.xcodeproj -scheme Zaplr build`
 Expected: Build succeeds
 
 **Step 3: Commit**
 
 ```bash
-git add ZAPLR/Core/HotkeyManager.swift
+git add Zaplr/Core/HotkeyManager.swift
 git commit -m "feat: add dynamic hotkey registration and refresh hotkey support"
 ```
 
@@ -634,14 +634,14 @@ git commit -m "feat: add dynamic hotkey registration and refresh hotkey support"
 ## Task 7: Add MenuBarManager Preferences Menu Item
 
 **Files:**
-- Modify: `ZAPLR/Core/MenuBarManager.swift`
+- Modify: `Zaplr/Core/MenuBarManager.swift`
 
 **Step 1: Add preferences menu item**
 
 Find the menu construction code and add preferences item after "About":
 
 ```swift
-// Add after "About ZAPLR" menu item
+// Add after "About Zaplr" menu item
 menu.addItem(NSMenuItem.separator())
 
 let preferencesItem = NSMenuItem(
@@ -656,26 +656,26 @@ menu.addItem(NSMenuItem.separator())
 
 **Step 2: Build and verify**
 
-Run: `xcodebuild -project ZAPLR.xcodeproj -scheme ZAPLR build`
+Run: `xcodebuild -project Zaplr.xcodeproj -scheme Zaplr build`
 Expected: Build succeeds
 
 **Step 3: Commit**
 
 ```bash
-git add ZAPLR/Core/MenuBarManager.swift
+git add Zaplr/Core/MenuBarManager.swift
 git commit -m "feat: add preferences menu item to menu bar"
 ```
 
 ---
 
-## Task 8: Integrate PreferencesWindow in ZAPLRApp
+## Task 8: Integrate PreferencesWindow in ZaplrApp
 
 **Files:**
-- Modify: `ZAPLR/ZAPLRApp.swift`
+- Modify: `Zaplr/ZaplrApp.swift`
 
 **Step 1: Add preferences window state and handler**
 
-Add to `ZAPLRApp` or `AppDelegate`:
+Add to `ZaplrApp` or `AppDelegate`:
 
 ```swift
 // Add property
@@ -771,13 +771,13 @@ func setupHotkeys() {
 
 **Step 5: Build and verify**
 
-Run: `xcodebuild -project ZAPLR.xcodeproj -scheme ZAPLR build`
+Run: `xcodebuild -project Zaplr.xcodeproj -scheme Zaplr build`
 Expected: Build succeeds
 
 **Step 6: Commit**
 
 ```bash
-git add ZAPLR/ZAPLRApp.swift
+git add Zaplr/ZaplrApp.swift
 git commit -m "feat: integrate preferences window with app lifecycle and hotkey management"
 ```
 
@@ -840,7 +840,7 @@ Expected: Recording works, silent validation, display updates
 2. Close preferences
 3. Make another app frontmost
 4. Press custom hotkey
-5. Verify ZAPLR overlay appears
+5. Verify Zaplr overlay appears
 6. Set custom refresh hotkey (e.g., Cmd+R)
 7. Press refresh hotkey
 8. Verify accessibility tree is re-scanned (no visible change, but no errors)

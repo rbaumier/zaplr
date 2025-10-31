@@ -13,13 +13,13 @@
 ## Task 1: WAL Event Logger
 
 **Files:**
-- Create: `ZAPLR/Testing/EventLogger.swift`
-- Create: `ZAPLR/Testing/TestEvent.swift`
-- Modify: `ZAPLR.xcodeproj` (add files to project)
+- Create: `Zaplr/Testing/EventLogger.swift`
+- Create: `Zaplr/Testing/TestEvent.swift`
+- Modify: `Zaplr.xcodeproj` (add files to project)
 
 ### Step 1: Create TestEvent enum
 
-Create `ZAPLR/Testing/TestEvent.swift`:
+Create `Zaplr/Testing/TestEvent.swift`:
 
 ```swift
 import Foundation
@@ -116,7 +116,7 @@ enum TestEvent {
 
 ### Step 2: Create EventLogger singleton
 
-Create `ZAPLR/Testing/EventLogger.swift`:
+Create `Zaplr/Testing/EventLogger.swift`:
 
 ```swift
 import Foundation
@@ -132,7 +132,7 @@ class EventLogger {
 
     private init() {
         // Check if test mode is enabled
-        isEnabled = ProcessInfo.processInfo.environment["ZAPLR_TEST_MODE"] == "1"
+        isEnabled = ProcessInfo.processInfo.environment["Zaplr_TEST_MODE"] == "1"
 
         guard isEnabled else {
             fileHandle = nil
@@ -186,15 +186,15 @@ class EventLogger {
 
 ### Step 3: Add files to Xcode project
 
-Open `ZAPLR.xcodeproj` in Xcode:
-1. Right-click on `ZAPLR` group
+Open `Zaplr.xcodeproj` in Xcode:
+1. Right-click on `Zaplr` group
 2. New Group → "Testing"
 3. Add `TestEvent.swift` and `EventLogger.swift` to this group
-4. Ensure they're included in the ZAPLR target
+4. Ensure they're included in the Zaplr target
 
 ### Step 4: Test the logger manually
 
-Add temporary test code in `ZAPLRApp.swift` `init`:
+Add temporary test code in `ZaplrApp.swift` `init`:
 
 ```swift
 // At the top of init
@@ -203,7 +203,7 @@ EventLogger.shared.log(.appLaunched)
 
 Run with test mode:
 ```bash
-ZAPLR_TEST_MODE=1 ./build.sh && open /Applications/ZAPLR.app
+Zaplr_TEST_MODE=1 ./build.sh && open /Applications/Zaplr.app
 ```
 
 Check log file:
@@ -215,10 +215,10 @@ Expected output: One line of JSON with `app_launched` event
 
 ### Step 5: Remove test code and commit
 
-Remove the test line from `ZAPLRApp.swift`.
+Remove the test line from `ZaplrApp.swift`.
 
 ```bash
-git add ZAPLR/Testing/
+git add Zaplr/Testing/
 git commit -m "feat(testing): add WAL event logger infrastructure"
 ```
 
@@ -227,13 +227,13 @@ git commit -m "feat(testing): add WAL event logger infrastructure"
 ## Task 2: Integrate Event Logging in App
 
 **Files:**
-- Modify: `ZAPLR/ZAPLRApp.swift` (add logging calls)
-- Modify: `ZAPLR/UI/OverlayWindow.swift` (add logging calls)
-- Modify: `ZAPLR/Core/AccessibilityExtractor.swift` (add logging calls)
+- Modify: `Zaplr/ZaplrApp.swift` (add logging calls)
+- Modify: `Zaplr/UI/OverlayWindow.swift` (add logging calls)
+- Modify: `Zaplr/Core/AccessibilityExtractor.swift` (add logging calls)
 
 ### Step 1: Log app lifecycle events
 
-In `ZAPLR/ZAPLRApp.swift`, add at the end of `init()`:
+In `Zaplr/ZaplrApp.swift`, add at the end of `init()`:
 
 ```swift
 // Log app launch in test mode
@@ -250,7 +250,7 @@ func applicationWillTerminate(_ notification: Notification) {
 
 ### Step 2: Log hotkey press
 
-In `ZAPLR/ZAPLRApp.swift`, in the hotkey handler (where you call `overlayController.show()`), add before the call:
+In `Zaplr/ZaplrApp.swift`, in the hotkey handler (where you call `overlayController.show()`), add before the call:
 
 ```swift
 EventLogger.shared.log(.hotkeyPressed)
@@ -258,7 +258,7 @@ EventLogger.shared.log(.hotkeyPressed)
 
 ### Step 3: Log overlay show/hide
 
-In `ZAPLR/UI/OverlayWindow.swift`, in `show()` method, add after setting `isVisible = true` and after extraction completes:
+In `Zaplr/UI/OverlayWindow.swift`, in `show()` method, add after setting `isVisible = true` and after extraction completes:
 
 ```swift
 // After extraction succeeds (in the Task, after switch result .success)
@@ -276,7 +276,7 @@ EventLogger.shared.log(.overlayHidden)
 
 ### Step 4: Log search query changes
 
-In `ZAPLR/UI/OverlayWindow.swift`, in `updateResults()` method, add at the end:
+In `Zaplr/UI/OverlayWindow.swift`, in `updateResults()` method, add at the end:
 
 ```swift
 EventLogger.shared.log(.searchQueryChanged(
@@ -287,7 +287,7 @@ EventLogger.shared.log(.searchQueryChanged(
 
 ### Step 5: Log selection changes
 
-In `ZAPLR/UI/OverlayWindow.swift`, in the `$selectedIndex` publisher sink, add:
+In `Zaplr/UI/OverlayWindow.swift`, in the `$selectedIndex` publisher sink, add:
 
 ```swift
 $selectedIndex
@@ -307,7 +307,7 @@ $selectedIndex
 
 ### Step 6: Log spatial navigation
 
-In `ZAPLR/UI/OverlayWindow.swift`, in `moveSelectionSpatial()` method, add after `selectedIndex = nextIndex`:
+In `Zaplr/UI/OverlayWindow.swift`, in `moveSelectionSpatial()` method, add after `selectedIndex = nextIndex`:
 
 ```swift
 let directionString: String
@@ -327,7 +327,7 @@ EventLogger.shared.log(.spatialNavigation(
 
 ### Step 7: Log element selection and click
 
-In `ZAPLR/ZAPLRApp.swift`, in `onElementSelected` callback, add at the beginning:
+In `Zaplr/ZaplrApp.swift`, in `onElementSelected` callback, add at the beginning:
 
 ```swift
 overlayController.onElementSelected = { [weak self] element, clickType, keepOpen in
@@ -349,7 +349,7 @@ overlayController.onElementSelected = { [weak self] element, clickType, keepOpen
 
 ### Step 8: Log accessibility errors
 
-In `ZAPLR/Core/AccessibilityExtractor.swift`, where errors are created, add logging:
+In `Zaplr/Core/AccessibilityExtractor.swift`, where errors are created, add logging:
 
 ```swift
 // In extractElements, if not trusted:
@@ -368,7 +368,7 @@ EventLogger.shared.log(.extractionFailed(
 Run app with test mode:
 ```bash
 rm /tmp/zaplr-events.jsonl  # Clean previous
-ZAPLR_TEST_MODE=1 ./build.sh && open /Applications/ZAPLR.app
+Zaplr_TEST_MODE=1 ./build.sh && open /Applications/Zaplr.app
 ```
 
 Perform actions:
@@ -387,7 +387,7 @@ Expected: Sequence of events in JSON format
 ### Step 10: Commit
 
 ```bash
-git add ZAPLR/ZAPLRApp.swift ZAPLR/UI/OverlayWindow.swift ZAPLR/Core/AccessibilityExtractor.swift
+git add Zaplr/ZaplrApp.swift Zaplr/UI/OverlayWindow.swift Zaplr/Core/AccessibilityExtractor.swift
 git commit -m "feat(testing): integrate event logging throughout app"
 ```
 
@@ -629,7 +629,7 @@ class ActionExecutor {
     }
 
     private func launchApp() throws {
-        let appPath = "/Applications/ZAPLR.app"
+        let appPath = "/Applications/Zaplr.app"
 
         appProcess = Process()
         appProcess?.executableURL = URL(fileURLWithPath: "/usr/bin/open")
@@ -637,7 +637,7 @@ class ActionExecutor {
 
         // Set test mode environment
         var environment = ProcessInfo.processInfo.environment
-        environment["ZAPLR_TEST_MODE"] = "1"
+        environment["Zaplr_TEST_MODE"] = "1"
         appProcess?.environment = environment
 
         try appProcess?.run()

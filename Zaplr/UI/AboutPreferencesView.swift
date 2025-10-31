@@ -2,7 +2,7 @@ import SwiftUI
 import AppKit
 
 struct AboutPreferencesView: View {
-    private let appName = "ZAPLR"
+    private let appName = "Zaplr"
     private let version: String = {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.0.1"
     }()

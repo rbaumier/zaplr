@@ -173,11 +173,11 @@ Ce document définit la stratégie de tests automatisés pour Zaplr, avec pour o
 
 #### 1.1 WAL Writer dans Zaplr
 
-**Fichier:** `ZAPLR/Testing/EventLogger.swift`
+**Fichier:** `Zaplr/Testing/EventLogger.swift`
 
 **Responsabilités:**
 - Écrire des événements JSON Lines dans `/tmp/zaplr-events.jsonl`
-- Activé uniquement si `ZAPLR_TEST_MODE=1`
+- Activé uniquement si `Zaplr_TEST_MODE=1`
 - Thread-safe (queue série)
 - Format: `{"timestamp": "ISO8601", "event": "event_name", ...}`
 
@@ -200,9 +200,9 @@ enum TestEvent {
 
 **Intégration:**
 - Ajouter des appels `TestLogger.log(.eventName)` aux points critiques :
-  - `ZAPLRApp.swift`: appLaunched, hotkeyPressed
+  - `ZaplrApp.swift`: appLaunched, hotkeyPressed
   - `OverlayWindow.swift`: overlayShown/Hidden, searchQueryChanged, selectionChanged, spatialNavigation
-  - `ZAPLRApp.onElementSelected`: elementSelected, clickSimulated
+  - `ZaplrApp.onElementSelected`: elementSelected, clickSimulated
   - `AccessibilityExtractor.swift`: extractionFailed, accessibilityError
 
 **Durée estimée:** 2-3 heures
@@ -215,7 +215,7 @@ enum TestEvent {
 
 **Responsabilités:**
 - Lire un fichier `.scenario` (YAML)
-- Lancer Zaplr avec `ZAPLR_TEST_MODE=1`
+- Lancer Zaplr avec `Zaplr_TEST_MODE=1`
 - Exécuter les actions du scénario
 - Capturer le WAL produit
 - Comparer avec le golden file
@@ -295,7 +295,7 @@ case "$1" in
     swift Tests/TestRunner.swift Tests/Scenarios/$2.scenario
     ;;
   record)
-    ZAPLR_TEST_MODE=1 swift Tests/TestRunner.swift Tests/Scenarios/$2.scenario --record
+    Zaplr_TEST_MODE=1 swift Tests/TestRunner.swift Tests/Scenarios/$2.scenario --record
     cp /tmp/zaplr-events.jsonl Tests/Golden/$2.golden.jsonl
     ;;
   all)

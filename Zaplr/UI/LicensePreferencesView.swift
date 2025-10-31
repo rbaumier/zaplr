@@ -49,7 +49,7 @@ struct LicensePreferencesView: View {
                     Text(hasLicense ? "Change License" : "Enter License Key")
                         .font(.headline)
 
-                    TextField("ZAPLR_xxxx-xxxx-xxxx-xxxx", text: $licenseKey)
+                    TextField("Zaplr_xxxx-xxxx-xxxx-xxxx", text: $licenseKey)
                         .textFieldStyle(.roundedBorder)
                         .font(.system(.body, design: .monospaced))
                         .disabled(isValidating)
@@ -162,7 +162,7 @@ struct LicensePreferencesView: View {
 
     private func maskLicenseKey(_ key: String) -> String {
         let parts = key.split(separator: "-")
-        guard parts.count == 5, parts[0].hasPrefix("ZAPLR_") else { return key }
+        guard parts.count == 5, parts[0].hasPrefix("Zaplr_") else { return key }
         let prefix = String(parts[0])
         return "\(prefix)-****-****-****-\(parts[4])"
     }

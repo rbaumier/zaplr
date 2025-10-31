@@ -20,21 +20,12 @@
             <svg width="56" height="76" viewBox="0 0 14 19.667" xmlns="http://www.w3.org/2000/svg" aria-label="Zaplr Logo" role="img">
               <title>Zaplr Logo</title>
               <rect x="0" y="0" width="14" height="19.667" fill="black"/>
-              <!-- Ligne du haut -->
-              <rect x="0" y="0" width="4.667" height="4.667" fill="white"/>
-              <rect x="4.667" y="0" width="4.667" height="4.667" fill="white"/>
-              <rect x="9.333" y="0" width="4.667" height="4.667" fill="white"/>
-              <rect x="0" y="4.667" width="14" height="1" fill="#9ca3af"/>
-              <!-- Coin haut-droit (collé à la ligne du haut) -->
-              <rect x="9.333" y="4.667" width="4.667" height="4.667" fill="white"/>
+              <!-- Forme du haut (ligne + coin haut-droit) -->
+              <path d="M 0 0 L 14 0 L 14 9.333 L 9.333 9.333 L 9.333 4.667 L 0 4.667 Z" fill="white"/>
+              <rect x="0" y="4.667" width="9.333" height="1" fill="#9ca3af"/>
               <rect x="9.333" y="9.333" width="4.667" height="1" fill="#9ca3af"/>
-              <!-- Coin milieu-gauche -->
-              <rect x="0" y="9.333" width="4.667" height="4.667" fill="white"/>
-              <rect x="0" y="14" width="4.667" height="1" fill="#9ca3af"/>
-              <!-- Ligne du bas (collée au coin milieu-gauche) -->
-              <rect x="0" y="14" width="4.667" height="4.667" fill="white"/>
-              <rect x="4.667" y="14" width="4.667" height="4.667" fill="white"/>
-              <rect x="9.333" y="14" width="4.667" height="4.667" fill="white"/>
+              <!-- Forme du bas (coin milieu-gauche + ligne) -->
+              <path d="M 0 9.333 L 4.667 9.333 L 4.667 14 L 14 14 L 14 18.667 L 0 18.667 Z" fill="white"/>
               <rect x="0" y="18.667" width="14" height="1" fill="#9ca3af"/>
             </svg>
           </div>
@@ -45,18 +36,16 @@
         <!-- Logo on Light Background -->
         <div class="bg-white p-8 ring-1 ring-gray-200">
           <div class="flex items-center justify-center h-32 mb-4">
-            <svg width="56" height="76" viewBox="0 0 14 19" xmlns="http://www.w3.org/2000/svg" aria-label="Zaplr Logo" role="img">
+            <svg width="56" height="76" viewBox="0 0 14 19.667" xmlns="http://www.w3.org/2000/svg" aria-label="Zaplr Logo" role="img">
               <title>Zaplr Logo</title>
-              <rect x="0" y="0" width="14" height="18.667" fill="white"/>
-              <g><rect x="0" y="0" width="4.667" height="4.667" fill="black"/><rect x="0" y="4.667" width="4.667" height="2" fill="#6b7280" opacity="1"/></g>
-              <g><rect x="4.667" y="0" width="4.667" height="4.667" fill="black"/><rect x="4.667" y="4.667" width="4.667" height="2" fill="#6b7280" opacity="1"/></g>
-              <g><rect x="9.333" y="0" width="4.667" height="4.667" fill="black"/><rect x="9.333" y="4.667" width="4.667" height="2" fill="#6b7280" opacity="1"/></g>
-              <g><rect x="9.333" y="4.667" width="4.667" height="4.667" fill="black"/><rect x="9.333" y="9.333" width="4.667" height="2" fill="#6b7280" opacity="1"/></g>
-              <g><rect x="0" y="9.333" width="4.667" height="4.667" fill="black"/><rect x="0" y="14" width="4.667" height="2" fill="#6b7280" opacity="1"/></g>
-              <g><rect x="0" y="14" width="4.667" height="4.667" fill="black"/><rect x="0" y="18.667" width="4.667" height="2" fill="#6b7280" opacity="1"/></g>
-              <g><rect x="4.667" y="14" width="4.667" height="4.667" fill="black"/><rect x="4.667" y="18.667" width="4.667" height="2" fill="#6b7280" opacity="1"/></g>
-              <g><rect x="9.333" y="14" width="4.667" height="4.667" fill="black"/><rect x="9.333" y="18.667" width="4.667" height="2" fill="#6b7280" opacity="1"/></g>
-              <rect x="0" y="18.667" width="14" height="2" fill="#6b7280" opacity="1"/>
+              <rect x="0" y="0" width="14" height="19.667" fill="white"/>
+              <!-- Forme du haut (ligne + coin haut-droit) -->
+              <path d="M 0 0 L 14 0 L 14 9.333 L 9.333 9.333 L 9.333 4.667 L 0 4.667 Z" fill="black"/>
+              <rect x="0" y="4.667" width="9.333" height="1" fill="#6b7280"/>
+              <rect x="9.333" y="9.333" width="4.667" height="1" fill="#6b7280"/>
+              <!-- Forme du bas (coin milieu-gauche + ligne) -->
+              <path d="M 0 9.333 L 4.667 9.333 L 4.667 14 L 14 14 L 14 18.667 L 0 18.667 Z" fill="black"/>
+              <rect x="0" y="18.667" width="14" height="1" fill="#6b7280"/>
             </svg>
           </div>
           <h3 class="text-sm font-semibold text-gray-900 text-center">Light Background</h3>
@@ -66,18 +55,16 @@
         <!-- Small Logo -->
         <div class="bg-white/[0.02] p-8 ring-1 ring-white/10">
           <div class="flex items-center justify-center h-32 mb-4">
-            <svg width="28" height="38" viewBox="0 0 14 19" xmlns="http://www.w3.org/2000/svg" aria-label="Zaplr Logo" role="img">
+            <svg width="28" height="38" viewBox="0 0 14 19.667" xmlns="http://www.w3.org/2000/svg" aria-label="Zaplr Logo" role="img">
               <title>Zaplr Logo</title>
-              <rect x="0" y="0" width="14" height="18.667" fill="black"/>
-              <g><rect x="0" y="0" width="4.667" height="4.667" fill="white"/><rect x="0" y="4.667" width="4.667" height="2" fill="#9ca3af" opacity="1"/></g>
-              <g><rect x="4.667" y="0" width="4.667" height="4.667" fill="white"/><rect x="4.667" y="4.667" width="4.667" height="2" fill="#9ca3af" opacity="1"/></g>
-              <g><rect x="9.333" y="0" width="4.667" height="4.667" fill="white"/><rect x="9.333" y="4.667" width="4.667" height="2" fill="#9ca3af" opacity="1"/></g>
-              <g><rect x="9.333" y="4.667" width="4.667" height="4.667" fill="white"/><rect x="9.333" y="9.333" width="4.667" height="2" fill="#9ca3af" opacity="1"/></g>
-              <g><rect x="0" y="9.333" width="4.667" height="4.667" fill="white"/><rect x="0" y="14" width="4.667" height="2" fill="#9ca3af" opacity="1"/></g>
-              <g><rect x="0" y="14" width="4.667" height="4.667" fill="white"/><rect x="0" y="18.667" width="4.667" height="2" fill="#9ca3af" opacity="1"/></g>
-              <g><rect x="4.667" y="14" width="4.667" height="4.667" fill="white"/><rect x="4.667" y="18.667" width="4.667" height="2" fill="#9ca3af" opacity="1"/></g>
-              <g><rect x="9.333" y="14" width="4.667" height="4.667" fill="white"/><rect x="9.333" y="18.667" width="4.667" height="2" fill="#9ca3af" opacity="1"/></g>
-              <rect x="0" y="18.667" width="14" height="2" fill="#9ca3af" opacity="1"/>
+              <rect x="0" y="0" width="14" height="19.667" fill="black"/>
+              <!-- Forme du haut (ligne + coin haut-droit) -->
+              <path d="M 0 0 L 14 0 L 14 9.333 L 9.333 9.333 L 9.333 4.667 L 0 4.667 Z" fill="white"/>
+              <rect x="0" y="4.667" width="9.333" height="1" fill="#9ca3af"/>
+              <rect x="9.333" y="9.333" width="4.667" height="1" fill="#9ca3af"/>
+              <!-- Forme du bas (coin milieu-gauche + ligne) -->
+              <path d="M 0 9.333 L 4.667 9.333 L 4.667 14 L 14 14 L 14 18.667 L 0 18.667 Z" fill="white"/>
+              <rect x="0" y="18.667" width="14" height="1" fill="#9ca3af"/>
             </svg>
           </div>
           <h3 class="text-sm font-semibold text-white text-center">Small Size</h3>
@@ -87,18 +74,16 @@
         <!-- Large Logo -->
         <div class="bg-white/[0.02] p-8 ring-1 ring-white/10">
           <div class="flex items-center justify-center h-32 mb-4">
-            <svg width="84" height="114" viewBox="0 0 14 19" xmlns="http://www.w3.org/2000/svg" aria-label="Zaplr Logo" role="img">
+            <svg width="84" height="114" viewBox="0 0 14 19.667" xmlns="http://www.w3.org/2000/svg" aria-label="Zaplr Logo" role="img">
               <title>Zaplr Logo</title>
-              <rect x="0" y="0" width="14" height="18.667" fill="black"/>
-              <g><rect x="0" y="0" width="4.667" height="4.667" fill="white"/><rect x="0" y="4.667" width="4.667" height="2" fill="#9ca3af" opacity="1"/></g>
-              <g><rect x="4.667" y="0" width="4.667" height="4.667" fill="white"/><rect x="4.667" y="4.667" width="4.667" height="2" fill="#9ca3af" opacity="1"/></g>
-              <g><rect x="9.333" y="0" width="4.667" height="4.667" fill="white"/><rect x="9.333" y="4.667" width="4.667" height="2" fill="#9ca3af" opacity="1"/></g>
-              <g><rect x="9.333" y="4.667" width="4.667" height="4.667" fill="white"/><rect x="9.333" y="9.333" width="4.667" height="2" fill="#9ca3af" opacity="1"/></g>
-              <g><rect x="0" y="9.333" width="4.667" height="4.667" fill="white"/><rect x="0" y="14" width="4.667" height="2" fill="#9ca3af" opacity="1"/></g>
-              <g><rect x="0" y="14" width="4.667" height="4.667" fill="white"/><rect x="0" y="18.667" width="4.667" height="2" fill="#9ca3af" opacity="1"/></g>
-              <g><rect x="4.667" y="14" width="4.667" height="4.667" fill="white"/><rect x="4.667" y="18.667" width="4.667" height="2" fill="#9ca3af" opacity="1"/></g>
-              <g><rect x="9.333" y="14" width="4.667" height="4.667" fill="white"/><rect x="9.333" y="18.667" width="4.667" height="2" fill="#9ca3af" opacity="1"/></g>
-              <rect x="0" y="18.667" width="14" height="2" fill="#9ca3af" opacity="1"/>
+              <rect x="0" y="0" width="14" height="19.667" fill="black"/>
+              <!-- Forme du haut (ligne + coin haut-droit) -->
+              <path d="M 0 0 L 14 0 L 14 9.333 L 9.333 9.333 L 9.333 4.667 L 0 4.667 Z" fill="white"/>
+              <rect x="0" y="4.667" width="9.333" height="1" fill="#9ca3af"/>
+              <rect x="9.333" y="9.333" width="4.667" height="1" fill="#9ca3af"/>
+              <!-- Forme du bas (coin milieu-gauche + ligne) -->
+              <path d="M 0 9.333 L 4.667 9.333 L 4.667 14 L 14 14 L 14 18.667 L 0 18.667 Z" fill="white"/>
+              <rect x="0" y="18.667" width="14" height="1" fill="#9ca3af"/>
             </svg>
           </div>
           <h3 class="text-sm font-semibold text-white text-center">Large Size</h3>

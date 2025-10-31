@@ -160,7 +160,7 @@ if (header) {
     header,
     {
       opacity: 1,
-      transform: "translate(-50%, 0)",
+      y: 0,
     },
     { duration: 0.6 }
   );

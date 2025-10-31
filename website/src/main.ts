@@ -136,12 +136,12 @@ animateElements.forEach((el) => {
 const header = document.getElementById("header");
 if (header) {
   header.style.opacity = "0";
-  header.style.transform = "translate(-50%, -20px)";
+  header.style.transform = "translateY(-20px)";
   header.style.transition = "opacity 0.6s ease-out, transform 0.6s ease-out";
 
   setTimeout(() => {
     header.style.opacity = "1";
-    header.style.transform = "translate(-50%, 0)";
+    header.style.transform = "translateY(0)";
   }, 50);
 }
 

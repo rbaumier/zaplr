@@ -17,6 +17,13 @@ echo "📦 Copying dylib to app bundle..."
 mkdir -p build/Build/Products/Debug/Zaplr.app/Contents/Frameworks
 cp Zaplr/Frameworks/libzaplr_ax.dylib build/Build/Products/Debug/Zaplr.app/Contents/Frameworks/
 
+# Copy app icon to Resources
+echo "📦 Copying app icon..."
+mkdir -p build/Build/Products/Debug/Zaplr.app/Contents/Resources
+cp Zaplr/AppIcon.icns build/Build/Products/Debug/Zaplr.app/Contents/Resources/
+cp Zaplr/Assets.xcassets/menubar-icon.imageset/menubar-icon.png build/Build/Products/Debug/Zaplr.app/Contents/Resources/
+cp Zaplr/Assets.xcassets/menubar-icon.imageset/menubar-icon@2x.png build/Build/Products/Debug/Zaplr.app/Contents/Resources/
+
 echo "📦 Deploying to /Applications (preserving permissions)..."
 # Use rsync to preserve app signature and permissions
 rsync -a --delete build/Build/Products/Debug/Zaplr.app/ /Applications/Zaplr.app/

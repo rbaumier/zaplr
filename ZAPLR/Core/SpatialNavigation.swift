@@ -150,7 +150,7 @@ private func isBetterCandidate(_ direction: NavigationDirection, _ source: CGRec
         return true
     }
 
-    // Adjacent elements (touching or very close) have priority over beam alignment
+    // Adjacent elements (touching or very close) have priority over everything
     // This ensures reversibility: A → B → A should work when elements are adjacent
     let majorDist1 = majorAxisDistance(direction, source, rect1)
     let majorDist2 = majorAxisDistance(direction, source, rect2)
@@ -165,20 +165,21 @@ private func isBetterCandidate(_ direction: NavigationDirection, _ source: CGRec
         return false
     }
 
-    // If neither or both are adjacent, use beam logic
-    // If rect1 is better by beam, it wins
-    if beamBeats(direction, source, rect1, rect2) {
-        return true
-    }
+    // For non-adjacent elements, use weighted distance with beam bonus
+    // Being in the beam gives a 3x advantage (divides effective distance by 3)
+    let rect1InBeam = beamsOverlap(direction, source, rect1)
+    let rect2InBeam = beamsOverlap(direction, source, rect2)
 
-    // If rect2 is better by beam, rect1 can't be better
-    if beamBeats(direction, source, rect2, rect1) {
-        return false
-    }
+    var dist1 = getWeightedDistanceFor(majorDist1, minorAxisDistance(direction, source, rect1))
+    var dist2 = getWeightedDistanceFor(majorDist2, minorAxisDistance(direction, source, rect2))
 
-    // Otherwise, compare weighted distances (major axis heavily weighted)
-    let dist1 = getWeightedDistanceFor(majorDist1, minorAxisDistance(direction, source, rect1))
-    let dist2 = getWeightedDistanceFor(majorDist2, minorAxisDistance(direction, source, rect2))
+    // Apply beam bonus (3x advantage = divide distance by 3)
+    if rect1InBeam {
+        dist1 = dist1 / 3.0
+    }
+    if rect2InBeam {
+        dist2 = dist2 / 3.0
+    }
 
     return dist1 < dist2
 }

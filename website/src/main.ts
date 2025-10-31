@@ -1,9 +1,34 @@
 import "./index.css";
-import { createIcons, icons } from "lucide";
+import {
+  createIcons,
+  Check,
+  ChevronDown,
+  Eye,
+  Keyboard,
+  Mail,
+  Navigation,
+  Search,
+  Target,
+  Twitter,
+  Zap
+} from "lucide";
 import { animate, inView } from "motion";
 
-// Initialize Lucide icons
-createIcons({ icons });
+// Initialize Lucide icons (only the ones we use)
+createIcons({
+  icons: {
+    Check,
+    ChevronDown,
+    Eye,
+    Keyboard,
+    Mail,
+    Navigation,
+    Search,
+    Target,
+    Twitter,
+    Zap
+  }
+});
 
 // Update copyright year
 const copyrightEl = document.getElementById("copyright");

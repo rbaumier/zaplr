@@ -209,9 +209,9 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         var label = labelText
         let fontSize: CGFloat = 12  // 12px par défaut pour les labels d'icônes
 
-        // Truncate text if too long (max 10 characters)
-        if label.count > 10 {
-            label = String(label.prefix(7)) + "..."
+        // Truncate text if too long (max 13 characters)
+        if label.count > 13 {
+            label = String(label.prefix(13))
         }
 
         // Calculate actual text size
@@ -349,18 +349,64 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
             y: screenHeight - highlight.frame.midY
         )
 
-        // Use label center as starting point
+        // Calculate which edge of the label is closest to the icon
         let labelCenter = CGPoint(x: labelRect.midX, y: labelRect.midY)
-
-        // Create path for arrow line
-        let path = CGMutablePath()
-        path.move(to: labelCenter)
-        path.addLine(to: iconCenterInLayerCoords)
-
-        // Calculate arrowhead triangle at icon end
         let dx = iconCenterInLayerCoords.x - labelCenter.x
         let dy = iconCenterInLayerCoords.y - labelCenter.y
-        let angle = atan2(dy, dx)
+
+        // Determine edge point based on direction to icon
+        var edgePoint = labelCenter
+        let absX = abs(dx)
+        let absY = abs(dy)
+
+        if absX > absY {
+            // Icon is more to the left or right
+            if dx > 0 {
+                // Icon is to the right
+                edgePoint = CGPoint(x: labelRect.maxX, y: labelCenter.y)
+            } else {
+                // Icon is to the left
+                edgePoint = CGPoint(x: labelRect.minX, y: labelCenter.y)
+            }
+        } else {
+            // Icon is more above or below
+            if dy > 0 {
+                // Icon is below
+                edgePoint = CGPoint(x: labelCenter.x, y: labelRect.maxY)
+            } else {
+                // Icon is above
+                edgePoint = CGPoint(x: labelCenter.x, y: labelRect.minY)
+            }
+        }
+
+        // Create curved path from edge to icon
+        let path = CGMutablePath()
+        path.move(to: edgePoint)
+
+        // Calculate control point for quadratic curve
+        // Offset perpendicular to the line for a nice curve
+        let midX = (edgePoint.x + iconCenterInLayerCoords.x) / 2
+        let midY = (edgePoint.y + iconCenterInLayerCoords.y) / 2
+
+        // Perpendicular offset (20px to the side)
+        let perpDx = -(iconCenterInLayerCoords.y - edgePoint.y)
+        let perpDy = iconCenterInLayerCoords.x - edgePoint.x
+        let perpLength = sqrt(perpDx * perpDx + perpDy * perpDy)
+
+        let curveOffset: CGFloat = 20
+        let controlPoint = CGPoint(
+            x: midX + (perpDx / perpLength) * curveOffset,
+            y: midY + (perpDy / perpLength) * curveOffset
+        )
+
+        // Add quadratic curve instead of straight line
+        path.addQuadCurve(to: iconCenterInLayerCoords, control: controlPoint)
+
+        // Calculate arrowhead triangle at icon end (tangent to curve)
+        // For quadratic curve, tangent at end is from control point to end point
+        let arrowDx = iconCenterInLayerCoords.x - controlPoint.x
+        let arrowDy = iconCenterInLayerCoords.y - controlPoint.y
+        let angle = atan2(arrowDy, arrowDx)
         let arrowLength: CGFloat = 8
         let arrowAngle: CGFloat = .pi / 6  // 30 degrees
 
@@ -405,10 +451,10 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
             fatalError("createLabelLayer called without label")
         }
 
-        // Truncate text if too long (max 10 characters) - matching calculateLabelSize logic
+        // Truncate text if too long (max 13 characters) - matching calculateLabelSize logic
         var label = labelText
-        if label.count > 10 {
-            label = String(label.prefix(7)) + "..."
+        if label.count > 13 {
+            label = String(label.prefix(13))
         }
 
         // Convert position from screen coords (bottom-left) to layer coords (top-left)

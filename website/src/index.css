@@ -63,25 +63,30 @@
     }
   }
 
-  /* Animation classes */
-  [data-animate="fade-up"] {
+  /* Animation classes - only hide if JS is enabled */
+  .js [data-animate="fade-up"] {
     opacity: 0;
     transform: translateY(20px);
   }
 
-  [data-animate="fade-up"].animate {
+  .js [data-animate="fade-up"].animate {
     animation: fade-up 0.6s ease-out forwards;
   }
 
-  [data-animate="fade-in"] {
+  .js [data-animate="fade-in"] {
     opacity: 0;
   }
 
-  [data-animate="fade-in"].animate {
+  .js [data-animate="fade-in"].animate {
     animation: fade-in 0.6s ease-out forwards;
   }
 
   .pulse-animate {
     animation: pulse-scale 3s ease-in-out infinite;
+  }
+
+  /* Progressive enhancement: only hide if JS will show */
+  .js-fade-in {
+    opacity: 0;
   }
 }

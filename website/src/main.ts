@@ -1,5 +1,8 @@
 import "./index.css";
 
+// Add 'js' class to enable JavaScript-dependent animations
+document.documentElement.classList.add('js');
+
 // Update copyright year
 const copyrightEl = document.getElementById("copyright");
 if (copyrightEl) {
@@ -135,12 +138,12 @@ animateElements.forEach((el) => {
 // Header fade-in animation
 const header = document.getElementById("header");
 if (header) {
-  header.style.opacity = "0";
+  header.classList.add("js-fade-in");
   header.style.top = "12px"; // Start 20px higher than normal (32px - 20px)
   header.style.transition = "opacity 0.6s ease-out, top 0.6s ease-out";
 
   setTimeout(() => {
-    header.style.opacity = "1";
+    header.classList.remove("js-fade-in");
     header.style.top = "32px"; // Back to normal (Tailwind's top-8)
   }, 50);
 }

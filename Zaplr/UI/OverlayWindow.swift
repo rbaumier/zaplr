@@ -338,13 +338,13 @@ class OverlayWindowController: NSObject, ObservableObject {
     func updateResults() {
         let startTime = CFAbsoluteTimeGetCurrent()
 
-        // With empty search: show ONLY ICONS (elements without visible text children)
+        // With empty search: show ALL ELEMENTS (so we can see all searchable items)
         if searchQuery.isEmpty {
-            debugLog("🔍 updateResults() - Empty query, filtering icons from \(allElements.count) elements")
-            results = allElements.filter { isIconElement($0) }.map { element in
+            debugLog("🔍 updateResults() - Empty query, showing all \(allElements.count) elements")
+            results = allElements.map { element in
                 SearchResult(element: element, score: 100, matchedIndices: [])
             }
-            debugLog("🔍 updateResults() - Found \(results.count) icons")
+            debugLog("🔍 updateResults() - Found \(results.count) elements")
         } else {
             // Fuzzy matching when there's a search query, limited to 9
             let matchStart = CFAbsoluteTimeGetCurrent()
@@ -414,84 +414,36 @@ class OverlayWindowController: NSObject, ObservableObject {
         // Don't clear the log - keep appending for debugging
         // logElementPositions(results: [])
 
-        // When no filter: only show labels for icons, no highlights
-        // When filtering: show highlights for all results
-        if searchQuery.isEmpty {
-            // NO FILTER: Show labels for icons only (results already filtered to icons only)
-            // Green highlight for selected, invisible for others
-            for (index, result) in results.enumerated() {
-                let title = result.element.title
-                let isSelected = index == selectedIndex
+        // Show borders for all searchable elements
+        // Yellow borders for all, green border for selected
+        for (index, result) in results.enumerated() {
+            let title = result.element.title
+            let isSelected = index == selectedIndex
 
-                // Create ID-based label
-                let label: String?
-                let isFinder = currentTargetApp?.bundleIdentifier == "com.apple.finder"
+            // Show element title as label
+            let label = title
 
-                if isFinder {
-                    // Finder: file/folder names are already visible, no labels needed
-                    label = nil
-                } else {
-                    // Show element title
-                    label = title
-                }
+            // Green for selected rgb(0, 201, 81), yellow for others rgb(240, 177, 0)
+            let (red, green, blue) = isSelected ? (0.0, 0.788, 0.318) : (0.941, 0.694, 0.0)
+            let lineWidth: CGFloat = isSelected ? 3.0 : 2.0
+            let fillAlpha: CGFloat = isSelected ? 0.5 : 0.0  // Green fill for selected only
 
-                // If selected: show green border + fill, otherwise invisible
-                if isSelected {
-                    debugLog("  ✅ Selected icon \(index): '\(title)' at \(result.element.frame)")
-                    highlights.append(HighlightRenderer.Highlight(
-                        frame: result.element.frame,
-                        red: 0.0,
-                        green: 0.788,
-                        blue: 0.318,
-                        alpha: 0.9,  // Green border rgb(0, 201, 81)
-                        lineWidth: 3.0,  // Thicker border for selected
-                        connectionStart: .zero,
-                        connectionEnd: .zero,
-                        label: label,
-                        fillAlpha: 0.5  // Green fill
-                    ))
-                } else {
-                    highlights.append(HighlightRenderer.Highlight(
-                        frame: result.element.frame,
-                        red: 0.941,
-                        green: 0.694,
-                        blue: 0.0,
-                        alpha: 0.0,  // Invisible border
-                        lineWidth: 0.0,  // No border
-                        connectionStart: .zero,
-                        connectionEnd: .zero,
-                        label: label,
-                        fillAlpha: 0.0  // No fill
-                    ))
-                }
+            if isSelected {
+                debugLog("  ✅ Selected element \(index): '\(title)' at \(result.element.frame)")
             }
-        } else {
-            // WITH FILTER: Show highlights with borders for all results
-            for (index, result) in results.enumerated() {
-                let isSelected = index == selectedIndex
-                let lineWidth: CGFloat = isSelected ? 3.0 : 2.0
-                // Show element title
-                let label = result.element.title
 
-                print("  Highlight \(index): frame=\(result.element.frame), selected=\(isSelected)")
-
-                // Green for selected rgb(0, 201, 81), yellow for others rgb(240, 177, 0)
-                let (red, green, blue) = isSelected ? (0.0, 0.788, 0.318) : (0.941, 0.694, 0.0)
-                let fillAlpha: CGFloat = isSelected ? 0.5 : 0.0  // Green fill for selected
-
-                highlights.append(HighlightRenderer.Highlight(
-                    frame: result.element.frame,
-                    red: red,
-                    green: green,
-                    blue: blue,
-                    alpha: 0.9,
-                    lineWidth: lineWidth,
-                    connectionStart: .zero,
-                    connectionEnd: .zero,
-                    label: label,
-                    fillAlpha: fillAlpha
-                ))
-            }
+            highlights.append(HighlightRenderer.Highlight(
+                frame: result.element.frame,
+                red: red,
+                green: green,
+                blue: blue,
+                alpha: 0.9,
+                lineWidth: lineWidth,
+                connectionStart: .zero,
+                connectionEnd: .zero,
+                label: label,
+                fillAlpha: fillAlpha
+            ))
         }
 
         debugLog("  Total highlights: \(highlights.count)")

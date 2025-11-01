@@ -297,6 +297,11 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
             let position = positions[index]
             let labelSize = labelSizes[index]
 
+            // Add border around icon (yellow normally, green if selected)
+            let iconBorderLayer = createIconBorderLayer(for: highlight, screenHeight: screenHeight)
+            metalView.layer?.addSublayer(iconBorderLayer)
+            labelLayers.append(iconBorderLayer)
+
             let labelLayer = createLabelLayer(
                 for: highlight,
                 at: position.point,
@@ -340,6 +345,31 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         labelLayers.removeAll()
 
         highlights = []
+    }
+
+    private func createIconBorderLayer(for highlight: Highlight, screenHeight: CGFloat) -> CAShapeLayer {
+        // Convert icon position to layer coords (flip Y axis)
+        let iconFrame = CGRect(
+            x: highlight.frame.minX,
+            y: screenHeight - highlight.frame.maxY,
+            width: highlight.frame.width,
+            height: highlight.frame.height
+        )
+
+        // Create path for rectangle border (no radius)
+        let path = CGPath(
+            rect: iconFrame,
+            transform: nil
+        )
+
+        // Create shape layer with border color from highlight (green if selected, yellow otherwise)
+        let borderLayer = CAShapeLayer()
+        borderLayer.path = path
+        borderLayer.strokeColor = NSColor(red: highlight.red, green: highlight.green, blue: highlight.blue, alpha: 0.8).cgColor
+        borderLayer.lineWidth = 1.0
+        borderLayer.fillColor = nil
+
+        return borderLayer
     }
 
     private func createArrowLayer(from labelRect: CGRect, to highlight: Highlight, screenHeight: CGFloat) -> CAShapeLayer {
@@ -483,7 +513,7 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
             blue: highlight.blue,
             alpha: 0.8
         )
-        textLayer.cornerRadius = 4
+        textLayer.cornerRadius = 0  // No radius
         textLayer.contentsScale = NSScreen.main?.backingScaleFactor ?? 2.0
 
         return textLayer

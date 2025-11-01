@@ -431,8 +431,8 @@ class OverlayWindowController: NSObject, ObservableObject {
                     // Finder: file/folder names are already visible, no labels needed
                     label = nil
                 } else {
-                    // Show element ID (#1, #2, etc.)
-                    label = "#\(index + 1)"
+                    // Show element title
+                    label = title
                 }
 
                 // If selected: show green border + fill, otherwise invisible
@@ -441,20 +441,20 @@ class OverlayWindowController: NSObject, ObservableObject {
                     highlights.append(HighlightRenderer.Highlight(
                         frame: result.element.frame,
                         red: 0.0,
-                        green: 1.0,
-                        blue: 0.0,
-                        alpha: 0.9,  // Green border
+                        green: 0.788,
+                        blue: 0.318,
+                        alpha: 0.9,  // Green border rgb(0, 201, 81)
                         lineWidth: 3.0,  // Thicker border for selected
                         connectionStart: .zero,
                         connectionEnd: .zero,
                         label: label,
-                        fillAlpha: 0.2  // Green fill
+                        fillAlpha: 0.5  // Green fill
                     ))
                 } else {
                     highlights.append(HighlightRenderer.Highlight(
                         frame: result.element.frame,
-                        red: 1.0,
-                        green: 0.8,
+                        red: 0.941,
+                        green: 0.694,
                         blue: 0.0,
                         alpha: 0.0,  // Invisible border
                         lineWidth: 0.0,  // No border
@@ -470,14 +470,14 @@ class OverlayWindowController: NSObject, ObservableObject {
             for (index, result) in results.enumerated() {
                 let isSelected = index == selectedIndex
                 let lineWidth: CGFloat = isSelected ? 3.0 : 2.0
-                // Show element ID (#1, #2, etc.)
-                let label = "#\(index + 1)"
+                // Show element title
+                let label = result.element.title
 
                 print("  Highlight \(index): frame=\(result.element.frame), selected=\(isSelected)")
 
-                // Green for selected, yellow for others
-                let (red, green, blue) = isSelected ? (0.0, 1.0, 0.0) : (1.0, 0.8, 0.0)
-                let fillAlpha: CGFloat = isSelected ? 0.2 : 0.0  // Green fill for selected
+                // Green for selected rgb(0, 201, 81), yellow for others rgb(240, 177, 0)
+                let (red, green, blue) = isSelected ? (0.0, 0.788, 0.318) : (0.941, 0.694, 0.0)
+                let fillAlpha: CGFloat = isSelected ? 0.5 : 0.0  // Green fill for selected
 
                 highlights.append(HighlightRenderer.Highlight(
                     frame: result.element.frame,

@@ -414,14 +414,30 @@ class OverlayWindowController: NSObject, ObservableObject {
         // Don't clear the log - keep appending for debugging
         // logElementPositions(results: [])
 
-        // Show borders for all searchable elements
-        // Yellow borders for all, green border for selected
+        // Show borders for all elements, but only first 5 have keyboard shortcuts
         for (index, result) in results.enumerated() {
-            let title = result.element.title
+            var title = result.element.title
             let isSelected = index == selectedIndex
 
-            // Show element title as label
-            let label = title
+            // Remove https://www. or https:// prefix
+            if title.hasPrefix("https://www.") {
+                title = String(title.dropFirst("https://www.".count))
+            } else if title.hasPrefix("https://") {
+                title = String(title.dropFirst("https://".count))
+            }
+
+            // Truncate title to 15 characters max
+            let truncatedTitle = title.count > 15 ? String(title.prefix(15)) : title
+
+            // Only first 5 elements have keyboard shortcuts (⌘1 to ⌘5)
+            let label: String
+            if index < 5 {
+                let shortcut = "⌘\(index + 1)"
+                label = "\(truncatedTitle) \(shortcut)"
+            } else {
+                // No shortcut for elements beyond the first 5
+                label = truncatedTitle
+            }
 
             // Green for selected rgb(0, 201, 81), yellow for others rgb(240, 177, 0)
             let (red, green, blue) = isSelected ? (0.0, 0.788, 0.318) : (0.941, 0.694, 0.0)
@@ -694,6 +710,18 @@ class OverlayWindowController: NSObject, ObservableObject {
         }
     }
 
+    /// Select element directly by number (CMD+1 to CMD+5)
+    func selectElementByNumber(_ number: Int) {
+        let index = number - 1 // Convert 1-based to 0-based
+        guard index >= 0 && index < results.count else {
+            debugLog("⚠️ Number \(number) out of range (0-\(results.count))")
+            return
+        }
+
+        debugLog("🔢 Selecting element \(number) at index \(index)")
+        selectElement(results[index], keepOpen: false)
+    }
+
     private func logElementPositions(results: [SearchResult]) {
         let logPath = "/tmp/zaplr-elements.log"
         let debugPath = "/tmp/zaplr-debug.log"
@@ -822,6 +850,9 @@ struct MainContentView: View {
                     },
                     onCancel: {
                         controller.hide()
+                    },
+                    onNumberKey: { number in
+                        controller.selectElementByNumber(number)
                     }
                 )
             }

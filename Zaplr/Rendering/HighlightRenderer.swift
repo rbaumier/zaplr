@@ -206,13 +206,11 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
     }
 
     private func calculateLabelSize(for labelText: String) -> CGSize {
-        var label = labelText
+        let label = labelText
         let fontSize: CGFloat = 12  // 12px par défaut pour les labels d'icônes
 
-        // Truncate text if too long (max 13 characters)
-        if label.count > 13 {
-            label = String(label.prefix(13))
-        }
+        // No truncation - calculate size based on full text with shortcut
+        // This ensures labels can display both text and keyboard shortcut
 
         // Calculate actual text size
         let font = NSFont.boldSystemFont(ofSize: fontSize)
@@ -481,11 +479,8 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
             fatalError("createLabelLayer called without label")
         }
 
-        // Truncate text if too long (max 13 characters) - matching calculateLabelSize logic
-        var label = labelText
-        if label.count > 13 {
-            label = String(label.prefix(13))
-        }
+        // No truncation - display full text with shortcut
+        let label = labelText
 
         // Convert position from screen coords (bottom-left) to layer coords (top-left)
         let layerY = screenHeight - position.y - size.height

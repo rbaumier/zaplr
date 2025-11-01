@@ -260,6 +260,14 @@ class AccessibilityExtractor {
         // Log extraction completion
         EventLogger.shared.log(.extractionCompleted(elementsCount: elements.count, duration: extractTime / 1000.0))
 
+        // Log summary of all extracted elements
+        debugLog("📊 === EXTRACTION SUMMARY ===")
+        debugLog("   Total elements: \(elements.count)")
+        for (index, element) in elements.enumerated() {
+            debugLog("   [\(index + 1)] '\(element.title)' (\(element.role)) - x:\(String(format: "%.1f", element.frame.origin.x)) y:\(String(format: "%.1f", element.frame.origin.y)) w:\(String(format: "%.1f", element.frame.width)) h:\(String(format: "%.1f", element.frame.height))")
+        }
+        debugLog("========================")
+
         return .success(elements)
     }
 
@@ -442,8 +450,12 @@ class AccessibilityExtractor {
 
                     let frame = CGRect(origin: point, size: rectSize)
 
-                    // Only add elements that are visible (have non-zero size and non-empty title)
-                    if frame.width > 0 && frame.height > 0 {
+                    // Log all elements (even filtered ones)
+                    let included = frame.width >= 5 && frame.height >= 5
+                    debugLog("📦 Element: '\(title)' (\(role)) - x:\(String(format: "%.1f", frame.origin.x)) y:\(String(format: "%.1f", frame.origin.y)) w:\(String(format: "%.1f", frame.width)) h:\(String(format: "%.1f", frame.height)) - \(included ? "✅ INCLUDED" : "❌ FILTERED (too small)")")
+
+                    // Only add elements that are visible (minimum size 5x5 pixels)
+                    if included {
                         elements.append(UIElement(title: title, role: role, frame: frame, axElement: element))
                     }
                 }

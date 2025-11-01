@@ -9,6 +9,7 @@ struct SearchView: View {
     var onSelect: (SearchResult) -> Void
     var onSelectWithModifiers: ((SearchResult, NSEvent.ModifierFlags) -> Void)?
     var onCancel: () -> Void
+    var onNumberKey: ((Int) -> Void)?
 
     // Focus management
     private enum Field: Hashable {
@@ -30,6 +31,9 @@ struct SearchView: View {
                     if !results.isEmpty {
                         onSelectWithModifiers?(results[selectedIndex], modifiers)
                     }
+                },
+                onNumberKey: { number in
+                    onNumberKey?(number)
                 }
             )
             .focused($focusedField, equals: .searchInput)
@@ -209,6 +213,7 @@ struct FocusableTextField: NSViewRepresentable {
     @Binding var text: String
     var onSubmit: () -> Void
     var onSubmitWithModifiers: ((NSEvent.ModifierFlags) -> Void)?
+    var onNumberKey: ((Int) -> Void)?
 
     func makeNSView(context: Context) -> InsetTextField {
         let textField = InsetTextField()
@@ -267,26 +272,52 @@ struct FocusableTextField: NSViewRepresentable {
                     return event
                 }
 
+                // Check if CMD is pressed
+                let modifiers = event.modifierFlags
+                let deviceIndependentFlags = modifiers.intersection([.command, .option, .shift, .control])
+
+                if deviceIndependentFlags.contains(.command) {
+                    // Allow standard text editing shortcuts
+                    // A=0, C=8, V=9, X=7
+                    let allowedKeyCodes: Set<UInt16> = [0, 8, 9, 7]
+
+                    if allowedKeyCodes.contains(event.keyCode) {
+                        // Let text editing shortcuts pass through
+                        debugLog("🔑 Allowing text editing shortcut: keyCode \(event.keyCode)")
+                        return event
+                    }
+
+                    // CMD+1 to CMD+5 for direct element selection
+                    // keyCodes: 1=18, 2=19, 3=20, 4=21, 5=23
+                    let numberKeyCodes: [UInt16: Int] = [18: 1, 19: 2, 20: 3, 21: 4, 23: 5]
+                    if let number = numberKeyCodes[event.keyCode] {
+                        debugLog("🔑 CMD+\(number) detected")
+                        self.parent.onNumberKey?(number)
+                        return nil // Consume the event
+                    }
+
+                    // Block all other CMD shortcuts
+                    debugLog("🔑 Blocking CMD shortcut: keyCode \(event.keyCode)")
+                    return nil // Consume the event
+                }
+
                 // Return key = keyCode 36
                 if event.keyCode == 36 {
-                    let modifiers = event.modifierFlags
+                    debugLog("🔑 Return key detected")
 
-                    debugLog("🔑 Return key detected in event monitor with modifiers: \(modifiers) (raw: \(modifiers.rawValue))")
+                    // Check for modifiers on Return
+                    let returnModifiers = event.modifierFlags
+                    let returnFlags = returnModifiers.intersection([.command, .option, .shift, .control])
 
-                    // Filter device-independent flags
-                    let deviceIndependentFlags = modifiers.intersection([.command, .option, .shift, .control])
-
-                    debugLog("   Device-independent flags: \(deviceIndependentFlags) (raw: \(deviceIndependentFlags.rawValue))")
-
-                    // If Cmd or Alt is pressed, call modifier callback
-                    if deviceIndependentFlags.contains(.command) || deviceIndependentFlags.contains(.option) {
-                        debugLog("   → Calling onSubmitWithModifiers from event monitor")
-                        self.parent.onSubmitWithModifiers?(modifiers)
+                    // If Cmd or Alt is pressed with Return, call modifier callback
+                    if returnFlags.contains(.command) || returnFlags.contains(.option) {
+                        debugLog("   → Calling onSubmitWithModifiers")
+                        self.parent.onSubmitWithModifiers?(returnModifiers)
                         return nil // Consume the event
                     }
 
                     // Normal Return - call normal submit
-                    debugLog("   → Calling normal onSubmit from event monitor")
+                    debugLog("   → Calling normal onSubmit")
                     self.parent.onSubmit()
                     return nil // Consume the event
                 }

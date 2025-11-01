@@ -30,8 +30,10 @@ rsync -a --delete build/Build/Products/Debug/Zaplr.app/ /Applications/Zaplr.app/
 
 echo "🔄 Restarting Zaplr..."
 osascript -e 'tell application "Zaplr" to quit' 2>/dev/null || true
+killall Zaplr || true
+
 sleep 1
-open -a Zaplr
+open /Applications/Zaplr.app
 sleep 2
 
 echo "✅ Build complete! Zaplr is running."

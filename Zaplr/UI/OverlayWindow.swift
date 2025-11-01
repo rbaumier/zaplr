@@ -411,6 +411,9 @@ class OverlayWindowController: NSObject, ObservableObject {
 
         var iconCheckTime: Double = 0
 
+        // Don't clear the log - keep appending for debugging
+        // logElementPositions(results: [])
+
         // When no filter: only show labels for icons, no highlights
         // When filtering: show highlights for all results
         if searchQuery.isEmpty {
@@ -420,19 +423,16 @@ class OverlayWindowController: NSObject, ObservableObject {
                 let title = result.element.title
                 let isSelected = index == selectedIndex
 
-                // Create label - but not in Finder where file/folder names are already visible
+                // Create ID-based label
                 let label: String?
                 let isFinder = currentTargetApp?.bundleIdentifier == "com.apple.finder"
 
                 if isFinder {
                     // Finder: file/folder names are already visible, no labels needed
                     label = nil
-                } else if index < 9 {
-                    // Other apps: show keyboard shortcut for quick access
-                    label = "⌘\(index + 1)"
                 } else {
-                    // Truncate long labels to 30 chars
-                    label = title.count > 30 ? String(title.prefix(30)) + "..." : title
+                    // Show element ID (#1, #2, etc.)
+                    label = "#\(index + 1)"
                 }
 
                 // If selected: show green border + fill, otherwise invisible
@@ -470,7 +470,8 @@ class OverlayWindowController: NSObject, ObservableObject {
             for (index, result) in results.enumerated() {
                 let isSelected = index == selectedIndex
                 let lineWidth: CGFloat = isSelected ? 3.0 : 2.0
-                let label = index < 9 ? "⌘\(index + 1)" : nil
+                // Show element ID (#1, #2, etc.)
+                let label = "#\(index + 1)"
 
                 print("  Highlight \(index): frame=\(result.element.frame), selected=\(isSelected)")
 
@@ -495,6 +496,18 @@ class OverlayWindowController: NSObject, ObservableObject {
 
         debugLog("  Total highlights: \(highlights.count)")
         print("  Total highlights: \(highlights.count)")
+
+        // Log element positions to file
+        let debugPath = "/tmp/zaplr-debug.log"
+        let timestamp = DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium)
+        if let debugHandle = FileHandle(forWritingAtPath: debugPath) {
+            debugHandle.seekToEndOfFile()
+            debugHandle.write("[\(timestamp)] About to log \(results.count) results from updateHighlights\n".data(using: .utf8)!)
+            debugHandle.closeFile()
+        } else {
+            try? "[\(timestamp)] About to log \(results.count) results from updateHighlights\n".write(toFile: debugPath, atomically: true, encoding: .utf8)
+        }
+        logElementPositions(results: results)
 
         let renderStart = CFAbsoluteTimeGetCurrent()
         if highlights.isEmpty {
@@ -727,6 +740,99 @@ class OverlayWindowController: NSObject, ObservableObject {
         } else {
             debugLog("⚠️ Spatial nav \(direction): no candidate found, staying at \(selectedIndex)")
         }
+    }
+
+    private func logElementPositions(results: [SearchResult]) {
+        let logPath = "/tmp/zaplr-elements.log"
+        let debugPath = "/tmp/zaplr-debug.log"
+        let timestamp = DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium)
+
+        // Debug: Function was called
+        if let debugHandle = FileHandle(forWritingAtPath: debugPath) {
+            debugHandle.seekToEndOfFile()
+            debugHandle.write("[\(timestamp)] logElementPositions called with \(results.count) results\n".data(using: .utf8)!)
+            debugHandle.closeFile()
+        } else {
+            try? "[\(timestamp)] logElementPositions called with \(results.count) results\n".write(toFile: debugPath, atomically: true, encoding: .utf8)
+        }
+
+        // Don't log if no results
+        if results.isEmpty {
+            if let debugHandle = FileHandle(forWritingAtPath: debugPath) {
+                debugHandle.seekToEndOfFile()
+                debugHandle.write("[\(timestamp)] Skipping log (empty results)\n".data(using: .utf8)!)
+                debugHandle.closeFile()
+            }
+            return
+        }
+
+        var logMessage = "[\(timestamp)] Elements (\(results.count) total)\n"
+        logMessage += "─────────────────────────────────────────────────────────\n"
+
+        for (index, result) in results.enumerated() {
+            let element = result.element
+            let id = index + 1
+
+            logMessage += """
+            ID: #\(id)
+            Title: \(element.title)
+            Role: \(element.role)
+            Position: x=\(String(format: "%.1f", element.frame.origin.x)), y=\(String(format: "%.1f", element.frame.origin.y))
+            Size: width=\(String(format: "%.1f", element.frame.width)), height=\(String(format: "%.1f", element.frame.height))
+            Center: x=\(String(format: "%.1f", element.frame.midX)), y=\(String(format: "%.1f", element.frame.midY))
+
+            """
+        }
+
+        logMessage += "─────────────────────────────────────────────────────────\n\n"
+
+        // Debug: About to write
+        if let debugHandle = FileHandle(forWritingAtPath: debugPath) {
+            debugHandle.seekToEndOfFile()
+            debugHandle.write("[\(timestamp)] About to write \(logMessage.count) chars\n".data(using: .utf8)!)
+            debugHandle.closeFile()
+        }
+
+        // Append to log file
+        if let fileHandle = FileHandle(forWritingAtPath: logPath) {
+            if let debugHandle = FileHandle(forWritingAtPath: debugPath) {
+                debugHandle.seekToEndOfFile()
+                debugHandle.write("[\(timestamp)] Using FileHandle (file exists)\n".data(using: .utf8)!)
+                debugHandle.closeFile()
+            }
+            fileHandle.seekToEndOfFile()
+            if let data = logMessage.data(using: .utf8) {
+                fileHandle.write(data)
+                if let debugHandle = FileHandle(forWritingAtPath: debugPath) {
+                    debugHandle.seekToEndOfFile()
+                    debugHandle.write("[\(timestamp)] Wrote \(data.count) bytes via FileHandle\n".data(using: .utf8)!)
+                    debugHandle.closeFile()
+                }
+            }
+            fileHandle.closeFile()
+        } else {
+            if let debugHandle = FileHandle(forWritingAtPath: debugPath) {
+                debugHandle.seekToEndOfFile()
+                debugHandle.write("[\(timestamp)] Creating new file\n".data(using: .utf8)!)
+                debugHandle.closeFile()
+            }
+            do {
+                try logMessage.write(toFile: logPath, atomically: true, encoding: .utf8)
+                if let debugHandle = FileHandle(forWritingAtPath: debugPath) {
+                    debugHandle.seekToEndOfFile()
+                    debugHandle.write("[\(timestamp)] Successfully created file\n".data(using: .utf8)!)
+                    debugHandle.closeFile()
+                }
+            } catch {
+                if let debugHandle = FileHandle(forWritingAtPath: debugPath) {
+                    debugHandle.seekToEndOfFile()
+                    debugHandle.write("[\(timestamp)] Error creating file: \(error)\n".data(using: .utf8)!)
+                    debugHandle.closeFile()
+                }
+            }
+        }
+
+        debugLog("📝 Logged \(results.count) element positions to \(logPath)")
     }
 
 }

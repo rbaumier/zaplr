@@ -8,7 +8,8 @@
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit -p tsconfig.app.json"
+    "typecheck": "tsc --noEmit -p tsconfig.app.json",
+    "font:subset": "./scripts/generate-font-subsets.sh"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.1.15"

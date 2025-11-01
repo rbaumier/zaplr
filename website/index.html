@@ -19,10 +19,10 @@
 
     <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://zaplr.com/" />
+    <meta property="og:url" content="https://zaplr.app/" />
     <meta property="og:title" content="Zaplr - Browse macOS at the Speed of Thought" />
     <meta property="og:description" content="Keyboard-first navigation for macOS. Fuzzy search, spatial navigation, icon recognition. Try free for 15 days." />
-    <meta property="og:image" content="https://zaplr.com/og-image.png" />
+    <meta property="og:image" content="https://zaplr.app/og-image.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:locale" content="en_US" />
@@ -30,14 +30,14 @@
 
     <!-- Twitter -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:url" content="https://zaplr.com/" />
+    <meta name="twitter:url" content="https://zaplr.app/" />
     <meta name="twitter:title" content="Zaplr - Keyboard Navigation for macOS" />
     <meta name="twitter:description" content="Navigate macOS with your keyboard. Zero cognitive load. 15-day free trial." />
-    <meta name="twitter:image" content="https://zaplr.com/twitter-card.png" />
+    <meta name="twitter:image" content="https://zaplr.app/twitter-card.png" />
     <meta name="twitter:creator" content="@zaplr" />
 
     <!-- Canonical URL -->
-    <link rel="canonical" href="https://zaplr.com/" />
+    <link rel="canonical" href="https://zaplr.app/" />
 
     <!-- Schema.org Structured Data -->
     <script type="application/ld+json">
@@ -63,8 +63,8 @@
         "bestRating": "5",
         "worstRating": "1"
       },
-      "screenshot": "https://zaplr.com/og-image.png",
-      "downloadUrl": "https://zaplr.com/downloads/Zaplr.dmg",
+      "screenshot": "https://zaplr.app/og-image.png",
+      "downloadUrl": "https://zaplr.app/downloads/Zaplr.dmg",
       "softwareVersion": "1.0",
       "datePublished": "2025-01-01"
     }
@@ -342,42 +342,79 @@
 
         <div class="mt-16 space-y-4">
           <div class="bg-white/[0.02] ring-1 ring-white/10 overflow-hidden" data-animate="fade-up" data-delay="0">
-            <button class="faq-button w-full p-6 text-left flex items-center justify-between hover:bg-white/[0.02] transition-colors cursor-pointer">
-              <h3 class="text-base font-semibold text-white">Which apps does Zaplr work with?</h3>
+            <button class="faq-button w-full p-6 text-left flex items-center justify-between transition-colors cursor-pointer group">
+              <h3 class="text-base font-semibold text-white group-hover:underline underline-offset-4 decoration-white/40">Why does Zaplr need Accessibility permissions? Is it secure?</h3>
               <svg class="h-5 w-5 text-gray-400 transition-transform -rotate-90" width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="m6 9 6 6 6-6"/></svg>
             </button>
             <div class="faq-content overflow-hidden" style="max-height: 0; opacity: 0;">
-              <p class="px-6 pb-6 text-sm text-gray-400">All macOS applications that support the Accessibility API - Safari, Chrome, VS Code, Figma, Slack, and virtually every native app.</p>
+              <p class="px-6 pb-6 text-sm text-gray-400">Zaplr needs the Accessibility API to 'see' and interact with the user interface elements (buttons, links, menus) of other applications. This is the standard and secure macOS mechanism for this type of tool. Zaplr never reads what you type into text fields and sends no data off your Mac. Your privacy is our priority.</p>
             </div>
           </div>
 
           <div class="bg-white/[0.02] ring-1 ring-white/10 overflow-hidden" data-animate="fade-up" data-delay="0.1">
-            <button class="faq-button w-full p-6 text-left flex items-center justify-between hover:bg-white/[0.02] transition-colors cursor-pointer">
-              <h3 class="text-base font-semibold text-white">Is there a learning curve?</h3>
+            <button class="faq-button w-full p-6 text-left flex items-center justify-between transition-colors cursor-pointer group">
+              <h3 class="text-base font-semibold text-white group-hover:underline underline-offset-4 decoration-white/40">Can I change the main hotkey (⌥+Z)?</h3>
               <svg class="h-5 w-5 text-gray-400 transition-transform -rotate-90" width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="m6 9 6 6 6-6"/></svg>
             </button>
             <div class="faq-content overflow-hidden" style="max-height: 0; opacity: 0;">
-              <p class="px-6 pb-6 text-sm text-gray-400">Most users become productive within 5 minutes. Press your hotkey, type what you want, hit Enter. The fuzzy search is very forgiving.</p>
+              <p class="px-6 pb-6 text-sm text-gray-400">Yes. The hotkey is fully customizable in the app's preferences. You can choose any combination that doesn't conflict with your other tools.</p>
             </div>
           </div>
 
           <div class="bg-white/[0.02] ring-1 ring-white/10 overflow-hidden" data-animate="fade-up" data-delay="0.2">
-            <button class="faq-button w-full p-6 text-left flex items-center justify-between hover:bg-white/[0.02] transition-colors cursor-pointer">
-              <h3 class="text-base font-semibold text-white">What's your refund policy?</h3>
+            <button class="faq-button w-full p-6 text-left flex items-center justify-between transition-colors cursor-pointer group">
+              <h3 class="text-base font-semibold text-white group-hover:underline underline-offset-4 decoration-white/40">How does Zaplr compare to other tools like Homerow, Shortcat, or Wooshy?</h3>
               <svg class="h-5 w-5 text-gray-400 transition-transform -rotate-90" width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="m6 9 6 6 6-6"/></svg>
             </button>
             <div class="faq-content overflow-hidden" style="max-height: 0; opacity: 0;">
-              <p class="px-6 pb-6 text-sm text-gray-400">30-day money-back guarantee, no questions asked. If Zaplr doesn't work for you, we'll refund you immediately.</p>
+              <div class="px-6 pb-6 text-sm text-gray-400">
+                <p class="mb-3">Homerow, Shortcat, and Wooshy are excellent tools that validate the idea of keyboard-driven navigation. Zaplr differentiates itself on three key points:</p>
+                <ol class="list-decimal list-inside space-y-2">
+                  <li><strong class="text-white">Fuzzy Search Engine:</strong> Instead of just matching the exact text of a label, our algorithm allows you to type approximations or even typos. The goal is to let you navigate by intent without having to visually scan for the correct item.</li>
+                  <li><strong class="text-white">Obsessive Performance:</strong> Zaplr's core is written in Rust to be instant (&lt;10ms) and ultra-light (&lt;50MB RAM, 0% CPU when idle). Zaplr is designed to be invisible and never slow you down.</li>
+                  <li><strong class="text-white">Simplicity of Use:</strong> Zaplr's approach is minimal. There are no complex modes to learn. It's always the same workflow: hotkey, type, Enter. You'll be productive in under 5 minutes.</li>
+                </ol>
+              </div>
             </div>
           </div>
 
           <div class="bg-white/[0.02] ring-1 ring-white/10 overflow-hidden" data-animate="fade-up" data-delay="0.3">
-            <button class="faq-button w-full p-6 text-left flex items-center justify-between hover:bg-white/[0.02] transition-colors cursor-pointer">
-              <h3 class="text-base font-semibold text-white">Does it slow down my Mac?</h3>
+            <button class="faq-button w-full p-6 text-left flex items-center justify-between transition-colors cursor-pointer group">
+              <h3 class="text-base font-semibold text-white group-hover:underline underline-offset-4 decoration-white/40">Does it work on Intel and Apple Silicon Macs? What about multiple displays?</h3>
               <svg class="h-5 w-5 text-gray-400 transition-transform -rotate-90" width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="m6 9 6 6 6-6"/></svg>
             </button>
             <div class="faq-content overflow-hidden" style="max-height: 0; opacity: 0;">
-              <p class="px-6 pb-6 text-sm text-gray-400">No! Written in Rust for maximum performance. Under 50MB memory, near-zero CPU when idle, sub-10ms response time.</p>
+              <p class="px-6 pb-6 text-sm text-gray-400">Yes. Zaplr is a universal binary, optimized for performance on both architectures. It also seamlessly handles multiple display setups.</p>
+            </div>
+          </div>
+
+          <div class="bg-white/[0.02] ring-1 ring-white/10 overflow-hidden" data-animate="fade-up" data-delay="0.4">
+            <button class="faq-button w-full p-6 text-left flex items-center justify-between transition-colors cursor-pointer group">
+              <h3 class="text-base font-semibold text-white group-hover:underline underline-offset-4 decoration-white/40">What does 'Lifetime License' actually mean?</h3>
+              <svg class="h-5 w-5 text-gray-400 transition-transform -rotate-90" width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="faq-content overflow-hidden" style="max-height: 0; opacity: 0;">
+              <p class="px-6 pb-6 text-sm text-gray-400">You pay once and you own Zaplr forever. The license includes all future updates and major versions (1.x, 2.x, 3.x, etc.). No subscriptions, no recurring fees.</p>
+            </div>
+          </div>
+
+          <div class="bg-white/[0.02] ring-1 ring-white/10 overflow-hidden" data-animate="fade-up" data-delay="0.5">
+            <button class="faq-button w-full p-6 text-left flex items-center justify-between transition-colors cursor-pointer group">
+              <h3 class="text-base font-semibold text-white group-hover:underline underline-offset-4 decoration-white/40">Are there any limitations during the 15-day free trial?</h3>
+              <svg class="h-5 w-5 text-gray-400 transition-transform -rotate-90" width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="faq-content overflow-hidden" style="max-height: 0; opacity: 0;">
+              <p class="px-6 pb-6 text-sm text-gray-400">None. The trial is 100% functional with no limitations. We want you to evaluate Zaplr in your real-world working conditions.</p>
+            </div>
+          </div>
+
+          <div class="bg-white/[0.02] ring-1 ring-white/10 overflow-hidden" data-animate="fade-up" data-delay="0.6">
+            <button class="faq-button w-full p-6 text-left flex items-center justify-between transition-colors cursor-pointer group">
+              <h3 class="text-base font-semibold text-white group-hover:underline underline-offset-4 decoration-white/40">What's your refund policy?</h3>
+              <svg class="h-5 w-5 text-gray-400 transition-transform -rotate-90" width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="faq-content overflow-hidden" style="max-height: 0; opacity: 0;">
+              <p class="px-6 pb-6 text-sm text-gray-400">We offer a 30-day, no-questions-asked money-back guarantee. If Zaplr doesn't provide the value you expected, just send us an email, and we'll issue a full refund.</p>
             </div>
           </div>
         </div>
@@ -385,7 +422,7 @@
         <div class="mt-12 text-center" data-animate="fade-in" data-delay="0.4">
           <p class="text-sm text-gray-500">
             Still have questions?
-            <a href="mailto:support@zaplr.com" class="font-semibold text-white hover:text-gray-300">Email us</a>
+            <a href="mailto:support@zaplr.app" class="font-semibold text-white hover:text-gray-300">Email us</a>
           </p>
         </div>
       </div>

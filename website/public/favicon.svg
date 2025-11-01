@@ -1,5 +1,4 @@
-<svg width="32" height="32" viewBox="0 0 14 19.667" xmlns="http://www.w3.org/2000/svg">
-  <rect x="0" y="0" width="14" height="19.667" fill="#0a1120"/>
+<svg viewBox="0 0 14 19.667" xmlns="http://www.w3.org/2000/svg">
   <!-- Forme du haut (ligne + coin haut-droit) -->
   <path d="M 0 0 L 14 0 L 14 9.333 L 9.333 9.333 L 9.333 4.667 L 0 4.667 Z" fill="white"/>
   <rect x="0" y="4.667" width="9.333" height="1" fill="#9ca3af"/>

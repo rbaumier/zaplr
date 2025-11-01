@@ -1,13 +1,13 @@
 # Downloads Directory
 
-This directory contains the ZAPLR.dmg file for distribution.
+This directory contains the Zaplr.dmg file for distribution.
 
 ## Setup Instructions
 
 To build and place the DMG file:
 
 1. **Build the app in Xcode:**
-   - Open `ZAPLR.xcodeproj` in Xcode
+   - Open `Zaplr.xcodeproj` in Xcode
    - Select "Product" → "Archive"
    - In the Organizer, select "Distribute App"
    - Choose "Copy App" or "Developer ID" distribution
@@ -15,15 +15,15 @@ To build and place the DMG file:
 2. **Create DMG (if needed):**
    ```bash
    # Using hdiutil to create a DMG from the .app
-   hdiutil create -volname "ZAPLR" -srcfolder /path/to/ZAPLR.app -ov -format UDZO ZAPLR.dmg
+   hdiutil create -volname "Zaplr" -srcfolder /path/to/Zaplr.app -ov -format UDZO Zaplr.dmg
    ```
 
 3. **Place the DMG here:**
    ```bash
-   cp /path/to/ZAPLR.dmg website/public/downloads/ZAPLR.dmg
+   cp /path/to/Zaplr.dmg website/public/downloads/Zaplr.dmg
    ```
 
-The website download button will serve this file from `/downloads/ZAPLR.dmg`.
+The website download button will serve this file from `/downloads/Zaplr.dmg`.
 
 ## Note
 

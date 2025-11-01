@@ -141,11 +141,37 @@ fn is_better_candidate(direction: Direction, source: &Rect, rect1: &Rect, rect2:
 }
 
 /// Find the next element index using spatial 2D navigation
+/// Supports reversibility by accepting previous navigation state
 fn find_next_element_index(
     elements: &[Element],
     current_index: usize,
     direction: Direction,
+    previous_index: Option<usize>,
+    previous_direction: Option<Direction>,
 ) -> Option<usize> {
+    // Check for reversibility: if navigating opposite direction, prefer previous element
+    if let (Some(prev_idx), Some(prev_dir)) = (previous_index, previous_direction) {
+        let is_reverse = matches!(
+            (prev_dir, direction),
+            (Direction::Left, Direction::Right)
+                | (Direction::Right, Direction::Left)
+                | (Direction::Up, Direction::Down)
+                | (Direction::Down, Direction::Up)
+        );
+
+        if is_reverse && prev_idx < elements.len() {
+            // Check if previous element is a valid candidate in current direction
+            let source_rect = &elements[current_index].frame;
+            let prev_rect = &elements[prev_idx].frame;
+
+            if is_candidate(source_rect, prev_rect, direction) {
+                // Reversibility: return to previous element
+                return Some(prev_idx);
+            }
+        }
+    }
+
+    // Standard spatial navigation algorithm
     if elements.is_empty() || current_index >= elements.len() {
         return None;
     }
@@ -246,7 +272,7 @@ mod tests {
         let current_index = 9;
 
         // Navigate UP
-        let next_index = find_next_element_index(&elements, current_index, Direction::Up);
+        let next_index = find_next_element_index(&elements, current_index, Direction::Up, None, None);
 
         // Should select element #9 (index 8), not #124
         assert_eq!(
@@ -286,11 +312,11 @@ mod tests {
             .collect();
 
         // Navigate down from first element
-        let next = find_next_element_index(&elements, 0, Direction::Down);
+        let next = find_next_element_index(&elements, 0, Direction::Down, None, None);
         assert_eq!(next, Some(1), "Should navigate to next element down");
 
         // Navigate up from third element
-        let prev = find_next_element_index(&elements, 2, Direction::Up);
+        let prev = find_next_element_index(&elements, 2, Direction::Up, None, None);
         assert_eq!(prev, Some(1), "Should navigate to previous element up");
     }
 
@@ -307,11 +333,11 @@ mod tests {
             .collect();
 
         // Navigate right from first element
-        let next = find_next_element_index(&elements, 0, Direction::Right);
+        let next = find_next_element_index(&elements, 0, Direction::Right, None, None);
         assert_eq!(next, Some(1), "Should navigate to next element right");
 
         // Navigate left from third element
-        let prev = find_next_element_index(&elements, 2, Direction::Left);
+        let prev = find_next_element_index(&elements, 2, Direction::Left, None, None);
         assert_eq!(prev, Some(1), "Should navigate to previous element left");
     }
 
@@ -338,11 +364,11 @@ mod tests {
         });
 
         // Navigate down from top
-        let down = find_next_element_index(&elements, 0, Direction::Down);
+        let down = find_next_element_index(&elements, 0, Direction::Down, None, None);
         assert_eq!(down, Some(1), "Should navigate to middle element");
 
         // Navigate up from bottom
-        let up = find_next_element_index(&elements, 2, Direction::Up);
+        let up = find_next_element_index(&elements, 2, Direction::Up, None, None);
         assert_eq!(up, Some(1), "Should navigate to middle element");
     }
 
@@ -369,11 +395,11 @@ mod tests {
         });
 
         // Navigate right from left
-        let right = find_next_element_index(&elements, 0, Direction::Right);
+        let right = find_next_element_index(&elements, 0, Direction::Right, None, None);
         assert_eq!(right, Some(1), "Should navigate to center element");
 
         // Navigate left from right
-        let left = find_next_element_index(&elements, 2, Direction::Left);
+        let left = find_next_element_index(&elements, 2, Direction::Left, None, None);
         assert_eq!(left, Some(1), "Should navigate to center element");
     }
 
@@ -404,7 +430,7 @@ mod tests {
         });
 
         // Navigate right - should prefer adjacent element
-        let right = find_next_element_index(&elements, 0, Direction::Right);
+        let right = find_next_element_index(&elements, 0, Direction::Right, None, None);
         assert_eq!(right, Some(1), "Should prefer adjacent element over distant one");
     }
 
@@ -428,11 +454,11 @@ mod tests {
         });
 
         // Navigate left from first element - no candidate
-        let left = find_next_element_index(&elements, 0, Direction::Left);
+        let left = find_next_element_index(&elements, 0, Direction::Left, None, None);
         assert_eq!(left, None, "Should return None when no candidate in direction");
 
         // Navigate up from first element - no candidate
-        let up = find_next_element_index(&elements, 0, Direction::Up);
+        let up = find_next_element_index(&elements, 0, Direction::Up, None, None);
         assert_eq!(up, None, "Should return None when no candidate in direction");
     }
 
@@ -466,7 +492,7 @@ mod tests {
 
         // Navigate right - element with beam overlap should win despite being further
         // (beam bonus divides distance by 3)
-        let right = find_next_element_index(&elements, 0, Direction::Right);
+        let right = find_next_element_index(&elements, 0, Direction::Right, None, None);
         assert_eq!(right, Some(1), "Should prefer element in beam despite being further");
     }
 
@@ -493,16 +519,16 @@ mod tests {
         // From center (element 5, index 4), test all four directions
         let center_idx = 4;
 
-        let up = find_next_element_index(&elements, center_idx, Direction::Up);
+        let up = find_next_element_index(&elements, center_idx, Direction::Up, None, None);
         assert_eq!(up, Some(1), "Should navigate up to element 2");
 
-        let down = find_next_element_index(&elements, center_idx, Direction::Down);
+        let down = find_next_element_index(&elements, center_idx, Direction::Down, None, None);
         assert_eq!(down, Some(7), "Should navigate down to element 8");
 
-        let left = find_next_element_index(&elements, center_idx, Direction::Left);
+        let left = find_next_element_index(&elements, center_idx, Direction::Left, None, None);
         assert_eq!(left, Some(3), "Should navigate left to element 4");
 
-        let right = find_next_element_index(&elements, center_idx, Direction::Right);
+        let right = find_next_element_index(&elements, center_idx, Direction::Right, None, None);
         assert_eq!(right, Some(5), "Should navigate right to element 6");
     }
 
@@ -553,7 +579,7 @@ mod tests {
         let current_index = 0;
 
         // Navigate RIGHT
-        let next_index = find_next_element_index(&elements, current_index, Direction::Right);
+        let next_index = find_next_element_index(&elements, current_index, Direction::Right, None, None);
 
         // Should select element #285 (index 1), not #251
         assert_eq!(
@@ -634,11 +660,11 @@ mod tests {
         });
 
         // Step 1: Navigate from #9 (index 0) down-left to #13 (index 1)
-        let step1 = find_next_element_index(&elements, 0, Direction::Down);
+        let step1 = find_next_element_index(&elements, 0, Direction::Down, None, None);
 
         // Step 2: Reverse navigation from #13 should return to #9, not #11
         if let Some(index_13) = step1 {
-            let step2 = find_next_element_index(&elements, index_13, Direction::Up);
+            let step2 = find_next_element_index(&elements, index_13, Direction::Up, None, None);
 
             assert_eq!(
                 step2,
@@ -683,7 +709,7 @@ mod tests {
             Element { id: 5, title: "5".to_string(), frame: Rect::new(150.0, 350.0, 95.0, 65.0) },
         ];
 
-        let next = find_next_element_index(&elements, 0, Direction::Right);
+        let next = find_next_element_index(&elements, 0, Direction::Right, None, None);
         assert_eq!(next, Some(1), "From #1 RIGHT should select #3 (closest in beam), not #9");
     }
 
@@ -702,7 +728,7 @@ mod tests {
             Element { id: 3, title: "3".to_string(), frame: Rect::new(280.0, 90.0, 70.0, 55.0) },
         ];
 
-        let next = find_next_element_index(&elements, 0, Direction::Up);
+        let next = find_next_element_index(&elements, 0, Direction::Up, None, None);
         assert_eq!(next, Some(1), "From #5 UP should select #1 (better angle), not #7");
     }
 
@@ -721,7 +747,7 @@ mod tests {
             Element { id: 12, title: "12".to_string(), frame: Rect::new(380.0, 520.0, 95.0, 55.0) },
         ];
 
-        let next = find_next_element_index(&elements, 0, Direction::Down);
+        let next = find_next_element_index(&elements, 0, Direction::Down, None, None);
         assert_eq!(next, Some(1), "From #5 DOWN should select #9 (closer in beam), not #6");
     }
 
@@ -739,7 +765,7 @@ mod tests {
             Element { id: 12, title: "12".to_string(), frame: Rect::new(380.0, 520.0, 95.0, 55.0) },
         ];
 
-        let next = find_next_element_index(&elements, 0, Direction::Down);
+        let next = find_next_element_index(&elements, 0, Direction::Down, None, None);
         assert_eq!(next, Some(1), "From #6 DOWN should select #10 (directly below), not #11");
     }
 
@@ -757,7 +783,7 @@ mod tests {
             Element { id: 12, title: "12".to_string(), frame: Rect::new(380.0, 520.0, 95.0, 55.0) },
         ];
 
-        let next = find_next_element_index(&elements, 0, Direction::Down);
+        let next = find_next_element_index(&elements, 0, Direction::Down, None, None);
         assert_eq!(next, Some(1), "From #9 DOWN should select #14 (better alignment), not #10");
     }
 
@@ -778,7 +804,7 @@ mod tests {
             Element { id: 12, title: "12".to_string(), frame: Rect::new(380.0, 520.0, 95.0, 55.0) },
         ];
 
-        let next = find_next_element_index(&elements, 0, Direction::Left);
+        let next = find_next_element_index(&elements, 0, Direction::Left, None, None);
         assert_eq!(next, Some(1), "From #11 LEFT should select #6 (closer), not #12 (better aligned but 2x further)");
     }
 
@@ -800,7 +826,7 @@ mod tests {
             Element { id: 6, title: "6".to_string(), frame: Rect::new(520.0, 420.0, 80.0, 50.0) },
         ];
 
-        let next = find_next_element_index(&elements, 0, Direction::Up);
+        let next = find_next_element_index(&elements, 0, Direction::Up, None, None);
         assert_eq!(next, Some(1), "From #10 UP should select #12 (adjacent 25px), not #6 (better aligned but 130px away)");
     }
 
@@ -821,7 +847,7 @@ mod tests {
             Element { id: 7, title: "7".to_string(), frame: Rect::new(320.0, 280.0, 100.0, 60.0) },
         ];
 
-        let next = find_next_element_index(&elements, 0, Direction::Left);
+        let next = find_next_element_index(&elements, 0, Direction::Left, None, None);
         assert_eq!(next, Some(1), "From #4 LEFT should select #2 (closer 110px), not #7 (better aligned but 230px away)");
     }
 
@@ -842,7 +868,7 @@ mod tests {
             Element { id: 5, title: "5".to_string(), frame: Rect::new(150.0, 350.0, 95.0, 65.0) },
         ];
 
-        let next = find_next_element_index(&elements, 0, Direction::Up);
+        let next = find_next_element_index(&elements, 0, Direction::Up, None, None);
         assert_eq!(next, Some(1), "From #14 UP should select #9 (closer 80px), not #5 (better aligned but 265px away)");
     }
 
@@ -866,12 +892,18 @@ mod tests {
 
         // Forward: #7 → RIGHT → #4
         let idx_7 = 0;
-        let next = find_next_element_index(&elements, idx_7, Direction::Right);
+        let next = find_next_element_index(&elements, idx_7, Direction::Right, None, None);
         assert_eq!(next, Some(1), "From #7 RIGHT should select #4");
 
-        // Reverse: #4 → LEFT should go back to #7 (not #2)
+        // Reverse: #4 → LEFT with history should go back to #7 (not #2)
         let idx_4 = 1;
-        let prev = find_next_element_index(&elements, idx_4, Direction::Left);
+        let prev = find_next_element_index(
+            &elements,
+            idx_4,
+            Direction::Left,
+            Some(idx_7),          // previous_index: came from #7
+            Some(Direction::Right), // previous_direction: came via RIGHT
+        );
         assert_eq!(prev, Some(0), "From #4 LEFT should select #7 (reversibility), not #2");
     }
 }

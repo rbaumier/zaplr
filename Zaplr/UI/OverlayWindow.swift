@@ -94,6 +94,14 @@ class OverlayWindowController: NSObject, ObservableObject {
     }
 
     func show(targetApp: NSRunningApplication? = nil) {
+        // In test mode, just log the action and set visibility state
+        if TestingEnvironment.shared.isTestMode {
+            ActionLogger.shared.log("overlay_show", context: ["targetApp": targetApp?.bundleIdentifier ?? "nil"])
+            isVisible = true
+            KeyboardEventManager.shared.setOverlayVisible(true)
+            return
+        }
+
         PerformanceProfiler.shared.start("4_overlay_show_total")
 
         debugLog("📂 OverlayWindow.show() called")
@@ -312,6 +320,14 @@ class OverlayWindowController: NSObject, ObservableObject {
     }
 
     func hide() {
+        // In test mode, just log the action and set visibility state
+        if TestingEnvironment.shared.isTestMode {
+            ActionLogger.shared.log("overlay_hide", context: ["targetApp": currentTargetApp?.bundleIdentifier ?? "nil"])
+            isVisible = false
+            KeyboardEventManager.shared.setOverlayVisible(false)
+            return
+        }
+
         // Log overlay hidden event (reason needs to be determined by caller context)
         EventLogger.shared.log(.overlayHidden(reason: "manual"))
 

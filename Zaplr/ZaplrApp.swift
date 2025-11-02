@@ -63,6 +63,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // LSUIElement in Info.plist prevents Dock icon
         NSApp.setActivationPolicy(.regular)
 
+        // Initialize test environment (detects -isTesting argument)
+        let testEnv = TestingEnvironment.shared
+        if testEnv.isTestMode {
+            debugLog("🧪 Test mode detected - actions will be logged")
+        }
+
         // Log app launch for testing
         EventLogger.shared.log(.appLaunched)
 
@@ -154,34 +160,39 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func showOverlay(targetApp: NSRunningApplication?) {
-        PerformanceProfiler.shared.start("3_showOverlay_total")
+        TestingEnvironment.shared.execute(
+            actionName: "show_overlay",
+            context: ["targetApp": targetApp?.bundleIdentifier ?? "nil"]
+        ) {
+            PerformanceProfiler.shared.start("3_showOverlay_total")
 
-        // Debug: write to custom log file
-        debugLog("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
-        debugLog("🚀 showOverlay() called")
-        debugLog("   Provided targetApp: \(targetApp?.bundleIdentifier ?? "nil")")
-        debugLog("   Frontmost app now: \(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "nil")")
+            // Debug: write to custom log file
+            debugLog("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
+            debugLog("🚀 showOverlay() called")
+            debugLog("   Provided targetApp: \(targetApp?.bundleIdentifier ?? "nil")")
+            debugLog("   Frontmost app now: \(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "nil")")
 
-        PerformanceProfiler.shared.start("3a_target_resolution")
-        // If the captured app is Zaplr itself, use the stored currentTargetApp instead
-        var actualTargetApp = targetApp
-        if targetApp?.bundleIdentifier == "com.rbaumier.Zaplr" {
-            actualTargetApp = overlayController.currentTargetApp
-            debugLog("⚠️ Captured app is Zaplr itself, using stored target: \(actualTargetApp?.bundleIdentifier ?? "nil")")
+            PerformanceProfiler.shared.start("3a_target_resolution")
+            // If the captured app is Zaplr itself, use the stored currentTargetApp instead
+            var actualTargetApp = targetApp
+            if targetApp?.bundleIdentifier == "com.rbaumier.Zaplr" {
+                actualTargetApp = self.overlayController.currentTargetApp
+                debugLog("⚠️ Captured app is Zaplr itself, using stored target: \(actualTargetApp?.bundleIdentifier ?? "nil")")
+            }
+
+            if let bundleId = actualTargetApp?.bundleIdentifier, let pid = actualTargetApp?.processIdentifier {
+                debugLog("🎯 Target app: \(bundleId) (PID: \(pid))")
+            } else {
+                debugLog("⚠️ No target app available!")
+            }
+            PerformanceProfiler.shared.end("3a_target_resolution")
+
+            PerformanceProfiler.shared.start("3b_overlay_show_call")
+            self.overlayController.show(targetApp: actualTargetApp)
+            PerformanceProfiler.shared.end("3b_overlay_show_call")
+
+            PerformanceProfiler.shared.end("3_showOverlay_total")
         }
-
-        if let bundleId = actualTargetApp?.bundleIdentifier, let pid = actualTargetApp?.processIdentifier {
-            debugLog("🎯 Target app: \(bundleId) (PID: \(pid))")
-        } else {
-            debugLog("⚠️ No target app available!")
-        }
-        PerformanceProfiler.shared.end("3a_target_resolution")
-
-        PerformanceProfiler.shared.start("3b_overlay_show_call")
-        overlayController.show(targetApp: actualTargetApp)
-        PerformanceProfiler.shared.end("3b_overlay_show_call")
-
-        PerformanceProfiler.shared.end("3_showOverlay_total")
     }
 
     private func clickElement(_ element: UIElement, clickType: ClickType, keepOpen: Bool) {
@@ -454,67 +465,71 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - Preferences Window Management
 
     @objc func openPreferences() {
-        debugLog("🔧 openPreferences() called")
+        TestingEnvironment.shared.execute(actionName: "open_preferences") {
+            debugLog("🔧 openPreferences() called")
 
-        // Hide overlay if visible to prevent shortcut conflicts
-        if overlayController.isVisible {
-            debugLog("🔧 Hiding overlay before showing preferences")
-            overlayController.hide()
-        }
+            // Hide overlay if visible to prevent shortcut conflicts
+            if self.overlayController.isVisible {
+                debugLog("🔧 Hiding overlay before showing preferences")
+                self.overlayController.hide()
+            }
 
-        // Use DispatchQueue.main.async to ensure we're on main thread
-        DispatchQueue.main.async { [weak self] in
-            guard let self = self else { return }
+            // Use DispatchQueue.main.async to ensure we're on main thread
+            DispatchQueue.main.async { [weak self] in
+                guard let self = self else { return }
 
-            // If window already exists and is visible, bring it to front
-            if let window = self.preferencesWindow, window.isVisible {
-                debugLog("🪟 Preferences window already exists, bringing to front")
+                // If window already exists and is visible, bring it to front
+                if let window = self.preferencesWindow, window.isVisible {
+                    debugLog("🪟 Preferences window already exists, bringing to front")
+                    window.makeKeyAndOrderFront(nil)
+                    NSApp.activate(ignoringOtherApps: true)
+                    return
+                }
+
+                debugLog("🪟 Creating new preferences window")
+
+                let contentView = PreferencesWindow(
+                    onShortcutChanged: { [weak self] in
+                        debugLog("🔄 Shortcut changed callback")
+                        self?.reloadHotkeys()
+                    },
+                    onMenuBarVisibilityChanged: { [weak self] visible in
+                        debugLog("🔄 Menu bar visibility changed: \(visible)")
+                        self?.menuBarManager.setVisible(visible)
+                    }
+                )
+
+                let window = NSWindow(
+                    contentRect: NSRect(x: 0, y: 0, width: 500, height: 400),
+                    styleMask: [.titled, .closable],
+                    backing: .buffered,
+                    defer: false
+                )
+                window.center()
+                window.title = "Preferences"
+                window.contentView = NSHostingView(rootView: contentView)
+                window.isReleasedWhenClosed = false
+
+                debugLog("🪟 Window created, showing...")
                 window.makeKeyAndOrderFront(nil)
                 NSApp.activate(ignoringOtherApps: true)
-                return
-            }
 
-            debugLog("🪟 Creating new preferences window")
+                self.preferencesWindow = window
+                KeyboardEventManager.shared.setPreferencesOpen(true)
 
-            let contentView = PreferencesWindow(
-                onShortcutChanged: { [weak self] in
-                    debugLog("🔄 Shortcut changed callback")
-                    self?.reloadHotkeys()
-                },
-                onMenuBarVisibilityChanged: { [weak self] visible in
-                    debugLog("🔄 Menu bar visibility changed: \(visible)")
-                    self?.menuBarManager.setVisible(visible)
+                // Observe window close to update KeyboardEventManager
+                NotificationCenter.default.addObserver(
+                    forName: NSWindow.willCloseNotification,
+                    object: window,
+                    queue: .main
+                ) { _ in
+                    TestingEnvironment.shared.execute(actionName: "close_preferences") {
+                        KeyboardEventManager.shared.setPreferencesOpen(false)
+                    }
                 }
-            )
 
-            let window = NSWindow(
-                contentRect: NSRect(x: 0, y: 0, width: 500, height: 400),
-                styleMask: [.titled, .closable],
-                backing: .buffered,
-                defer: false
-            )
-            window.center()
-            window.title = "Preferences"
-            window.contentView = NSHostingView(rootView: contentView)
-            window.isReleasedWhenClosed = false
-
-            debugLog("🪟 Window created, showing...")
-            window.makeKeyAndOrderFront(nil)
-            NSApp.activate(ignoringOtherApps: true)
-
-            self.preferencesWindow = window
-            KeyboardEventManager.shared.setPreferencesOpen(true)
-
-            // Observe window close to update KeyboardEventManager
-            NotificationCenter.default.addObserver(
-                forName: NSWindow.willCloseNotification,
-                object: window,
-                queue: .main
-            ) { _ in
-                KeyboardEventManager.shared.setPreferencesOpen(false)
+                debugLog("🪟 Preferences window shown")
             }
-
-            debugLog("🪟 Preferences window shown")
         }
     }
 
@@ -530,9 +545,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         let refreshKeyCode = UInt32(UserDefaults.standard.integer(forKey: "refreshHotkeyKeyCode"))
         let refreshModifiers = UInt32(UserDefaults.standard.integer(forKey: "refreshHotkeyModifiers"))
 
-        // Use defaults if not set
-        let finalTriggerKeyCode = triggerKeyCode != 0 ? triggerKeyCode : 3
-        let finalTriggerModifiers = triggerModifiers != 0 ? triggerModifiers : UInt32(cmdKey | shiftKey | optionKey | controlKey)
+        // Use defaults if not set (Option+W on AZERTY = physical Z position)
+        let finalTriggerKeyCode = triggerKeyCode != 0 ? triggerKeyCode : 13
+        let finalTriggerModifiers = triggerModifiers != 0 ? triggerModifiers : UInt32(optionKey)
         let finalRefreshKeyCode = refreshKeyCode != 0 ? refreshKeyCode : 15
         let finalRefreshModifiers = refreshModifiers != 0 ? refreshModifiers : UInt32(cmdKey | shiftKey | optionKey | controlKey)
 
@@ -562,9 +577,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         let refreshKeyCode = UInt32(UserDefaults.standard.integer(forKey: "refreshHotkeyKeyCode"))
         let refreshModifiers = UInt32(UserDefaults.standard.integer(forKey: "refreshHotkeyModifiers"))
 
-        // Use defaults if not set
-        let finalTriggerKeyCode = triggerKeyCode != 0 ? triggerKeyCode : 3
-        let finalTriggerModifiers = triggerModifiers != 0 ? triggerModifiers : UInt32(cmdKey | shiftKey | optionKey | controlKey)
+        // Use defaults if not set (Option+W on AZERTY = physical Z position)
+        let finalTriggerKeyCode = triggerKeyCode != 0 ? triggerKeyCode : 13
+        let finalTriggerModifiers = triggerModifiers != 0 ? triggerModifiers : UInt32(optionKey)
         let finalRefreshKeyCode = refreshKeyCode != 0 ? refreshKeyCode : 15
         let finalRefreshModifiers = refreshModifiers != 0 ? refreshModifiers : UInt32(cmdKey | shiftKey | optionKey | controlKey)
 
@@ -582,5 +597,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         } else {
             debugLog("ℹ️ Refresh hotkey pressed but overlay not visible (no action)")
         }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        // Cleanup test environment
+        TestingEnvironment.shared.cleanup()
     }
 }

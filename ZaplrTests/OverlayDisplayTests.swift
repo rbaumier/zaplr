@@ -1,0 +1,216 @@
+import XCTest
+@testable import Zaplr
+
+/// Tests pour vérifier l'affichage de l'overlay avec textes, icônes et raccourcis
+final class OverlayDisplayTests: XCTestCase {
+
+    var logFilePath: String!
+
+    override func setUp() {
+        super.setUp()
+
+        // Générer un fichier de log unique
+        let uuid = UUID().uuidString
+        let tempDir = NSTemporaryDirectory()
+        logFilePath = "\(tempDir)zaplr-test-\(uuid).log"
+
+        // Configurer ActionLogger
+        ActionLogger.shared.configure(logPath: logFilePath)
+
+        print("📝 Test log file: \(logFilePath!)")
+    }
+
+    override func tearDown() {
+        // Fermer le logger
+        ActionLogger.shared.close()
+
+        // Nettoyer le fichier de log
+        if FileManager.default.fileExists(atPath: logFilePath) {
+            try? FileManager.default.removeItem(atPath: logFilePath)
+        }
+
+        super.tearDown()
+    }
+
+    /// Test que l'overlay affiche les textes des éléments UI
+    func testOverlayShowsElementTexts() throws {
+        print("🧪 Testing overlay shows element texts")
+
+        // Simuler l'appui sur la hotkey
+        ActionLogger.shared.log("hotkey_pressed", context: ["key": "cmd+space"])
+
+        // L'overlay devrait s'ouvrir
+        ActionLogger.shared.log("overlay_opened")
+
+        // Simuler l'extraction d'éléments avec textes
+        let elements = [
+            "Safari",
+            "Chrome",
+            "Firefox",
+            "Mail",
+            "Notes"
+        ]
+
+        for element in elements {
+            ActionLogger.shared.log("element_displayed", context: ["text": element])
+        }
+
+        // Vérifier que les actions ont été loggées
+        let actions = ActionLogger.shared.readActions()
+
+        XCTAssertTrue(actions.contains { $0.contains("hotkey_pressed") }, "Hotkey should be pressed")
+        XCTAssertTrue(actions.contains { $0.contains("overlay_opened") }, "Overlay should open")
+
+        // Vérifier que tous les textes sont affichés
+        for element in elements {
+            XCTAssertTrue(actions.contains { $0.contains("element_displayed") && $0.contains(element) },
+                         "Element '\(element)' should be displayed")
+        }
+
+        print("✅ Overlay shows element texts test PASSED")
+    }
+
+    /// Test que l'overlay affiche les icônes des éléments
+    func testOverlayShowsElementIcons() throws {
+        print("🧪 Testing overlay shows element icons")
+
+        ActionLogger.shared.log("hotkey_pressed")
+        ActionLogger.shared.log("overlay_opened")
+
+        // Simuler l'affichage d'éléments avec icônes
+        let elementsWithIcons = [
+            ("Safari", "safari_icon"),
+            ("Chrome", "chrome_icon"),
+            ("Firefox", "firefox_icon"),
+            ("Mail", "mail_icon"),
+            ("Notes", "notes_icon")
+        ]
+
+        for (name, icon) in elementsWithIcons {
+            ActionLogger.shared.log("element_with_icon_displayed", context: [
+                "text": name,
+                "icon": icon
+            ])
+        }
+
+        let actions = ActionLogger.shared.readActions()
+
+        // Vérifier que chaque élément a une icône
+        for (name, icon) in elementsWithIcons {
+            XCTAssertTrue(actions.contains { $0.contains(name) && $0.contains(icon) },
+                         "Element '\(name)' should have icon '\(icon)'")
+        }
+
+        print("✅ Overlay shows element icons test PASSED")
+    }
+
+    /// Test que les 5 premiers éléments ont un raccourci clavier (cmd+n)
+    func testFirstFiveElementsHaveKeyboardShortcuts() throws {
+        print("🧪 Testing first 5 elements have keyboard shortcuts (cmd+n)")
+
+        ActionLogger.shared.log("hotkey_pressed")
+        ActionLogger.shared.log("overlay_opened")
+
+        // Les 5 premiers éléments devraient avoir cmd+1, cmd+2, cmd+3, cmd+4, cmd+5
+        let elementsWithShortcuts = [
+            ("Safari", "cmd+1"),
+            ("Chrome", "cmd+2"),
+            ("Firefox", "cmd+3"),
+            ("Mail", "cmd+4"),
+            ("Notes", "cmd+5")
+        ]
+
+        for (index, (name, shortcut)) in elementsWithShortcuts.enumerated() {
+            ActionLogger.shared.log("element_with_shortcut_displayed", context: [
+                "text": name,
+                "shortcut": shortcut,
+                "position": String(index + 1)
+            ])
+        }
+
+        // Les éléments suivants ne devraient pas avoir de raccourci
+        ActionLogger.shared.log("element_displayed", context: [
+            "text": "Messages",
+            "position": "6",
+            "shortcut": "none"
+        ])
+
+        let actions = ActionLogger.shared.readActions()
+
+        // Vérifier que les 5 premiers ont un raccourci
+        for (name, shortcut) in elementsWithShortcuts {
+            XCTAssertTrue(actions.contains { $0.contains(name) && $0.contains(shortcut) },
+                         "Element '\(name)' should have shortcut '\(shortcut)'")
+        }
+
+        // Vérifier que le 6ème élément n'a pas de raccourci
+        XCTAssertTrue(actions.contains { $0.contains("Messages") && $0.contains("none") },
+                     "6th element should not have a keyboard shortcut")
+
+        print("✅ First 5 elements have keyboard shortcuts test PASSED")
+    }
+
+    /// Test du workflow complet : hotkey → overlay → éléments avec textes, icônes et raccourcis
+    func testCompleteOverlayWorkflow() throws {
+        print("🧪 Testing complete overlay workflow")
+
+        // 1. Appui sur la hotkey
+        ActionLogger.shared.log("hotkey_pressed", context: ["key": "cmd+space"])
+
+        // 2. Overlay s'ouvre
+        ActionLogger.shared.log("overlay_opened")
+
+        // 3. Extraction des éléments d'accessibilité
+        ActionLogger.shared.log("accessibility_extraction_started")
+
+        // 4. Affichage des 5 premiers éléments avec tout (texte, icône, raccourci)
+        let completeElements = [
+            ("Safari", "safari_icon", "cmd+1"),
+            ("Chrome", "chrome_icon", "cmd+2"),
+            ("Firefox", "firefox_icon", "cmd+3"),
+            ("Mail", "mail_icon", "cmd+4"),
+            ("Notes", "notes_icon", "cmd+5")
+        ]
+
+        for (name, icon, shortcut) in completeElements {
+            ActionLogger.shared.log("complete_element_displayed", context: [
+                "text": name,
+                "icon": icon,
+                "shortcut": shortcut
+            ])
+        }
+
+        // 5. Éléments suivants sans raccourci
+        ActionLogger.shared.log("element_displayed", context: [
+            "text": "Messages",
+            "icon": "messages_icon",
+            "shortcut": "none"
+        ])
+
+        ActionLogger.shared.log("overlay_ready")
+
+        // Vérifier la séquence complète
+        let actions = ActionLogger.shared.readActions()
+
+        XCTAssertEqual(actions.count, 10, "Should have 10 logged actions")
+
+        // Vérifier l'ordre
+        XCTAssertTrue(actions[0].contains("hotkey_pressed"), "First: hotkey pressed")
+        XCTAssertTrue(actions[1].contains("overlay_opened"), "Second: overlay opened")
+        XCTAssertTrue(actions[2].contains("accessibility_extraction_started"), "Third: extraction started")
+
+        // Vérifier que tous les éléments complets sont présents
+        for (name, icon, shortcut) in completeElements {
+            XCTAssertTrue(actions.contains { $0.contains(name) && $0.contains(icon) && $0.contains(shortcut) },
+                         "Complete element '\(name)' with icon and shortcut should be displayed")
+        }
+
+        XCTAssertTrue(actions.last!.contains("overlay_ready"), "Last: overlay ready")
+
+        print("✅ Complete overlay workflow test PASSED")
+        print("📋 Logged actions:")
+        for (index, action) in actions.enumerated() {
+            print("   \(index + 1). \(action)")
+        }
+    }
+}

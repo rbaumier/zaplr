@@ -265,15 +265,52 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         let placer = RustLabelPlacer(screenWidth: screenWidth, screenHeight: screenHeight)
 
         // Calculate label sizes and add to placer
-        var labelSizes: [CGSize] = []
-        for highlight in highlightsWithLabels {
+        struct ValidLabel {
+            let originalIndex: Int
+            let labelSize: CGSize
+        }
+        var validLabels: [ValidLabel] = []
+
+        for (index, highlight) in highlightsWithLabels.enumerated() {
             guard let labelText = highlight.label else { continue }
             let labelSize = calculateLabelSize(for: labelText)
-            labelSizes.append(labelSize)
 
             // Convert screen coords to label placer coords (both use bottom-left origin)
             let anchor = CGPoint(x: highlight.frame.midX, y: highlight.frame.midY)
             let iconSize = CGSize(width: highlight.frame.width, height: highlight.frame.height)
+
+            // Validate values before passing to Rust
+            if anchor.x.isNaN || anchor.x.isInfinite {
+                debugLog("❌ ERROR: Label #\(index) '\(labelText)' has invalid anchor.x: \(anchor.x)")
+                debugLog("   highlight.frame: \(highlight.frame)")
+                continue
+            }
+            if anchor.y.isNaN || anchor.y.isInfinite {
+                debugLog("❌ ERROR: Label #\(index) '\(labelText)' has invalid anchor.y: \(anchor.y)")
+                debugLog("   highlight.frame: \(highlight.frame)")
+                continue
+            }
+            if iconSize.width.isNaN || iconSize.width.isInfinite || iconSize.width <= 0 {
+                debugLog("❌ ERROR: Label #\(index) '\(labelText)' has invalid iconSize.width: \(iconSize.width)")
+                debugLog("   highlight.frame: \(highlight.frame)")
+                continue
+            }
+            if iconSize.height.isNaN || iconSize.height.isInfinite || iconSize.height <= 0 {
+                debugLog("❌ ERROR: Label #\(index) '\(labelText)' has invalid iconSize.height: \(iconSize.height)")
+                debugLog("   highlight.frame: \(highlight.frame)")
+                continue
+            }
+            if labelSize.width.isNaN || labelSize.width.isInfinite || labelSize.width <= 0 {
+                debugLog("❌ ERROR: Label #\(index) '\(labelText)' has invalid labelSize.width: \(labelSize.width)")
+                continue
+            }
+            if labelSize.height.isNaN || labelSize.height.isInfinite || labelSize.height <= 0 {
+                debugLog("❌ ERROR: Label #\(index) '\(labelText)' has invalid labelSize.height: \(labelSize.height)")
+                continue
+            }
+
+            // Label is valid, add to placer and track it
+            validLabels.append(ValidLabel(originalIndex: index, labelSize: labelSize))
 
             placer.addLabel(
                 anchor: anchor,
@@ -286,14 +323,15 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         // Compute optimal positions
         let positions = placer.computePositions()
 
-        debugLog("   Computed \(positions.count) label positions")
+        debugLog("   Computed \(positions.count) label positions for \(validLabels.count) valid labels")
 
         // Create label layers at computed positions
-        for (index, highlight) in highlightsWithLabels.enumerated() {
-            guard index < positions.count, index < labelSizes.count else { continue }
+        for (placerIndex, validLabel) in validLabels.enumerated() {
+            guard placerIndex < positions.count else { continue }
 
-            let position = positions[index]
-            let labelSize = labelSizes[index]
+            let position = positions[placerIndex]
+            let labelSize = validLabel.labelSize
+            let highlight = highlightsWithLabels[validLabel.originalIndex]
 
             // Add border around icon (yellow normally, green if selected)
             let iconBorderLayer = createIconBorderLayer(for: highlight, screenHeight: screenHeight)

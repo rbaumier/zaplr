@@ -185,7 +185,29 @@ impl LabelPlacer {
 
         log_to_file(&format!("🦀 [Rust LabelPlacer] Starting OPTIMIZED GREEDY algorithm for {} labels", self.labels.len()));
 
-        // STEP 1: Sort icons by position (left to right, top to bottom)
+        // STEP 1: Validate input data first
+        for (i, (label, _)) in self.labels.iter().enumerate() {
+            if label.anchor_x.is_nan() || label.anchor_x.is_infinite() {
+                log_to_file(&format!("❌ ERROR: Label #{} '{}' has invalid anchor_x: {}", i, label.text, label.anchor_x));
+                panic!("Invalid anchor_x value: {} for label '{}'", label.anchor_x, label.text);
+            }
+            if label.anchor_y.is_nan() || label.anchor_y.is_infinite() {
+                log_to_file(&format!("❌ ERROR: Label #{} '{}' has invalid anchor_y: {}", i, label.text, label.anchor_y));
+                panic!("Invalid anchor_y value: {} for label '{}'", label.anchor_y, label.text);
+            }
+            if label.label_width.is_nan() || label.label_width.is_infinite() || label.label_width <= 0.0 {
+                log_to_file(&format!("❌ ERROR: Label #{} '{}' has invalid label_width: {}", i, label.text, label.label_width));
+                panic!("Invalid label_width value: {} for label '{}'", label.label_width, label.text);
+            }
+            if label.label_height.is_nan() || label.label_height.is_infinite() || label.label_height <= 0.0 {
+                log_to_file(&format!("❌ ERROR: Label #{} '{}' has invalid label_height: {}", i, label.text, label.label_height));
+                panic!("Invalid label_height value: {} for label '{}'", label.label_height, label.text);
+            }
+        }
+
+        log_to_file("✅ All input data validated");
+
+        // STEP 2: Sort icons by position (left to right, top to bottom)
         self.labels.sort_by(|a, b| {
             let (label_a, _) = a;
             let (label_b, _) = b;

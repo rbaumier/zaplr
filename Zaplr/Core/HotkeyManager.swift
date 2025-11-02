@@ -82,7 +82,7 @@ class HotkeyManager {
         return true
     }
 
-    func registerHotkey(keyCode: UInt32 = 3, modifiers: UInt32 = UInt32(cmdKey | shiftKey | optionKey | controlKey)) -> Bool {
+    func registerHotkey(keyCode: UInt32 = 13, modifiers: UInt32 = UInt32(optionKey)) -> Bool {
         debugLog("🔧 Registering trigger hotkey: keyCode=\(keyCode), modifiers=\(modifiers)")
         let registerStatus = RegisterEventHotKey(
             keyCode,

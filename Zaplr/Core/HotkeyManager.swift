@@ -5,12 +5,17 @@ import AppKit
 class HotkeyManager {
     private var hotKeyRef: EventHotKeyRef?
     private var refreshHotKeyRef: EventHotKeyRef?
+    private var preferencesHotKeyRef: EventHotKeyRef?
     private var eventHandler: EventHandlerRef?
+    private var eventTap: CFMachPort?
+    private var eventTapCallbackCount = 0
     var onHotkeyPressed: ((NSRunningApplication?) -> Void)?
     var onRefreshPressed: (() -> Void)?
+    var onPreferencesPressed: (() -> Void)?
 
     private let hotkeyID = EventHotKeyID(signature: OSType(0x48545459), id: 1) // 'HTKY'
     private let refreshHotkeyID = EventHotKeyID(signature: OSType(0x48544B52), id: 2) // 'HTKR'
+    private let preferencesHotkeyID = EventHotKeyID(signature: OSType(0x50524546), id: 3) // 'PREF'
 
     func setupEventHandler() -> Bool {
         // Install event handler ONCE - handles all hotkeys
@@ -26,6 +31,9 @@ class HotkeyManager {
             var hotkeyID = EventHotKeyID()
             GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
                              nil, MemoryLayout<EventHotKeyID>.size, nil, &hotkeyID)
+
+            // CRITICAL DEBUGGING: Log EVERY hotkey event received
+            debugLog("🔔 HOTKEY EVENT RECEIVED - ID: \(hotkeyID.id), signature: \(hotkeyID.signature)")
 
             if hotkeyID.id == 1 {
                 // Trigger hotkey
@@ -44,6 +52,11 @@ class HotkeyManager {
                 // Refresh hotkey
                 DispatchQueue.main.async {
                     manager.onRefreshPressed?()
+                }
+            } else if hotkeyID.id == 3 {
+                // Preferences hotkey
+                DispatchQueue.main.async {
+                    manager.onPreferencesPressed?()
                 }
             }
 
@@ -107,6 +120,38 @@ class HotkeyManager {
         return true
     }
 
+    func registerPreferencesHotkey(keyCode: UInt32 = 43, modifiers: UInt32 = UInt32(cmdKey | optionKey)) -> Bool {
+        debugLog("🔧 Registering preferences hotkey: keyCode=\(keyCode), modifiers=\(modifiers)")
+        debugLog("   Using CMD+Option+comma (CMD+Shift taken by Helium)")
+        debugLog("   Carbon cmdKey constant: \(cmdKey) (0x\(String(format: "%X", cmdKey)))")
+        debugLog("   Carbon optionKey constant: \(optionKey) (0x\(String(format: "%X", optionKey)))")
+        debugLog("   Provided modifiers: \(modifiers) (0x\(String(format: "%X", modifiers)))")
+
+        let registerStatus = RegisterEventHotKey(
+            keyCode,
+            modifiers,
+            preferencesHotkeyID,
+            GetApplicationEventTarget(),
+            0,
+            &preferencesHotKeyRef
+        )
+
+        guard registerStatus == noErr else {
+            debugLog("❌ Failed to register preferences hotkey: status=\(registerStatus)")
+            debugLog("   Status code breakdown:")
+            debugLog("     0 = noErr (success)")
+            debugLog("     -9868 = eventNotHandledErr")
+            debugLog("     -9850 = eventAlreadyPostedErr")
+            debugLog("     Received: \(registerStatus)")
+            return false
+        }
+
+        debugLog("✅ Preferences hotkey registered: keyCode=\(keyCode), modifiers=\(modifiers)")
+        debugLog("   NOTE: Registration success does NOT guarantee the hotkey will work")
+        debugLog("   If another app already uses this combo, macOS may still pass it there")
+        return true
+    }
+
     func updateTriggerHotkey(keyCode: UInt32, modifiers: UInt32) -> Bool {
         unregisterTriggerHotkey()
         return registerHotkey(keyCode: keyCode, modifiers: modifiers)
@@ -131,13 +176,133 @@ class HotkeyManager {
         }
     }
 
+    private func unregisterPreferencesHotkey() {
+        if let preferencesHotKeyRef = preferencesHotKeyRef {
+            UnregisterEventHotKey(preferencesHotKeyRef)
+            self.preferencesHotKeyRef = nil
+        }
+    }
+
+    func setupCmdCommaInterceptor() -> Bool {
+        debugLog("🔧 Setting up CGEventTap for CMD+comma interception")
+
+        // Use static counter to track callback invocations
+        struct CallbackState {
+            static var callCount = 0
+            static var lastLogTime = Date()
+        }
+
+        let eventMask = (1 << CGEventType.keyDown.rawValue)
+
+        debugLog("   eventMask: \(eventMask)")
+        debugLog("   CGEventType.keyDown.rawValue: \(CGEventType.keyDown.rawValue)")
+
+        guard let eventTap = CGEvent.tapCreate(
+            tap: .cgSessionEventTap,
+            place: .headInsertEventTap,
+            options: .defaultTap,
+            eventsOfInterest: CGEventMask(eventMask),
+            callback: { (proxy, type, event, refcon) -> Unmanaged<CGEvent>? in
+                // SAFETY: Wrap everything in autoreleasepool to prevent memory issues
+                autoreleasepool {
+                    // Increment and log callback count
+                    CallbackState.callCount += 1
+                    let now = Date()
+                    if now.timeIntervalSince(CallbackState.lastLogTime) > 5.0 {
+                        debugLog("🔔 EventTap callback invoked \(CallbackState.callCount) times so far")
+                        CallbackState.lastLogTime = now
+                    }
+
+                    // Get key info safely
+                    let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
+                    let flags = event.flags
+
+                    // Check for CMD+comma
+                    // US QWERTY: 43
+                    // French AZERTY: 46 (identified from logs)
+                    let possibleCommaCodes: Set<Int64> = [43, 46] // comma keyCodes
+
+                    if possibleCommaCodes.contains(keyCode) {
+                        // Check for CMD modifier (only CMD, no other modifiers)
+                        // Verify CMD is present and Shift/Option/Control are NOT present
+                        let hasCmd = flags.contains(.maskCommand)
+                        let hasShift = flags.contains(.maskShift)
+                        let hasOption = flags.contains(.maskAlternate)
+                        let hasControl = flags.contains(.maskControl)
+
+                        if hasCmd && !hasShift && !hasOption && !hasControl {
+                            debugLog("🔔 CGEventTap intercepted CMD+comma (keyCode \(keyCode))!")
+
+                            if let refcon = refcon {
+                                let manager = Unmanaged<HotkeyManager>.fromOpaque(refcon).takeUnretainedValue()
+                                DispatchQueue.main.async {
+                                    debugLog("   → Calling onPreferencesPressed")
+                                    manager.onPreferencesPressed?()
+                                }
+                            }
+
+                            // Consume the event - don't pass to other apps
+                            return nil
+                        }
+                    }
+
+                    // Pass through all other events
+                    return Unmanaged.passRetained(event)
+                }
+            },
+            userInfo: UnsafeMutableRawPointer(Unmanaged.passUnretained(self).toOpaque())
+        ) else {
+            debugLog("❌ Failed to create CGEventTap - check Accessibility permissions")
+            debugLog("   AXIsProcessTrusted: \(AXIsProcessTrusted())")
+            return false
+        }
+
+        debugLog("✅ EventTap created successfully")
+
+        let runLoopSource = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, eventTap, 0)
+        debugLog("✅ RunLoopSource created")
+
+        // CRITICAL: Must add to MAIN runloop, not current runloop
+        let mainRunLoop = CFRunLoopGetMain()
+        CFRunLoopAddSource(mainRunLoop, runLoopSource, .commonModes)
+        debugLog("✅ RunLoopSource added to MAIN RunLoop (not current)")
+
+        CGEvent.tapEnable(tap: eventTap, enable: true)
+        debugLog("✅ EventTap enabled")
+
+        // Verify tap is actually working
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+            let isEnabled = CGEvent.tapIsEnabled(tap: eventTap)
+            debugLog("🔍 EventTap status after 1 second: \(isEnabled ? "ENABLED" : "DISABLED")")
+            if !isEnabled {
+                debugLog("⚠️ WARNING: EventTap was disabled by the system!")
+                debugLog("   This usually means:")
+                debugLog("   1. Accessibility permissions are not granted")
+                debugLog("   2. The tap callback has issues")
+                debugLog("   3. macOS security blocked the tap")
+            }
+        }
+
+        self.eventTap = eventTap
+        debugLog("✅ CGEventTap installed - CMD+comma will be intercepted system-wide")
+        debugLog("   NOTE: If events are not intercepted, check 'EventTap status' log above")
+        return true
+    }
+
     func unregisterHotkey() {
         unregisterTriggerHotkey()
         unregisterRefreshHotkey()
+        unregisterPreferencesHotkey()
 
         if let eventHandler = eventHandler {
             RemoveEventHandler(eventHandler)
             self.eventHandler = nil
+        }
+
+        if let eventTap = eventTap {
+            CGEvent.tapEnable(tap: eventTap, enable: false)
+            self.eventTap = nil
+            debugLog("🔧 CGEventTap disabled")
         }
     }
 

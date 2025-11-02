@@ -33,7 +33,7 @@ struct ZaplrApp: App {
                 Button("Preferences...") {
                     appDelegate.openPreferences()
                 }
-                .keyboardShortcut(",", modifiers: .command)
+                // CMD+comma handled by CGEventTap in HotkeyManager for system-wide interception
             }
         }
     }
@@ -114,8 +114,17 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             self?.refreshAccessibilityScan()
         }
 
+        hotkeyManager.onPreferencesPressed = { [weak self] in
+            debugLog("⚙️ Preferences hotkey pressed (from CGEventTap)")
+            self?.openPreferences()
+        }
+
         overlayController.onElementSelected = { [weak self] element, clickType, keepOpen in
             self?.clickElement(element, clickType: clickType, keepOpen: keepOpen)
+        }
+
+        overlayController.onPreferencesRequested = { [weak self] in
+            self?.openPreferences()
         }
 
         // PRE-WARM: Create overlay window immediately (hidden)
@@ -517,6 +526,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             debugLog("✅ Refresh hotkey registered")
         } else {
             debugLog("❌ Refresh hotkey registration failed")
+        }
+
+        // CMD+comma for preferences - use CGEventTap for system-wide interception
+        if hotkeyManager.setupCmdCommaInterceptor() {
+            debugLog("✅ CMD+comma interceptor installed (CGEventTap)")
+        } else {
+            debugLog("❌ CMD+comma interceptor installation failed")
         }
     }
 

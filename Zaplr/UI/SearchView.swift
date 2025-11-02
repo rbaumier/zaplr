@@ -10,6 +10,8 @@ struct SearchView: View {
     var onSelectWithModifiers: ((SearchResult, NSEvent.ModifierFlags) -> Void)?
     var onCancel: () -> Void
     var onNumberKey: ((Int) -> Void)?
+    var onPassthroughShortcut: (() -> Void)?
+    var onPreferencesRequested: (() -> Void)?
 
     // Focus management
     private enum Field: Hashable {
@@ -34,6 +36,12 @@ struct SearchView: View {
                 },
                 onNumberKey: { number in
                     onNumberKey?(number)
+                },
+                onPassthroughShortcut: {
+                    onPassthroughShortcut?()
+                },
+                onPreferencesRequested: {
+                    onPreferencesRequested?()
                 }
             )
             .focused($focusedField, equals: .searchInput)
@@ -214,6 +222,8 @@ struct FocusableTextField: NSViewRepresentable {
     var onSubmit: () -> Void
     var onSubmitWithModifiers: ((NSEvent.ModifierFlags) -> Void)?
     var onNumberKey: ((Int) -> Void)?
+    var onPassthroughShortcut: (() -> Void)?
+    var onPreferencesRequested: (() -> Void)?
 
     func makeNSView(context: Context) -> InsetTextField {
         let textField = InsetTextField()
@@ -272,21 +282,51 @@ struct FocusableTextField: NSViewRepresentable {
                     return event
                 }
 
-                // Check if CMD is pressed
+                // Only apply passthrough behavior if we're in the overlay window (floating level)
+                // Normal windows (like preferences) should use standard keyboard behavior
+                guard let windowLevel = self.textField?.window?.level else {
+                    return event
+                }
+                let isOverlayWindow = windowLevel == .floating ||
+                                      windowLevel == .statusBar ||
+                                      windowLevel.rawValue > NSWindow.Level.normal.rawValue
+
+                if !isOverlayWindow {
+                    // In preferences or normal windows, don't intercept shortcuts
+                    debugLog("🔑 Not in overlay window - allowing standard behavior")
+                    return event
+                }
+
+                // Arrow keys: left=123, right=124, up=126, down=125
+                let arrowKeyCodes: Set<UInt16> = [123, 124, 125, 126]
+
+                // Check modifier keys
                 let modifiers = event.modifierFlags
                 let deviceIndependentFlags = modifiers.intersection([.command, .option, .shift, .control])
 
-                if deviceIndependentFlags.contains(.command) {
-                    // Allow standard text editing shortcuts
-                    // A=0, C=8, V=9, X=7
-                    let allowedKeyCodes: Set<UInt16> = [0, 8, 9, 7]
+                // Allow arrow keys with any modifiers (for text navigation)
+                if arrowKeyCodes.contains(event.keyCode) {
+                    debugLog("🔑 Arrow key detected: keyCode \(event.keyCode) - allowing for text navigation")
+                    return event
+                }
 
-                    if allowedKeyCodes.contains(event.keyCode) {
-                        // Let text editing shortcuts pass through
-                        debugLog("🔑 Allowing text editing shortcut: keyCode \(event.keyCode)")
-                        return event
+                // Option or Control shortcuts: re-post to app and hide Zaplr
+                if deviceIndependentFlags.contains(.option) || deviceIndependentFlags.contains(.control) {
+                    debugLog("🔑 Option/Control shortcut detected: keyCode \(event.keyCode) - re-posting and hiding")
+
+                    // Hide Zaplr first
+                    self.parent.onPassthroughShortcut?()
+
+                    // Re-post the event to the system so it reaches the underlying app
+                    if let cgEvent = event.cgEvent {
+                        cgEvent.post(tap: .cghidEventTap)
+                        debugLog("   → Event re-posted to system")
                     }
 
+                    return nil // Consume original event
+                }
+
+                if deviceIndependentFlags.contains(.command) {
                     // CMD+1 to CMD+5 for direct element selection
                     // keyCodes: 1=18, 2=19, 3=20, 4=21, 5=23
                     let numberKeyCodes: [UInt16: Int] = [18: 1, 19: 2, 20: 3, 21: 4, 23: 5]
@@ -294,6 +334,25 @@ struct FocusableTextField: NSViewRepresentable {
                         debugLog("🔑 CMD+\(number) detected")
                         self.parent.onNumberKey?(number)
                         return nil // Consume the event
+                    }
+
+                    // CMD+A to CMD+Z (letters): re-post to app and hide Zaplr
+                    // Letter keyCodes: A=0, B=11, C=8, D=2, E=14, F=3, G=5, H=4, I=34, J=38, K=40, L=37, M=46,
+                    //                  N=45, O=31, P=35, Q=12, R=15, S=1, T=17, U=32, V=9, W=13, X=7, Y=16, Z=6
+                    let letterKeyCodes: Set<UInt16> = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 31, 32, 34, 35, 37, 38, 40, 45, 46]
+                    if letterKeyCodes.contains(event.keyCode) {
+                        debugLog("🔑 CMD+letter detected: keyCode \(event.keyCode) - re-posting and hiding")
+
+                        // Hide Zaplr first
+                        self.parent.onPassthroughShortcut?()
+
+                        // Re-post the event to the system so it reaches the underlying app
+                        if let cgEvent = event.cgEvent {
+                            cgEvent.post(tap: .cghidEventTap)
+                            debugLog("   → Event re-posted to system")
+                        }
+
+                        return nil // Consume original event
                     }
 
                     // Block all other CMD shortcuts

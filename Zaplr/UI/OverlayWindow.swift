@@ -6,12 +6,12 @@ class OverlayWindow: NSPanel {
     init() {
         super.init(
             contentRect: NSRect(x: 0, y: 0, width: 600, height: 500),
-            styleMask: [.borderless, .nonactivatingPanel],
+            styleMask: [.borderless],  // REMOVED .nonactivatingPanel to allow activation
             backing: .buffered,
             defer: false
         )
 
-        self.isFloatingPanel = true
+        self.isFloatingPanel = false  // CHANGED to false to allow app activation
         self.level = .floating  // Level 3 - above highlights
         self.backgroundColor = .clear
         self.isOpaque = false
@@ -29,7 +29,7 @@ class OverlayWindow: NSPanel {
     }
 
     override var canBecomeMain: Bool {
-        return false
+        return true  // CHANGED to true to allow app activation
     }
 }
 
@@ -60,6 +60,7 @@ class OverlayWindowController: NSObject, ObservableObject {
     private var lastTargetAppBundleID: String? = nil
 
     var onElementSelected: ((UIElement, ClickType, Bool) -> Void)?
+    var onPreferencesRequested: (() -> Void)?
 
     override init() {
         super.init()
@@ -174,9 +175,22 @@ class OverlayWindowController: NSObject, ObservableObject {
 
         // Activate app BEFORE showing window for reliable keyboard focus
         NSApp.activate(ignoringOtherApps: true)
+        debugLog("🔵 After NSApp.activate:")
+        debugLog("   NSApp.isActive: \(NSApp.isActive)")
+        debugLog("   NSApp.activationPolicy: \(NSApp.activationPolicy().rawValue)")
 
         // Show window and make it key
         window?.makeKeyAndOrderFront(nil)
+
+        // Verify window became key and main
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
+            debugLog("🔵 After makeKeyAndOrderFront (100ms delay):")
+            debugLog("   Window.isKeyWindow: \(self?.window?.isKeyWindow ?? false)")
+            debugLog("   Window.isMainWindow: \(self?.window?.isMainWindow ?? false)")
+            debugLog("   NSApp.isActive: \(NSApp.isActive)")
+            debugLog("   NSApp.keyWindow: \(NSApp.keyWindow != nil)")
+            debugLog("   NSApp.mainWindow: \(NSApp.mainWindow != nil)")
+        }
 
         // Install click outside monitor to close overlay
         installClickOutsideMonitor()
@@ -853,6 +867,12 @@ struct MainContentView: View {
                     },
                     onNumberKey: { number in
                         controller.selectElementByNumber(number)
+                    },
+                    onPassthroughShortcut: {
+                        controller.hide()
+                    },
+                    onPreferencesRequested: {
+                        controller.onPreferencesRequested?()
                     }
                 )
             }

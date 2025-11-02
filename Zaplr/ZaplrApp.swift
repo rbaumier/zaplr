@@ -306,6 +306,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func handleKeyEvent(_ event: NSEvent) -> NSEvent? {
+        // If preferences window is visible, don't intercept any shortcuts
+        // Allow standard keyboard behavior in preferences
+        if let preferencesWindow = self.preferencesWindow, preferencesWindow.isVisible {
+            return event
+        }
+
         // Escape key - always close overlay if window is visible
         if event.keyCode == 53 {
             if overlayController.isVisible {
@@ -452,6 +458,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc func openPreferences() {
         debugLog("🔧 openPreferences() called")
+
+        // Hide overlay if visible to prevent shortcut conflicts
+        if overlayController.isVisible {
+            debugLog("🔧 Hiding overlay before showing preferences")
+            overlayController.hide()
+        }
 
         // Use DispatchQueue.main.async to ensure we're on main thread
         DispatchQueue.main.async { [weak self] in

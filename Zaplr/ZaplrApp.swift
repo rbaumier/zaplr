@@ -306,13 +306,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func handleKeyEvent(_ event: NSEvent) -> NSEvent? {
-        // If preferences window is visible, don't intercept any shortcuts
-        // Allow standard keyboard behavior in preferences
-        if let preferencesWindow = self.preferencesWindow, preferencesWindow.isVisible {
-            return event
-        }
-
         // Escape key - always close overlay if window is visible
+        // (Special case: works even if preferences are open)
         if event.keyCode == 53 {
             if overlayController.isVisible {
                 overlayController.hide()
@@ -321,8 +316,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             return event
         }
 
-        // If overlay is not visible, pass all events through to the target app
-        guard overlayController.isVisible else { return event }
+        // Use centralized decision logic for all other shortcuts
+        guard KeyboardEventManager.shared.shouldInterceptShortcuts(context: "ZaplrApp") else {
+            return event
+        }
 
         // Cmd+Alt+Ctrl+Shift+R - rescan (only when overlay visible)
         if event.keyCode == 15 && // R key
@@ -506,6 +503,17 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             NSApp.activate(ignoringOtherApps: true)
 
             self.preferencesWindow = window
+            KeyboardEventManager.shared.setPreferencesOpen(true)
+
+            // Observe window close to update KeyboardEventManager
+            NotificationCenter.default.addObserver(
+                forName: NSWindow.willCloseNotification,
+                object: window,
+                queue: .main
+            ) { _ in
+                KeyboardEventManager.shared.setPreferencesOpen(false)
+            }
+
             debugLog("🪟 Preferences window shown")
         }
     }

@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		58D0FF7623DE4D249C4565F5 /* KeyboardEventManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD8FE86A05874A5997296C59 /* KeyboardEventManager.swift */; };
 		4F547365FF4943E7B02D5DAB /* GeneralPreferencesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FDC230CC0AC4A24AA790E2B /* GeneralPreferencesView.swift */; };
 		E73E228C587F4326959142E2 /* AboutPreferencesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70B37F5A1C5A4BF19BB2CFDF /* AboutPreferencesView.swift */; };
 		F0B5CB7175DD4CEEAF23DEFB /* LicenseSystemTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17D1F0A630EE4EDBA5904724 /* LicenseSystemTests.swift */; };
@@ -68,6 +69,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		FD8FE86A05874A5997296C59 /* KeyboardEventManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardEventManager.swift; sourceTree = "<group>"; };
 		5FDC230CC0AC4A24AA790E2B /* GeneralPreferencesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeneralPreferencesView.swift; sourceTree = "<group>"; };
 		70B37F5A1C5A4BF19BB2CFDF /* AboutPreferencesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutPreferencesView.swift; sourceTree = "<group>"; };
 		17D1F0A630EE4EDBA5904724 /* LicenseSystemTests.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = LicenseSystemTests.swift; sourceTree = "<group>"; };
@@ -175,6 +177,7 @@
 			children = (
 				93F7062AAA652B91E08FE917 /* MenuBarManager.swift */,
 				7EAF8E229388568B2B4519E7 /* HotkeyManager.swift */,
+				FD8FE86A05874A5997296C59 /* KeyboardEventManager.swift */,
 				D59B21768C825F07F918553C /* AccessibilityExtractor.swift */,
 				6DAB9A20FBA6F02CA1690B25 /* UIElement.swift */,
 				E1000016000000000000001 /* FuzzyMatcher.swift */,
@@ -338,6 +341,7 @@
 				82424F509A92484089F126D7 /* TrialExpiredPopup.swift in Sources */,
 				58F3CDABE9DBD2E292E8D9CF /* MenuBarManager.swift in Sources */,
 				5AF3F4252B2EA05E3F5A75F5 /* HotkeyManager.swift in Sources */,
+				58D0FF7623DE4D249C4565F5 /* KeyboardEventManager.swift in Sources */,
 				A949F44A4CACCD819C4DDB29 /* AccessibilityExtractor.swift in Sources */,
 				E24B472BA2026CE2CDF4D694 /* UIElement.swift in Sources */,
 				E1000001000000000000001 /* ZaplrApp.swift in Sources */,

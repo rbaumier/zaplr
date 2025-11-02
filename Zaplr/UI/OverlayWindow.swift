@@ -159,6 +159,7 @@ class OverlayWindowController: NSObject, ObservableObject {
         }
 
         isVisible = true
+        KeyboardEventManager.shared.setOverlayVisible(true)
 
         // Store the target app for future rescans
         currentTargetApp = targetApp
@@ -315,6 +316,7 @@ class OverlayWindowController: NSObject, ObservableObject {
         EventLogger.shared.log(.overlayHidden(reason: "manual"))
 
         isVisible = false
+        KeyboardEventManager.shared.setOverlayVisible(false)
         window?.orderOut(nil)
         highlightRenderer.hide()
 

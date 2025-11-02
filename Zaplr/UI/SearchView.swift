@@ -282,21 +282,8 @@ struct FocusableTextField: NSViewRepresentable {
                     return event
                 }
 
-                // CRITICAL: Only intercept if window is VISIBLE
-                // This prevents intercepting shortcuts when overlay is hidden or preferences are open
-                guard let window = self.textField?.window, window.isVisible else {
-                    return event
-                }
-
-                // Only apply passthrough behavior if we're in the overlay window (floating level)
-                // Normal windows (like preferences) should use standard keyboard behavior
-                let isOverlayWindow = window.level == .floating ||
-                                      window.level == .statusBar ||
-                                      window.level.rawValue > NSWindow.Level.normal.rawValue
-
-                if !isOverlayWindow {
-                    // In preferences or normal windows, don't intercept shortcuts
-                    debugLog("🔑 Not in overlay window - allowing standard behavior")
+                // Use centralized decision logic: only intercept if overlay visible and preferences closed
+                guard KeyboardEventManager.shared.shouldInterceptShortcuts(context: "SearchView") else {
                     return event
                 }
 

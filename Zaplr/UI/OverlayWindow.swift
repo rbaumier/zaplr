@@ -240,7 +240,7 @@ class OverlayWindowController: NSObject, ObservableObject {
     }
 
     private func centerWindow() {
-        guard let window = window, let screen = NSScreen.main else { return }
+        guard let window = window else { return }
 
         // Fixed overlay size - centered on target window or screen
         let overlayWidth: CGFloat = 600
@@ -265,12 +265,59 @@ class OverlayWindowController: NSObject, ObservableObject {
 
                     if AXValueGetValue(positionValue as! AXValue, .cgPoint, &position),
                        AXValueGetValue(sizeValue as! AXValue, .cgSize, &size) {
-                        targetFrame = CGRect(origin: position, size: size)
-                        debugLog("🎯 Target window frame: \(targetFrame!)")
+                        // CRITICAL: AXUIElement uses Y=0 at TOP, NSScreen uses Y=0 at BOTTOM
+                        // Must convert coordinates from AX system to NSScreen system
+                        // Formula: NSScreen_Y = screen_height - AX_Y - window_height
+
+                        // Get primary screen height for conversion
+                        let screenHeight = NSScreen.main?.frame.height ?? NSScreen.screens.first!.frame.height
+                        let convertedY = screenHeight - position.y - size.height
+
+                        debugLog("🔄 Coordinate conversion: AX Y=\(position.y) → NSScreen Y=\(convertedY) (screen height=\(screenHeight))")
+
+                        targetFrame = CGRect(x: position.x, y: convertedY, width: size.width, height: size.height)
+                        debugLog("🎯 Target window frame (converted): \(targetFrame!)")
                     }
                 }
             }
         }
+
+        // Find the screen that contains the target window (important for multi-screen/mirroring)
+        var targetScreen: NSScreen?
+        if let targetFrame = targetFrame {
+            // Log all available screens
+            debugLog("🖥️ Available screens:")
+            for (index, screen) in NSScreen.screens.enumerated() {
+                debugLog("   Screen \(index): frame=\(screen.frame), visibleFrame=\(screen.visibleFrame)")
+            }
+
+            // Calculate target window center
+            let targetCenter = CGPoint(x: targetFrame.midX, y: targetFrame.midY)
+            debugLog("🎯 Target window center: (\(targetCenter.x), \(targetCenter.y))")
+
+            // Find screen with largest intersection area with target window
+            var maxIntersection: CGFloat = 0
+            for screen in NSScreen.screens {
+                let intersection = screen.frame.intersection(targetFrame)
+                let area = intersection.width * intersection.height
+                debugLog("   Screen \(screen.frame): intersection area = \(area)")
+
+                if area > maxIntersection {
+                    maxIntersection = area
+                    targetScreen = screen
+                }
+            }
+
+            if let foundScreen = targetScreen {
+                debugLog("🖥️ Found target screen with largest intersection (\(maxIntersection) px²): \(foundScreen.frame)")
+            } else {
+                debugLog("⚠️ No screen found containing target window, using main screen")
+            }
+        }
+
+        // Fallback to main screen if target screen not found
+        let screen = targetScreen ?? NSScreen.main ?? NSScreen.screens.first!
+        debugLog("📺 Using screen: \(screen.frame)")
 
         // Calculate center position
         let referenceFrame = targetFrame ?? screen.visibleFrame

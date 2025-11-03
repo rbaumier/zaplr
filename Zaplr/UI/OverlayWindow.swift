@@ -754,6 +754,10 @@ class OverlayWindowController: NSObject, ObservableObject {
 
     /// Select element directly by number (CMD+1 to CMD+5)
     func selectElementByNumber(_ number: Int) {
+        if TestingEnvironment.shared.isTestMode {
+            ActionLogger.shared.log("key_pressed", context: ["key": "cmd+\(number)"])
+        }
+
         let index = number - 1 // Convert 1-based to 0-based
         guard index >= 0 && index < results.count else {
             debugLog("⚠️ Number \(number) out of range (0-\(results.count))")

@@ -86,7 +86,7 @@ Trois badges horizontaux:
   - Shadow orange glow
   - Scale 1.05
   - Glow effect (blur-xl) apparaît
-- **Action**: Télécharge `/downloads/ZAPLR.dmg`
+- **Action**: Télécharge `/downloads/Zaplr.dmg`
 
 **Bouton Secondaire** - "Buy License →":
 - **Style**: Border blanc transparent (border-2 border-white/10)
@@ -246,7 +246,7 @@ Grid 2 colonnes sur desktop (lg:grid-cols-2)
 **Background**: bg-gradient-to-br from-blue-950/20 to-blue-900/10
 
 **Badge**:
-- Text: "ZAPLR"
+- Text: "Zaplr"
 - Style: uppercase, text-sm, font-bold
 - Couleur: text-blue-400
 - Badge animé: Pulsing dot blue
@@ -550,7 +550,7 @@ Grid: md:grid-cols-3, gap-6
 - bg-gray-800
 - Icon: Download
 - Hover: bg-gray-700, scale 1.05
-- Action: Télécharge `/downloads/ZAPLR.dmg`
+- Action: Télécharge `/downloads/Zaplr.dmg`
 
 ---
 
@@ -594,7 +594,7 @@ Grid: md:grid-cols-3, gap-6
 - Icon: Download (w-7 h-7)
 - Arrow animée au hover (→)
 - Hover: bg-orange-600, shadow glow
-- Action: Télécharge `/downloads/ZAPLR.dmg`
+- Action: Télécharge `/downloads/Zaplr.dmg`
 
 **Lien secondaire** - "Buy a license":
 - text-gray-400, underline
@@ -807,7 +807,7 @@ Grid: md:grid-cols-3, gap-6
 - Logo: `https://i.ibb.co/spHn2DNY/logo-zaplr.png` (32x32px)
 
 ### Liens
-- Download: `/downloads/ZAPLR.dmg`
+- Download: `/downloads/Zaplr.dmg`
 - Buy License: `https://buy.polar.sh/polar_cl_FGpXAKU9cWL9suVKwA4Tvl3VnpiZY76RfWegY4Ru7mW`
 - Email: `support@zaplr.com`
 

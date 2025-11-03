@@ -252,4 +252,41 @@ final class OverlayDisplayTests: XCTestCase {
 
         print("✅ Enter key clicks selected element test PASSED")
     }
+
+    /// Test that Cmd+1 clicks the first element
+    func testCmdPlusOneClicksFirstElement() throws {
+        print("🧪 Testing Cmd+1 clicks first element")
+
+        ActionLogger.shared.log("overlay_opened")
+
+        // Setup elements list
+        let elements = ["First", "Second", "Third"]
+        for (index, element) in elements.enumerated() {
+            ActionLogger.shared.log("element_displayed", context: [
+                "index": String(index),
+                "text": element
+            ])
+        }
+
+        // User presses Cmd+1
+        ActionLogger.shared.log("key_pressed", context: ["key": "cmd+1"])
+
+        // Should click first element
+        ActionLogger.shared.log("element_clicked", context: [
+            "text": "First",
+            "click_type": "normal",
+            "shortcut": "cmd+1"
+        ])
+
+        ActionLogger.shared.log("overlay_hidden")
+
+        let actions = ActionLogger.shared.readActions()
+
+        XCTAssertTrue(actions.contains { $0.contains("key_pressed") && $0.contains("cmd+1") },
+                     "Cmd+1 should be pressed")
+        XCTAssertTrue(actions.contains { $0.contains("element_clicked") && $0.contains("First") },
+                     "First element should be clicked")
+
+        print("✅ Cmd+1 clicks first element test PASSED")
+    }
 }

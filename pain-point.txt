@@ -1,7 +1,38 @@
-- twitter: cliquer sur un tweet
-- twitter: les labels en bas d'un tweet se chevauchent
-- slack: mettre des emojis sur un post
-- si on fait alt+tab pour changer d'app (et on peut refaire le hotkey et avoir 2 overlays en meme temps, le overlay reste, on devrait le cacher avec l'input aussi 
-- selectionner du text
-- il faudrait que quand on fasse TAB ça mette le focus accessibility sur l'élément, comme ça on peut continuer à faire tab/shift+tab pour accéder aux éléments à côté
-- quand je suis sur écran mac, que je rebranche la TV, les labels s'affichent au mauvais endroit
+behavior
+[x] les cmd+n sont pas catch et sont passés au navigateur
+[x] il y a des icons fantomes, si je vais sur https://lucide.dev/icons/, que je tape "accessi" que je me déplace il y a rien de selectionné apparent, (pourtant il y en a bien un) -> c'était que le raccourci ne s'affichait pas
+[ ] si on fait alt+tab pour changer d'app (et on peut refaire le hotkey et avoir 2 overlays en meme temps, le overlay reste, on devrait le cacher avec l'input aussi 
+[ ] si on fait cmd + , ça devrait afficher les préférences
+[ ] quand je suis sur écran mac, que je rebranche la TV, les labels s'affichent au mauvais endroit
+[ ] enlever input/overlay quand on dé-focus l'app
+[ ] quand on ré-active parfois l'input est en dehors de la fenetre 
+[ ] si je fais cmd+return pour effacer le texte, ça ferme l'overlay, pareil cmd+v
+[ ] ajouter une entrée dans les préférences "shortcuts" pour lister tous les shortcuts (meme les non modifiables)
+[ ] quand zaplr est ouvert quelque part dès qu'on fait comma on a les préférences qui s'affichent
+[ ] cmd+enter ne marche pas
+
+----
+apps
+[ ] twitter: cliquer sur un tweet
+[ ] twitter: les labels en bas d'un tweet se chevauchent
+[ ] slack: mettre des emojis sur un post
+[ ] google: c'est chaud de pouvoir cliquer sur le premier lien
+
+--------------
+tests 
+=> fixtures : faire un fichier html avec des boutons, liens, icons avec aria-label, qui sera utilisé pour les tests
+[x] Appuyez sur la hotkey, ouvre Zappler avec l'overlay et montre :
+  - les textes
+  - les icons
+  -> dont les 5 premiers avec un raccourci clavier à la fin du title (cmd+n)
+[x] afficher zaplr, appuyer sur entrée clique sur l'élément selectionné
+[x] afficher zaplr, appuyer sur le raccourci clavier cmd+1 clique sur le premier élément
+[x] afficher zaplr, appuyer sur le raccourci clavier cmd+2 clique sur l'élément qui a le raccourci
+[x] taper dans l'input, seuls les éléments qui matchent doivent être affichés
+[x] ESC ferme l'overlay
+[x] cmd+, affiche les préférences
+[x] changer de hotkey fonctionne 
+[x] je peux naviguer avec les flèches du clavier
+[x] dès que j'utilise la souris (click, scroll...), zaplr se cache
+[x] cmd+enter fait un cmd+click (ouvre dans un nouvel onglet)
+

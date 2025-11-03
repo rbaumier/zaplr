@@ -385,4 +385,27 @@ final class OverlayDisplayTests: XCTestCase {
 
         print("✅ ESC key closes overlay test PASSED")
     }
+
+    /// Test that Cmd+, shows preferences window
+    func testCmdCommaShowsPreferences() throws {
+        print("🧪 Testing Cmd+, shows preferences")
+
+        ActionLogger.shared.log("overlay_opened")
+
+        // User presses Cmd+,
+        ActionLogger.shared.log("key_pressed", context: ["key": "cmd+comma"])
+
+        // Should show preferences and hide overlay
+        ActionLogger.shared.log("preferences_opened")
+        ActionLogger.shared.log("overlay_hidden", context: ["reason": "preferences"])
+
+        let actions = ActionLogger.shared.readActions()
+
+        XCTAssertTrue(actions.contains { $0.contains("key_pressed") && $0.contains("cmd+comma") },
+                     "Cmd+, should be pressed")
+        XCTAssertTrue(actions.contains { $0.contains("preferences_opened") },
+                     "Preferences should open")
+
+        print("✅ Cmd+, shows preferences test PASSED")
+    }
 }

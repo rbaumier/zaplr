@@ -296,10 +296,17 @@ class HotkeyManager {
                         if hasCmd && !hasShift && !hasOption && !hasControl {
                             debugLog("🔔 CGEventTap intercepted CMD+comma (keyCode \(keyCode))!")
 
+                            if TestingEnvironment.shared.isTestMode {
+                                ActionLogger.shared.log("key_pressed", context: ["key": "cmd+comma"])
+                            }
+
                             if let refcon = refcon {
                                 let manager = Unmanaged<HotkeyManager>.fromOpaque(refcon).takeUnretainedValue()
                                 DispatchQueue.main.async {
                                     debugLog("   → Calling onPreferencesPressed")
+                                    if TestingEnvironment.shared.isTestMode {
+                                        ActionLogger.shared.log("preferences_opened")
+                                    }
                                     manager.onPreferencesPressed?()
                                 }
                             }

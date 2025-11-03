@@ -576,12 +576,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         let refreshKeyCode = UInt32(UserDefaults.standard.integer(forKey: "refreshHotkeyKeyCode"))
         let refreshModifiers = UInt32(UserDefaults.standard.integer(forKey: "refreshHotkeyModifiers"))
 
-        // Use defaults if not set
+        // Use defaults if not set (from HotkeyManager constants)
         // For trigger hotkey: auto-detect 'z' keyCode if not set (works for any layout)
         let finalTriggerKeyCode: UInt32? = triggerKeyCode != 0 ? triggerKeyCode : nil
-        let finalTriggerModifiers = triggerModifiers != 0 ? triggerModifiers : UInt32(optionKey)
-        let finalRefreshKeyCode = refreshKeyCode != 0 ? refreshKeyCode : 15
-        let finalRefreshModifiers = refreshModifiers != 0 ? refreshModifiers : UInt32(cmdKey | shiftKey | optionKey | controlKey)
+        let finalTriggerModifiers = triggerModifiers != 0 ? triggerModifiers : HotkeyManager.defaultTriggerModifiers
+        let finalRefreshKeyCode = refreshKeyCode != 0 ? refreshKeyCode : HotkeyManager.defaultRefreshKeyCode
+        let finalRefreshModifiers = refreshModifiers != 0 ? refreshModifiers : HotkeyManager.defaultRefreshModifiers
 
         if hotkeyManager.registerHotkey(keyCode: finalTriggerKeyCode, modifiers: finalTriggerModifiers) {
             debugLog("✅ Trigger hotkey registered")
@@ -609,11 +609,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         let refreshKeyCode = UInt32(UserDefaults.standard.integer(forKey: "refreshHotkeyKeyCode"))
         let refreshModifiers = UInt32(UserDefaults.standard.integer(forKey: "refreshHotkeyModifiers"))
 
-        // Use defaults if not set (Option+W on AZERTY = physical Z position)
-        let finalTriggerKeyCode = triggerKeyCode != 0 ? triggerKeyCode : 13
-        let finalTriggerModifiers = triggerModifiers != 0 ? triggerModifiers : UInt32(optionKey)
-        let finalRefreshKeyCode = refreshKeyCode != 0 ? refreshKeyCode : 15
-        let finalRefreshModifiers = refreshModifiers != 0 ? refreshModifiers : UInt32(cmdKey | shiftKey | optionKey | controlKey)
+        // Use defaults if not set (from HotkeyManager constants)
+        let finalTriggerKeyCode = triggerKeyCode != 0 ? triggerKeyCode : HotkeyManager.defaultTriggerKeyCode
+        let finalTriggerModifiers = triggerModifiers != 0 ? triggerModifiers : HotkeyManager.defaultTriggerModifiers
+        let finalRefreshKeyCode = refreshKeyCode != 0 ? refreshKeyCode : HotkeyManager.defaultRefreshKeyCode
+        let finalRefreshModifiers = refreshModifiers != 0 ? refreshModifiers : HotkeyManager.defaultRefreshModifiers
 
         _ = hotkeyManager.updateTriggerHotkey(keyCode: finalTriggerKeyCode, modifiers: finalTriggerModifiers)
         _ = hotkeyManager.updateRefreshHotkey(keyCode: finalRefreshKeyCode, modifiers: finalRefreshModifiers)

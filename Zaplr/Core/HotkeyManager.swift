@@ -50,6 +50,13 @@ class HotkeyManager {
 
         return nil
     }
+
+    // MARK: - Default Hotkey Values (Single Source of Truth)
+    static let defaultTriggerKeyCode: UInt32 = 6 // Z (QWERTY layout)
+    static let defaultTriggerModifiers: UInt32 = UInt32(optionKey) // Option only
+    static let defaultRefreshKeyCode: UInt32 = 15 // R
+    static let defaultRefreshModifiers: UInt32 = UInt32(cmdKey | shiftKey | optionKey | controlKey)
+
     private var hotKeyRef: EventHotKeyRef?
     private var refreshHotKeyRef: EventHotKeyRef?
     private var preferencesHotKeyRef: EventHotKeyRef?

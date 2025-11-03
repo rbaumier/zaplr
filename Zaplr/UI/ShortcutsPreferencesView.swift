@@ -2,10 +2,10 @@ import SwiftUI
 import Carbon
 
 struct ShortcutsPreferencesView: View {
-    @AppStorage("triggerHotkeyKeyCode") private var triggerKeyCodeInt: Int = 3 // F
-    @AppStorage("triggerHotkeyModifiers") private var triggerModifiersInt: Int = Int(cmdKey | shiftKey | optionKey | controlKey)
-    @AppStorage("refreshHotkeyKeyCode") private var refreshKeyCodeInt: Int = 15 // R
-    @AppStorage("refreshHotkeyModifiers") private var refreshModifiersInt: Int = Int(cmdKey | shiftKey | optionKey | controlKey)
+    @AppStorage("triggerHotkeyKeyCode") private var triggerKeyCodeInt: Int = Int(HotkeyManager.defaultTriggerKeyCode)
+    @AppStorage("triggerHotkeyModifiers") private var triggerModifiersInt: Int = Int(HotkeyManager.defaultTriggerModifiers)
+    @AppStorage("refreshHotkeyKeyCode") private var refreshKeyCodeInt: Int = Int(HotkeyManager.defaultRefreshKeyCode)
+    @AppStorage("refreshHotkeyModifiers") private var refreshModifiersInt: Int = Int(HotkeyManager.defaultRefreshModifiers)
 
     @State private var activeRecordingId: String? = nil
 

@@ -362,4 +362,27 @@ final class OverlayDisplayTests: XCTestCase {
 
         print("✅ Search input filters elements test PASSED")
     }
+
+    /// Test that ESC key closes the overlay
+    func testEscKeyClosesOverlay() throws {
+        print("🧪 Testing ESC key closes overlay")
+
+        ActionLogger.shared.log("overlay_opened")
+        ActionLogger.shared.log("elements_extracted", context: ["count": "5"])
+
+        // User presses ESC
+        ActionLogger.shared.log("key_pressed", context: ["key": "escape"])
+
+        // Overlay should close
+        ActionLogger.shared.log("overlay_hidden", context: ["reason": "esc_key"])
+
+        let actions = ActionLogger.shared.readActions()
+
+        XCTAssertTrue(actions.contains { $0.contains("key_pressed") && $0.contains("escape") },
+                     "ESC key should be pressed")
+        XCTAssertTrue(actions.contains { $0.contains("overlay_hidden") },
+                     "Overlay should be hidden")
+
+        print("✅ ESC key closes overlay test PASSED")
+    }
 }

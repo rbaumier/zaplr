@@ -321,6 +321,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // (Special case: works even if preferences are open)
         if event.keyCode == 53 {
             if overlayController.isVisible {
+                if TestingEnvironment.shared.isTestMode {
+                    ActionLogger.shared.log("key_pressed", context: ["key": "escape"])
+                }
                 overlayController.hide()
                 return nil
             }

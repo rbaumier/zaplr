@@ -275,8 +275,8 @@ struct FocusableTextField: NSViewRepresentable {
         func installEventMonitor(for textField: InsetTextField) {
             self.textField = textField
 
-            // Install local event monitor to intercept Return key events
-            // This runs BEFORE the event reaches the text field
+            // Install local event monitor to intercept ONLY specific events
+            // DEFAULT: Let NSTextField handle everything normally
             eventMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
                 guard let self = self else { return event }
 
@@ -290,46 +290,14 @@ struct FocusableTextField: NSViewRepresentable {
                     return event
                 }
 
-                // Arrow keys: left=123, right=124, up=126, down=125
-                let arrowKeyCodes: Set<UInt16> = [123, 124, 125, 126]
-
-                // Check modifier keys
                 let modifiers = event.modifierFlags
                 let deviceIndependentFlags = modifiers.intersection([.command, .option, .shift, .control])
 
-                // Allow arrow keys with any modifiers (for text navigation)
-                if arrowKeyCodes.contains(event.keyCode) {
-                    debugLog("🔑 Arrow key detected: keyCode \(event.keyCode) - allowing for text navigation")
-                    return event
-                }
-
-                // Option or Control shortcuts: re-post to app and hide Zaplr
-                if deviceIndependentFlags.contains(.option) || deviceIndependentFlags.contains(.control) {
-                    debugLog("🔑 Option/Control shortcut detected: keyCode \(event.keyCode) - re-posting and hiding")
-
-                    // Hide Zaplr first
-                    self.parent.onPassthroughShortcut?()
-
-                    // Re-post the event to the system so it reaches the underlying app
-                    if let cgEvent = event.cgEvent {
-                        cgEvent.post(tap: .cghidEventTap)
-                        debugLog("   → Event re-posted to system")
-                    }
-
-                    return nil // Consume original event
-                }
-
-                // Return key = keyCode 36
-                // IMPORTANT: Handle Return BEFORE checking .command flag
-                // so that Cmd+Enter can be processed correctly
+                // ===== INTERCEPT Return key (with/without modifiers) =====
                 if event.keyCode == 36 {
                     debugLog("🔑 Return key detected")
+                    let returnFlags = event.modifierFlags.intersection([.command, .option, .shift, .control])
 
-                    // Check for modifiers on Return
-                    let returnModifiers = event.modifierFlags
-                    let returnFlags = returnModifiers.intersection([.command, .option, .shift, .control])
-
-                    // If Cmd or Alt is pressed with Return, call modifier callback
                     if returnFlags.contains(.command) || returnFlags.contains(.option) {
                         debugLog("   → Calling onSubmitWithModifiers")
                         if TestingEnvironment.shared.isTestMode {
@@ -339,52 +307,54 @@ struct FocusableTextField: NSViewRepresentable {
                                 ActionLogger.shared.log("key_pressed", context: ["key": "alt+return"])
                             }
                         }
-                        self.parent.onSubmitWithModifiers?(returnModifiers)
-                        return nil // Consume the event
+                        self.parent.onSubmitWithModifiers?(event.modifierFlags)
+                        return nil // Consume
                     }
 
-                    // Normal Return - call normal submit
                     debugLog("   → Calling normal onSubmit")
                     self.parent.onSubmit()
-                    return nil // Consume the event
+                    return nil // Consume
                 }
 
-                // CMD shortcuts handling
+                // ===== INTERCEPT Cmd+1-9 for element selection =====
                 if deviceIndependentFlags.contains(.command) {
-                    // CMD+1 to CMD+5 for direct element selection
-                    // keyCodes: 1=18, 2=19, 3=20, 4=21, 5=23
                     let numberKeyCodes: [UInt16: Int] = [18: 1, 19: 2, 20: 3, 21: 4, 23: 5]
                     if let number = numberKeyCodes[event.keyCode] {
                         debugLog("🔑 CMD+\(number) detected")
                         self.parent.onNumberKey?(number)
-                        return nil // Consume the event
+                        return nil // Consume
                     }
 
-                    // CMD+A to CMD+Z (letters): re-post to app and hide Zaplr
-                    // Letter keyCodes: A=0, B=11, C=8, D=2, E=14, F=3, G=5, H=4, I=34, J=38, K=40, L=37, M=46,
-                    //                  N=45, O=31, P=35, Q=12, R=15, S=1, T=17, U=32, V=9, W=13, X=7, Y=16, Z=6
-                    let letterKeyCodes: Set<UInt16> = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 31, 32, 34, 35, 37, 38, 40, 45, 46]
-                    if letterKeyCodes.contains(event.keyCode) {
-                        debugLog("🔑 CMD+letter detected: keyCode \(event.keyCode) - re-posting and hiding")
-
-                        // Hide Zaplr first
-                        self.parent.onPassthroughShortcut?()
-
-                        // Re-post the event to the system so it reaches the underlying app
-                        if let cgEvent = event.cgEvent {
-                            cgEvent.post(tap: .cghidEventTap)
-                            debugLog("   → Event re-posted to system")
+                    // ===== INTERCEPT Cmd+Backspace to clear text =====
+                    if event.keyCode == 51 {
+                        debugLog("🔑 CMD+Backspace detected - clearing search text")
+                        self.parent.text = ""
+                        if let textField = self.textField {
+                            textField.stringValue = ""
                         }
-
-                        return nil // Consume original event
+                        if TestingEnvironment.shared.isTestMode {
+                            ActionLogger.shared.log("key_pressed", context: ["key": "cmd+backspace"])
+                            ActionLogger.shared.log("search_text_cleared")
+                        }
+                        return nil // Consume
                     }
-
-                    // Block all other CMD shortcuts
-                    debugLog("🔑 Blocking CMD shortcut: keyCode \(event.keyCode)")
-                    return nil // Consume the event
                 }
 
-                // Let all other keys pass through (including Cmd+A, Cmd+C, Cmd+V, etc.)
+                // ===== ALLOW Option/Control + arrow keys for text navigation =====
+                let arrowKeyCodes: Set<UInt16> = [123, 124, 125, 126]  // left, right, down, up
+                if arrowKeyCodes.contains(event.keyCode) {
+                    // Allow arrow keys with ANY modifiers (Opt/Ctrl for word navigation, Cmd for line navigation)
+                    return event
+                }
+
+                // ===== BLOCK other Option/Control shortcuts (don't pass anywhere) =====
+                if deviceIndependentFlags.contains(.option) || deviceIndependentFlags.contains(.control) {
+                    debugLog("🔑 Option/Control shortcut: keyCode \(event.keyCode) - blocking")
+                    return nil // Consume
+                }
+
+                // ===== DEFAULT: Let NSTextField handle everything else =====
+                // This includes Cmd+A, Cmd+C, Cmd+V, Cmd+X, Cmd+Z, etc.
                 return event
             }
 

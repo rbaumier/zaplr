@@ -1,1 +1,2 @@
-use the build.sh script to build the pap
+- use the build.sh script to build the app
+- NEVER commit if I don't tell you to

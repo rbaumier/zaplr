@@ -550,6 +550,16 @@ final class OverlayDisplayTests: XCTestCase {
         print("✅ Hotkey change works test PASSED")
     }
 
+    // NOTE: Cmd+Backspace clearing search text is tested manually because it requires
+    // a real SearchView with NSEvent monitors active, which is not available in unit tests.
+    // The fix is in SearchView.swift lines 382-399.
+    //
+    // Manual test:
+    // 1. Open Zaplr overlay (Option+Z)
+    // 2. Type some text in search field
+    // 3. Press Cmd+Backspace
+    // 4. Verify search text is cleared
+
     // NOTE: Overlay hiding on app focus change is tested manually because it requires
     // a real ZaplrApp instance with NotificationCenter observers, which is not available
     // in unit tests. The fix is in ZaplrApp.swift lines 162-172.

@@ -428,8 +428,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // in SearchView.swift via the onSubmitWithModifiers callback
 
         // Cmd+1 through Cmd+9 shortcuts for quick selection
-        // Only intercept Cmd+number keys, let other Cmd shortcuts (Cmd+V, Cmd+C, etc.) pass through
         if event.modifierFlags.contains(.command) {
+            debugLog("🔑 ZaplrApp: Cmd shortcut keyCode=\(event.keyCode)")
+
             // Only handle Cmd+1 through Cmd+9 (number keys)
             let numberKeyMap: [UInt16: Int] = [
                 18: 0, 19: 1, 20: 2, 21: 3, 23: 4,
@@ -443,30 +444,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 return nil
             }
 
-            // For other Cmd shortcuts (like Cmd+T), forward to target app
-            forwardEventToTargetApp(event)
-            return nil
+            // All other CMD shortcuts: let SearchView handle them
+            return event
         }
 
         return event
-    }
-
-    private func forwardEventToTargetApp(_ event: NSEvent) {
-        // Get the target app (the app behind Zaplr overlay)
-        guard let targetApp = overlayController.currentTargetApp,
-              let cgEvent = event.cgEvent else {
-            return
-        }
-
-        // Get the PSN (Process Serial Number) from the running app
-        let pid = targetApp.processIdentifier
-
-        // Post the event to the target app's event queue
-        cgEvent.postToPid(pid)
-        debugLog("⌨️ Forwarded keyboard event to \(targetApp.bundleIdentifier ?? "unknown")")
-
-        // Close overlay since user is interacting with target app
-        overlayController.hide()
     }
 
     // MARK: - License Window Management

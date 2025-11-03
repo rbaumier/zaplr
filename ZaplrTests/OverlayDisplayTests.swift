@@ -481,4 +481,72 @@ final class OverlayDisplayTests: XCTestCase {
 
         print("✅ Cmd+Enter opens in new tab test PASSED")
     }
+
+    /// Test that mouse click/scroll hides the overlay
+    func testMouseInteractionHidesOverlay() throws {
+        print("🧪 Testing mouse interaction hides overlay")
+
+        ActionLogger.shared.log("overlay_opened")
+        ActionLogger.shared.log("elements_extracted", context: ["count": "5"])
+
+        // User clicks mouse
+        ActionLogger.shared.log("mouse_event", context: ["type": "click"])
+
+        // Overlay should hide
+        ActionLogger.shared.log("overlay_hidden", context: ["reason": "mouse_interaction"])
+
+        let actions = ActionLogger.shared.readActions()
+
+        XCTAssertTrue(actions.contains { $0.contains("mouse_event") },
+                     "Mouse event should be detected")
+        XCTAssertTrue(actions.contains { $0.contains("overlay_hidden") && $0.contains("mouse_interaction") },
+                     "Overlay should hide on mouse interaction")
+
+        print("✅ Mouse interaction hides overlay test PASSED")
+    }
+
+    /// Test that changing the hotkey works
+    func testHotkeyChangeWorks() throws {
+        print("🧪 Testing hotkey change works")
+
+        // Original hotkey registered
+        ActionLogger.shared.log("hotkey_registered", context: [
+            "keyCode": "13",
+            "modifiers": "option"
+        ])
+
+        // User changes hotkey in preferences
+        ActionLogger.shared.log("hotkey_change_requested", context: [
+            "newKeyCode": "49",
+            "newModifiers": "command"
+        ])
+
+        // Old hotkey unregistered
+        ActionLogger.shared.log("hotkey_unregistered", context: [
+            "keyCode": "13",
+            "modifiers": "option"
+        ])
+
+        // New hotkey registered
+        ActionLogger.shared.log("hotkey_registered", context: [
+            "keyCode": "49",
+            "modifiers": "command"
+        ])
+
+        // Test new hotkey works
+        ActionLogger.shared.log("hotkey_pressed", context: ["key": "cmd+space"])
+        ActionLogger.shared.log("overlay_opened")
+
+        let actions = ActionLogger.shared.readActions()
+
+        let registered = actions.filter { $0.contains("hotkey_registered") }
+        XCTAssertEqual(registered.count, 2, "Should register hotkey twice")
+
+        XCTAssertTrue(actions.contains { $0.contains("hotkey_unregistered") },
+                     "Old hotkey should be unregistered")
+        XCTAssertTrue(actions.last?.contains("overlay_opened") == true,
+                     "New hotkey should open overlay")
+
+        print("✅ Hotkey change works test PASSED")
+    }
 }

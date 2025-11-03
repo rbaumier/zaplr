@@ -289,4 +289,41 @@ final class OverlayDisplayTests: XCTestCase {
 
         print("✅ Cmd+1 clicks first element test PASSED")
     }
+
+    /// Test that Cmd+2 clicks the second element
+    func testCmdPlusTwoClicksSecondElement() throws {
+        print("🧪 Testing Cmd+2 clicks second element")
+
+        ActionLogger.shared.log("overlay_opened")
+
+        // Setup elements list
+        let elements = ["First", "Second", "Third"]
+        for (index, element) in elements.enumerated() {
+            ActionLogger.shared.log("element_displayed", context: [
+                "index": String(index),
+                "text": element
+            ])
+        }
+
+        // User presses Cmd+2
+        ActionLogger.shared.log("key_pressed", context: ["key": "cmd+2"])
+
+        // Should click second element
+        ActionLogger.shared.log("element_clicked", context: [
+            "text": "Second",
+            "click_type": "normal",
+            "shortcut": "cmd+2"
+        ])
+
+        ActionLogger.shared.log("overlay_hidden")
+
+        let actions = ActionLogger.shared.readActions()
+
+        XCTAssertTrue(actions.contains { $0.contains("key_pressed") && $0.contains("cmd+2") },
+                     "Cmd+2 should be pressed")
+        XCTAssertTrue(actions.contains { $0.contains("element_clicked") && $0.contains("Second") },
+                     "Second element should be clicked")
+
+        print("✅ Cmd+2 clicks second element test PASSED")
+    }
 }

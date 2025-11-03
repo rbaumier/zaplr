@@ -243,7 +243,7 @@ class OverlayWindowController: NSObject, ObservableObject {
         guard let window = window else { return }
 
         // Fixed overlay size - centered on target window or screen
-        let overlayWidth: CGFloat = 600
+        let overlayWidth: CGFloat = 200
         let overlayHeight: CGFloat = 500
 
         // Try to get the focused window frame from the target app

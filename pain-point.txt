@@ -6,10 +6,10 @@ behavior
 [x] quand zaplr est ouvert quelque part dès qu'on fait comma on a les préférences qui s'affichent
 [x] cmd+enter ne marche pas
 [x] si je fais cmd+return pour effacer le texte, ça ferme l'overlay, pareil cmd+v
-[ ] quand je suis sur écran mac, que je rebranche la TV, les labels s'affichent au mauvais endroit
-[ ] enlever input/overlay quand on dé-focus l'app
-[ ] ajouter une entrée dans les préférences "shortcuts" pour lister tous les shortcuts (meme les non modifiables)
+[x] enlever input/overlay quand on dé-focus l'app
 [x] l'overlay n'apparait pas au centre de la fenetre focus
+[ ] quand je suis sur écran mac, que je rebranche la TV, les labels s'affichent au mauvais endroit
+[ ] ajouter une entrée dans les préférences "shortcuts" pour lister tous les shortcuts (meme les non modifiables)
 
 ----
 apps

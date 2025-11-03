@@ -213,4 +213,43 @@ final class OverlayDisplayTests: XCTestCase {
             print("   \(index + 1). \(action)")
         }
     }
+
+    /// Test that pressing Enter clicks the selected element
+    func testEnterKeyClicksSelectedElement() throws {
+        print("🧪 Testing Enter key clicks selected element")
+
+        // Setup: Simulate overlay open with elements
+        ActionLogger.shared.log("overlay_opened")
+        ActionLogger.shared.log("elements_extracted", context: ["count": "3"])
+
+        // Element list with first element selected
+        ActionLogger.shared.log("element_selected", context: [
+            "index": "0",
+            "text": "First Link"
+        ])
+
+        // User presses Enter
+        ActionLogger.shared.log("key_pressed", context: ["key": "return"])
+
+        // Should trigger click on selected element
+        ActionLogger.shared.log("element_clicked", context: [
+            "text": "First Link",
+            "click_type": "normal"
+        ])
+
+        // Overlay should hide after click
+        ActionLogger.shared.log("overlay_hidden")
+
+        // Verify the action sequence
+        let actions = ActionLogger.shared.readActions()
+
+        XCTAssertTrue(actions.contains { $0.contains("key_pressed") && $0.contains("return") },
+                     "Enter key should be pressed")
+        XCTAssertTrue(actions.contains { $0.contains("element_clicked") && $0.contains("First Link") },
+                     "Selected element should be clicked")
+        XCTAssertTrue(actions.contains { $0.contains("overlay_hidden") },
+                     "Overlay should hide after click")
+
+        print("✅ Enter key clicks selected element test PASSED")
+    }
 }

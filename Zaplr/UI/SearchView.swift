@@ -25,6 +25,9 @@ struct SearchView: View {
             FocusableTextField(
                 text: $searchQuery,
                 onSubmit: {
+                    if TestingEnvironment.shared.isTestMode {
+                        ActionLogger.shared.log("key_pressed", context: ["key": "return"])
+                    }
                     if !results.isEmpty {
                         onSelect(results[selectedIndex])
                     }

@@ -323,6 +323,7 @@ class OverlayWindowController: NSObject, ObservableObject {
         // In test mode, just log the action and set visibility state
         if TestingEnvironment.shared.isTestMode {
             ActionLogger.shared.log("overlay_hide", context: ["targetApp": currentTargetApp?.bundleIdentifier ?? "nil"])
+            ActionLogger.shared.log("overlay_hidden")
             isVisible = false
             KeyboardEventManager.shared.setOverlayVisible(false)
             return
@@ -524,6 +525,15 @@ class OverlayWindowController: NSObject, ObservableObject {
     }
 
     func selectElement(_ result: SearchResult, keepOpen: Bool) {
+        // Log action in test mode
+        if TestingEnvironment.shared.isTestMode {
+            ActionLogger.shared.log("element_clicked", context: [
+                "text": result.element.title ?? "no-title",
+                "click_type": "normal",
+                "keep_open": keepOpen ? "true" : "false"
+            ])
+        }
+
         // Call callback - overlay visibility managed by clickElement
         onElementSelected?(result.element, .normal, keepOpen)
     }

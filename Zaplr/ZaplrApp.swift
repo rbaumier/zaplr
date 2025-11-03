@@ -125,6 +125,14 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             self?.openPreferences()
         }
 
+        hotkeyManager.shouldInterceptPreferences = { [weak self] in
+            guard let self = self else { return false }
+            // Only intercept Cmd+comma if Zaplr is active OR overlay is visible
+            let isZaplrActive = NSApplication.shared.isActive
+            let isOverlayVisible = self.overlayController.isVisible
+            return isZaplrActive || isOverlayVisible
+        }
+
         overlayController.onElementSelected = { [weak self] element, clickType, keepOpen in
             self?.clickElement(element, clickType: clickType, keepOpen: keepOpen)
         }

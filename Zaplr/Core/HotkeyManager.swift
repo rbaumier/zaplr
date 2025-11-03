@@ -59,6 +59,7 @@ class HotkeyManager {
     var onHotkeyPressed: ((NSRunningApplication?) -> Void)?
     var onRefreshPressed: (() -> Void)?
     var onPreferencesPressed: (() -> Void)?
+    var shouldInterceptPreferences: (() -> Bool)?
 
     private let hotkeyID = EventHotKeyID(signature: OSType(0x48545459), id: 1) // 'HTKY'
     private let refreshHotkeyID = EventHotKeyID(signature: OSType(0x48544B52), id: 2) // 'HTKR'
@@ -294,25 +295,35 @@ class HotkeyManager {
                         let hasControl = flags.contains(.maskControl)
 
                         if hasCmd && !hasShift && !hasOption && !hasControl {
-                            debugLog("🔔 CGEventTap intercepted CMD+comma (keyCode \(keyCode))!")
-
-                            if TestingEnvironment.shared.isTestMode {
-                                ActionLogger.shared.log("key_pressed", context: ["key": "cmd+comma"])
-                            }
-
+                            // Only intercept if Zaplr should handle preferences shortcut
+                            // Check if Zaplr is active or overlay is visible
                             if let refcon = refcon {
                                 let manager = Unmanaged<HotkeyManager>.fromOpaque(refcon).takeUnretainedValue()
-                                DispatchQueue.main.async {
-                                    debugLog("   → Calling onPreferencesPressed")
+
+                                // Ask if we should intercept
+                                let shouldIntercept = manager.shouldInterceptPreferences?() ?? false
+
+                                if shouldIntercept {
+                                    debugLog("🔔 CGEventTap intercepted CMD+comma (keyCode \(keyCode))!")
+
                                     if TestingEnvironment.shared.isTestMode {
-                                        ActionLogger.shared.log("preferences_opened")
+                                        ActionLogger.shared.log("key_pressed", context: ["key": "cmd+comma"])
                                     }
-                                    manager.onPreferencesPressed?()
+
+                                    DispatchQueue.main.async {
+                                        debugLog("   → Calling onPreferencesPressed")
+                                        if TestingEnvironment.shared.isTestMode {
+                                            ActionLogger.shared.log("preferences_opened")
+                                        }
+                                        manager.onPreferencesPressed?()
+                                    }
+
+                                    // Consume the event - don't pass to other apps
+                                    return nil
+                                } else {
+                                    debugLog("🔔 CMD+comma detected but Zaplr not active - passing through")
                                 }
                             }
-
-                            // Consume the event - don't pass to other apps
-                            return nil
                         }
                     }
 

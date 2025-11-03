@@ -565,6 +565,17 @@ class OverlayWindowController: NSObject, ObservableObject {
             debugLog("   → No special modifiers: using normal click")
         }
 
+        // Log action in test mode
+        if TestingEnvironment.shared.isTestMode {
+            let clickTypeString = clickType == .cmdClick ? "cmdClick" : (clickType == .rightClick ? "rightClick" : "normal")
+            let modifiersString = modifiers.contains(.command) ? "command" : (modifiers.contains(.option) ? "option" : "none")
+            ActionLogger.shared.log("element_clicked", context: [
+                "text": result.element.title ?? "no-title",
+                "click_type": clickTypeString,
+                "modifiers": modifiersString
+            ])
+        }
+
         onElementSelected?(result.element, clickType, false)
     }
 

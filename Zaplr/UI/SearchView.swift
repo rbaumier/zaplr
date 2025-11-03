@@ -332,6 +332,13 @@ struct FocusableTextField: NSViewRepresentable {
                     // If Cmd or Alt is pressed with Return, call modifier callback
                     if returnFlags.contains(.command) || returnFlags.contains(.option) {
                         debugLog("   → Calling onSubmitWithModifiers")
+                        if TestingEnvironment.shared.isTestMode {
+                            if returnFlags.contains(.command) {
+                                ActionLogger.shared.log("key_pressed", context: ["key": "cmd+return"])
+                            } else if returnFlags.contains(.option) {
+                                ActionLogger.shared.log("key_pressed", context: ["key": "alt+return"])
+                            }
+                        }
                         self.parent.onSubmitWithModifiers?(returnModifiers)
                         return nil // Consume the event
                     }

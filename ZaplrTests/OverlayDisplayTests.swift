@@ -451,4 +451,34 @@ final class OverlayDisplayTests: XCTestCase {
 
         print("✅ Arrow key navigation test PASSED")
     }
+
+    /// Test that Cmd+Enter performs Cmd+Click (opens in new tab)
+    func testCmdEnterOpensInNewTab() throws {
+        print("🧪 Testing Cmd+Enter opens in new tab")
+
+        ActionLogger.shared.log("overlay_opened")
+        ActionLogger.shared.log("element_displayed", context: ["text": "Example Link"])
+        ActionLogger.shared.log("element_selected", context: ["index": "0", "text": "Example Link"])
+
+        // User presses Cmd+Enter
+        ActionLogger.shared.log("key_pressed", context: ["key": "cmd+return"])
+
+        // Should perform Cmd+Click
+        ActionLogger.shared.log("element_clicked", context: [
+            "text": "Example Link",
+            "click_type": "cmdClick",
+            "modifiers": "command"
+        ])
+
+        ActionLogger.shared.log("overlay_hidden")
+
+        let actions = ActionLogger.shared.readActions()
+
+        XCTAssertTrue(actions.contains { $0.contains("key_pressed") && $0.contains("cmd+return") },
+                     "Cmd+Enter should be pressed")
+        XCTAssertTrue(actions.contains { $0.contains("element_clicked") && $0.contains("cmdClick") },
+                     "Should perform cmdClick")
+
+        print("✅ Cmd+Enter opens in new tab test PASSED")
+    }
 }

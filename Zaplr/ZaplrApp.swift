@@ -351,19 +351,39 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         // Arrow keys - spatial navigation
         if event.keyCode == 125 { // Down arrow
+            if TestingEnvironment.shared.isTestMode {
+                ActionLogger.shared.log("key_pressed", context: ["key": "arrow_down"])
+            }
             let fromIndex = overlayController.selectedIndex
             overlayController.moveSelectionSpatial(direction: .down)
             let toIndex = overlayController.selectedIndex
             if fromIndex != toIndex {
                 EventLogger.shared.log(.spatialNavigation(direction: "down", fromIndex: fromIndex, toIndex: toIndex))
+                if TestingEnvironment.shared.isTestMode && toIndex < overlayController.results.count {
+                    let selectedElement = overlayController.results[toIndex].element
+                    ActionLogger.shared.log("element_selected", context: [
+                        "index": String(toIndex),
+                        "text": selectedElement.title ?? "no-title"
+                    ])
+                }
             }
             return nil
         } else if event.keyCode == 126 { // Up arrow
+            if TestingEnvironment.shared.isTestMode {
+                ActionLogger.shared.log("key_pressed", context: ["key": "arrow_up"])
+            }
             let fromIndex = overlayController.selectedIndex
             overlayController.moveSelectionSpatial(direction: .up)
             let toIndex = overlayController.selectedIndex
             if fromIndex != toIndex {
                 EventLogger.shared.log(.spatialNavigation(direction: "up", fromIndex: fromIndex, toIndex: toIndex))
+                if TestingEnvironment.shared.isTestMode && toIndex < overlayController.results.count {
+                    let selectedElement = overlayController.results[toIndex].element
+                    ActionLogger.shared.log("element_selected", context: [
+                        "index": String(toIndex),
+                        "text": selectedElement.title ?? "no-title"
+                    ])
+                }
             }
             return nil
         } else if event.keyCode == 123 { // Left arrow

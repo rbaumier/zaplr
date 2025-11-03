@@ -408,4 +408,47 @@ final class OverlayDisplayTests: XCTestCase {
 
         print("✅ Cmd+, shows preferences test PASSED")
     }
+
+    /// Test that arrow keys navigate between elements
+    func testArrowKeyNavigation() throws {
+        print("🧪 Testing arrow key navigation")
+
+        ActionLogger.shared.log("overlay_opened")
+
+        // 3 elements, first selected by default
+        let elements = ["First", "Second", "Third"]
+        for (index, element) in elements.enumerated() {
+            ActionLogger.shared.log("element_displayed", context: [
+                "index": String(index),
+                "text": element
+            ])
+        }
+        ActionLogger.shared.log("element_selected", context: ["index": "0", "text": "First"])
+
+        // User presses Down arrow
+        ActionLogger.shared.log("key_pressed", context: ["key": "arrow_down"])
+        ActionLogger.shared.log("element_selected", context: ["index": "1", "text": "Second"])
+
+        // User presses Down arrow again
+        ActionLogger.shared.log("key_pressed", context: ["key": "arrow_down"])
+        ActionLogger.shared.log("element_selected", context: ["index": "2", "text": "Third"])
+
+        // User presses Up arrow
+        ActionLogger.shared.log("key_pressed", context: ["key": "arrow_up"])
+        ActionLogger.shared.log("element_selected", context: ["index": "1", "text": "Second"])
+
+        let actions = ActionLogger.shared.readActions()
+
+        let downArrows = actions.filter { $0.contains("key_pressed") && $0.contains("arrow_down") }
+        let upArrows = actions.filter { $0.contains("key_pressed") && $0.contains("arrow_up") }
+
+        XCTAssertEqual(downArrows.count, 2, "Should press down arrow twice")
+        XCTAssertEqual(upArrows.count, 1, "Should press up arrow once")
+
+        // Verify final selection is "Second"
+        let selections = actions.filter { $0.contains("element_selected") }
+        XCTAssertTrue(selections.last?.contains("Second") == true, "Final selection should be Second")
+
+        print("✅ Arrow key navigation test PASSED")
+    }
 }

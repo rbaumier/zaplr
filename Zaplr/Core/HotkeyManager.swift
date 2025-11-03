@@ -3,6 +3,53 @@ import Carbon
 import AppKit
 
 class HotkeyManager {
+
+    /// Find the keyCode for a given character in the current keyboard layout
+    /// Returns nil if the character cannot be found
+    static func findKeyCode(for character: String) -> UInt32? {
+        guard let inputSource = TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue() else {
+            return nil
+        }
+
+        guard let layoutData = TISGetInputSourceProperty(inputSource, kTISPropertyUnicodeKeyLayoutData) else {
+            return nil
+        }
+
+        let keyboardLayout = unsafeBitCast(layoutData, to: CFData.self)
+        let layout = unsafeBitCast(CFDataGetBytePtr(keyboardLayout), to: UnsafePointer<UCKeyboardLayout>.self)
+
+        var deadKeyState: UInt32 = 0
+        let maxStringLength = 255
+        var actualStringLength = 0
+        var unicodeString = [UniChar](repeating: 0, count: maxStringLength)
+
+        // Search through all keyCodes (0-127)
+        for keyCode in 0..<128 {
+            let modifierKeyState: UInt32 = 0 // no modifiers
+
+            let status = UCKeyTranslate(
+                layout,
+                UInt16(keyCode),
+                UInt16(kUCKeyActionDown),
+                modifierKeyState,
+                UInt32(LMGetKbdType()),
+                UInt32(kUCKeyTranslateNoDeadKeysMask),
+                &deadKeyState,
+                maxStringLength,
+                &actualStringLength,
+                &unicodeString
+            )
+
+            if status == noErr && actualStringLength > 0 {
+                let result = String(utf16CodeUnits: unicodeString, count: actualStringLength)
+                if result.lowercased() == character.lowercased() {
+                    return UInt32(keyCode)
+                }
+            }
+        }
+
+        return nil
+    }
     private var hotKeyRef: EventHotKeyRef?
     private var refreshHotKeyRef: EventHotKeyRef?
     private var preferencesHotKeyRef: EventHotKeyRef?
@@ -82,10 +129,26 @@ class HotkeyManager {
         return true
     }
 
-    func registerHotkey(keyCode: UInt32 = 13, modifiers: UInt32 = UInt32(optionKey)) -> Bool {
-        debugLog("🔧 Registering trigger hotkey: keyCode=\(keyCode), modifiers=\(modifiers)")
+    func registerHotkey(keyCode: UInt32? = nil, modifiers: UInt32 = UInt32(optionKey)) -> Bool {
+        // Auto-detect keyCode for 'z' if not provided
+        let finalKeyCode: UInt32
+        if let providedKeyCode = keyCode {
+            finalKeyCode = providedKeyCode
+        } else {
+            // Try to find 'z' keyCode for current layout
+            if let detectedKeyCode = HotkeyManager.findKeyCode(for: "z") {
+                finalKeyCode = detectedKeyCode
+                debugLog("🔍 Auto-detected keyCode for 'z': \(detectedKeyCode)")
+            } else {
+                // Fallback to keyCode 6 (QWERTY Z position)
+                finalKeyCode = 6
+                debugLog("⚠️ Could not auto-detect 'z' keyCode, using fallback: 6 (QWERTY)")
+            }
+        }
+
+        debugLog("🔧 Registering trigger hotkey: keyCode=\(finalKeyCode), modifiers=\(modifiers) (Option+Z)")
         let registerStatus = RegisterEventHotKey(
-            keyCode,
+            finalKeyCode,
             modifiers,
             hotkeyID,
             GetApplicationEventTarget(),
@@ -98,7 +161,7 @@ class HotkeyManager {
             return false
         }
 
-        debugLog("✅ Trigger hotkey registered: keyCode=\(keyCode), modifiers=\(modifiers)")
+        debugLog("✅ Trigger hotkey registered: keyCode=\(finalKeyCode), modifiers=\(modifiers)")
         return true
     }
 

@@ -187,8 +187,8 @@ class AccessibilityExtractor {
             }
         }
 
-        // Extract from focused window if available, otherwise from entire app
-        let sourceElement = focusedWindowElement ?? appElement
+        // Extract from entire app to capture all UI elements (tabs, address bar, menus, etc.)
+        let sourceElement = appElement
         PerformanceProfiler.shared.end("5d_ax_window_fetch")
 
         // Check the role of the source element to see which path will be taken
@@ -351,7 +351,8 @@ class AccessibilityExtractor {
 
         // GEOMETRIC PRUNING: Skip elements entirely outside the window frame
         // If a container is off-screen, ALL its children are too (massive IPC savings!)
-        if let windowFrame = windowFrame {
+        // IMPORTANT: Don't prune the root AXApplication element - it may have an invalid frame
+        if let windowFrame = windowFrame, role != "AXApplication" {
             // Extract element's frame from batched attributes
             if let position = attrs[kAXPositionAttribute],
                let size = attrs[kAXSizeAttribute] {
@@ -430,34 +431,63 @@ class AccessibilityExtractor {
             if let hidden = attrs[kAXHiddenAttribute] as? Bool, hidden {
                 // Don't return yet - we still need to recurse on children
             } else {
-                // Try title first, then value (Finder uses value for file names)
+                // Try multiple attributes to find a meaningful title
+                // Priority: Title > Value > Description > Help
                 var title = attrs[kAXTitleAttribute] as? String
                 if title == nil || title?.isEmpty == true {
                     title = attrs[kAXValueAttribute] as? String
                 }
+                if title == nil || title?.isEmpty == true {
+                    title = getAttribute(element: element, attribute: kAXDescriptionAttribute) as? String
+                }
+                if title == nil || title?.isEmpty == true {
+                    title = getAttribute(element: element, attribute: kAXHelpAttribute) as? String
+                }
 
-                if let title = title, !title.isEmpty {
-                    var point = CGPoint.zero
-                    var rectSize = CGSize.zero
-
-                    if let position = attrs[kAXPositionAttribute] {
-                        AXValueGetValue(position as! AXValue, .cgPoint, &point)
+                // If still no title, try to get it from children (for tabs, buttons, etc.)
+                if (title == nil || title?.isEmpty == true), let children = attrs[kAXChildrenAttribute] as? [AXUIElement], !children.isEmpty {
+                    // Try all children until we find a title
+                    for child in children {
+                        if let childTitle = getAttribute(element: child, attribute: kAXTitleAttribute) as? String, !childTitle.isEmpty {
+                            title = childTitle
+                            debugLog("   📝 Got title from child: '\(childTitle)'")
+                            break
+                        } else if let childValue = getAttribute(element: child, attribute: kAXValueAttribute) as? String, !childValue.isEmpty {
+                            title = childValue
+                            debugLog("   📝 Got value from child: '\(childValue)'")
+                            break
+                        }
                     }
+                }
 
-                    if let size = attrs[kAXSizeAttribute] {
-                        AXValueGetValue(size as! AXValue, .cgSize, &rectSize)
-                    }
+                // If STILL no title, use role as fallback (e.g., "Button", "RadioButton", etc.)
+                // This ensures we extract ALL clickable elements, even without titles
+                if title == nil || title?.isEmpty == true {
+                    title = role.replacingOccurrences(of: "AX", with: "")
+                    debugLog("   📝 No title found, using role as fallback: '\(title!)'")
+                }
 
-                    let frame = CGRect(origin: point, size: rectSize)
+                // ALWAYS extract clickable elements (even if no meaningful title)
+                var point = CGPoint.zero
+                var rectSize = CGSize.zero
 
-                    // Log all elements (even filtered ones)
-                    let included = frame.width >= 5 && frame.height >= 5
-                    debugLog("📦 Element: '\(title)' (\(role)) - x:\(String(format: "%.1f", frame.origin.x)) y:\(String(format: "%.1f", frame.origin.y)) w:\(String(format: "%.1f", frame.width)) h:\(String(format: "%.1f", frame.height)) - \(included ? "✅ INCLUDED" : "❌ FILTERED (too small)")")
+                if let position = attrs[kAXPositionAttribute] {
+                    AXValueGetValue(position as! AXValue, .cgPoint, &point)
+                }
 
-                    // Only add elements that are visible (minimum size 5x5 pixels)
-                    if included {
-                        elements.append(UIElement(title: title, role: role, frame: frame, axElement: element))
-                    }
+                if let size = attrs[kAXSizeAttribute] {
+                    AXValueGetValue(size as! AXValue, .cgSize, &rectSize)
+                }
+
+                let frame = CGRect(origin: point, size: rectSize)
+
+                // Log all elements (even filtered ones)
+                let included = frame.width >= 5 && frame.height >= 5
+                debugLog("📦 Element: '\(title ?? "NO TITLE")' (\(role)) - x:\(String(format: "%.1f", frame.origin.x)) y:\(String(format: "%.1f", frame.origin.y)) w:\(String(format: "%.1f", frame.width)) h:\(String(format: "%.1f", frame.height)) - \(included ? "✅ INCLUDED" : "❌ FILTERED (too small)")")
+
+                // Only add elements that are visible (minimum size 5x5 pixels)
+                if included {
+                    elements.append(UIElement(title: title!, role: role, frame: frame, axElement: element))
                 }
             }
         }

@@ -316,6 +316,30 @@ struct FocusableTextField: NSViewRepresentable {
                     return nil // Consume original event
                 }
 
+                // Return key = keyCode 36
+                // IMPORTANT: Handle Return BEFORE checking .command flag
+                // so that Cmd+Enter can be processed correctly
+                if event.keyCode == 36 {
+                    debugLog("🔑 Return key detected")
+
+                    // Check for modifiers on Return
+                    let returnModifiers = event.modifierFlags
+                    let returnFlags = returnModifiers.intersection([.command, .option, .shift, .control])
+
+                    // If Cmd or Alt is pressed with Return, call modifier callback
+                    if returnFlags.contains(.command) || returnFlags.contains(.option) {
+                        debugLog("   → Calling onSubmitWithModifiers")
+                        self.parent.onSubmitWithModifiers?(returnModifiers)
+                        return nil // Consume the event
+                    }
+
+                    // Normal Return - call normal submit
+                    debugLog("   → Calling normal onSubmit")
+                    self.parent.onSubmit()
+                    return nil // Consume the event
+                }
+
+                // CMD shortcuts handling
                 if deviceIndependentFlags.contains(.command) {
                     // CMD+1 to CMD+5 for direct element selection
                     // keyCodes: 1=18, 2=19, 3=20, 4=21, 5=23
@@ -347,27 +371,6 @@ struct FocusableTextField: NSViewRepresentable {
 
                     // Block all other CMD shortcuts
                     debugLog("🔑 Blocking CMD shortcut: keyCode \(event.keyCode)")
-                    return nil // Consume the event
-                }
-
-                // Return key = keyCode 36
-                if event.keyCode == 36 {
-                    debugLog("🔑 Return key detected")
-
-                    // Check for modifiers on Return
-                    let returnModifiers = event.modifierFlags
-                    let returnFlags = returnModifiers.intersection([.command, .option, .shift, .control])
-
-                    // If Cmd or Alt is pressed with Return, call modifier callback
-                    if returnFlags.contains(.command) || returnFlags.contains(.option) {
-                        debugLog("   → Calling onSubmitWithModifiers")
-                        self.parent.onSubmitWithModifiers?(returnModifiers)
-                        return nil // Consume the event
-                    }
-
-                    // Normal Return - call normal submit
-                    debugLog("   → Calling normal onSubmit")
-                    self.parent.onSubmit()
                     return nil // Consume the event
                 }
 

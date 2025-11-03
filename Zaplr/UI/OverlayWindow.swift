@@ -371,6 +371,13 @@ class OverlayWindowController: NSObject, ObservableObject {
     func updateResults() {
         let startTime = CFAbsoluteTimeGetCurrent()
 
+        // Log search query change in test mode
+        if TestingEnvironment.shared.isTestMode {
+            if !searchQuery.isEmpty {
+                ActionLogger.shared.log("search_query_changed", context: ["query": searchQuery])
+            }
+        }
+
         // With empty search: show ALL ELEMENTS (so we can see all searchable items)
         if searchQuery.isEmpty {
             debugLog("🔍 updateResults() - Empty query, showing all \(allElements.count) elements")
@@ -428,6 +435,11 @@ class OverlayWindowController: NSObject, ObservableObject {
 
         let totalTime = (CFAbsoluteTimeGetCurrent() - startTime) * 1000
         debugLog("⏱️ updateResults() total: \(String(format: "%.1f", totalTime))ms")
+
+        // Log results count in test mode
+        if TestingEnvironment.shared.isTestMode {
+            ActionLogger.shared.log("results_count", context: ["count": String(results.count)])
+        }
 
         // Log search query change event
         EventLogger.shared.log(.searchQueryChanged(query: searchQuery, resultsCount: results.count))

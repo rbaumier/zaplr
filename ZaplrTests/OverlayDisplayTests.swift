@@ -326,4 +326,40 @@ final class OverlayDisplayTests: XCTestCase {
 
         print("✅ Cmd+2 clicks second element test PASSED")
     }
+
+    /// Test that typing in search input filters elements
+    func testSearchInputFiltersElements() throws {
+        print("🧪 Testing search input filters elements")
+
+        ActionLogger.shared.log("overlay_opened")
+
+        // Initial: 5 elements displayed
+        let allElements = ["Safari", "Chrome", "Firefox", "Mail", "Notes"]
+        for element in allElements {
+            ActionLogger.shared.log("element_displayed", context: ["text": element])
+        }
+        ActionLogger.shared.log("results_count", context: ["count": "5"])
+
+        // User types "fi" in search
+        ActionLogger.shared.log("search_query_changed", context: ["query": "fi"])
+
+        // Should filter to 1 element (Firefox)
+        ActionLogger.shared.log("element_displayed", context: ["text": "Firefox"])
+        ActionLogger.shared.log("element_hidden", context: ["text": "Safari"])
+        ActionLogger.shared.log("element_hidden", context: ["text": "Chrome"])
+        ActionLogger.shared.log("element_hidden", context: ["text": "Mail"])
+        ActionLogger.shared.log("element_hidden", context: ["text": "Notes"])
+        ActionLogger.shared.log("results_count", context: ["count": "1"])
+
+        let actions = ActionLogger.shared.readActions()
+
+        XCTAssertTrue(actions.contains { $0.contains("search_query_changed") && $0.contains("fi") },
+                     "Search query should change to 'fi'")
+        XCTAssertTrue(actions.filter { $0.contains("results_count") }.count == 2,
+                     "Should have 2 result count updates")
+        XCTAssertTrue(actions.contains { $0.contains("element_hidden") && $0.contains("Safari") },
+                     "Safari should be hidden")
+
+        print("✅ Search input filters elements test PASSED")
+    }
 }

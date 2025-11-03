@@ -129,8 +129,8 @@ class OverlayWindowController: NSObject, ObservableObject {
         if isVisible {
             debugLog("   → Rescan path (already visible)")
             searchQuery = ""
-            isLoading = true
             results = []
+            // Keep SearchView visible during rescan
 
             // Force a fresh extraction (bypass cache)
             extractor.invalidateCache()
@@ -149,7 +149,7 @@ class OverlayWindowController: NSObject, ObservableObject {
                 let result = await extractor.extractElements(targetApp: targetForRescan)
 
                 await MainActor.run {
-                    isLoading = false
+                    // Results will update when extraction completes
 
                     switch result {
                     case .success(let elements):
@@ -174,10 +174,10 @@ class OverlayWindowController: NSObject, ObservableObject {
 
         PerformanceProfiler.shared.start("4b_window_show_instant")
 
-        // INSTANT: Set loading state and clear previous data
-        isLoading = true
+        // INSTANT: Clear previous data (keep isLoading = false so SearchView shows immediately)
         searchQuery = ""
         results = []
+        // Note: isLoading stays false so SearchView is visible immediately
 
         // Window already created by prewarmWindow() - just center and show it
         centerWindow()
@@ -207,35 +207,42 @@ class OverlayWindowController: NSObject, ObservableObject {
         PerformanceProfiler.shared.end("4b_window_show_instant")
         debugLog("⚡ Overlay shown instantly (loading state)")
 
-        // ASYNC: Extract elements in background
-        Task {
-            PerformanceProfiler.shared.start("5_extraction_async")
-            let result = await extractor.extractElements(targetApp: targetApp)
-            PerformanceProfiler.shared.end("5_extraction_async")
+        // CRITICAL: Give the run loop a chance to render the window BEFORE starting extraction
+        // This ensures the SearchView is visible and accepting input before the extraction blocks
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else { return }
 
-            PerformanceProfiler.shared.start("6_ui_update")
-            await MainActor.run {
-                isLoading = false
+            // NOW extract in background - window is already rendered
+            Task.detached(priority: .userInitiated) { [weak self] in
+                guard let self = self else { return }
+                PerformanceProfiler.shared.start("5_extraction_async")
+                let result = await self.extractor.extractElements(targetApp: targetApp)
+                PerformanceProfiler.shared.end("5_extraction_async")
 
-                switch result {
-                case .success(let elements):
-                    self.currentError = nil
-                    self.allElements = elements
-                    print("Extracted \(elements.count) elements")
-                    self.updateResults()
+                PerformanceProfiler.shared.start("6_ui_update")
+                await MainActor.run {
+                    // No need to set isLoading = false since we never set it to true
 
-                    // Log overlay shown event with target app and element count
-                    let targetBundleID = self.currentTargetApp?.bundleIdentifier ?? "unknown"
-                    EventLogger.shared.log(.overlayShown(targetApp: targetBundleID, elementsCount: elements.count))
+                    switch result {
+                    case .success(let elements):
+                        self.currentError = nil
+                        self.allElements = elements
+                        print("Extracted \(elements.count) elements")
+                        self.updateResults()
 
-                case .failure(let error):
-                    self.currentError = error
+                        // Log overlay shown event with target app and element count
+                        let targetBundleID = self.currentTargetApp?.bundleIdentifier ?? "unknown"
+                        EventLogger.shared.log(.overlayShown(targetApp: targetBundleID, elementsCount: elements.count))
+
+                    case .failure(let error):
+                        self.currentError = error
+                    }
                 }
-            }
-            PerformanceProfiler.shared.end("6_ui_update")
+                PerformanceProfiler.shared.end("6_ui_update")
 
-            PerformanceProfiler.shared.end("4_overlay_show_total")
-            debugLog(PerformanceProfiler.shared.report())
+                PerformanceProfiler.shared.end("4_overlay_show_total")
+                debugLog(PerformanceProfiler.shared.report())
+            }
         }
     }
 
@@ -948,12 +955,8 @@ struct MainContentView: View {
                         controller.show()
                     }
                 )
-            } else if controller.isLoading {
-                // Loading state - show spinner only
-                ProgressView()
-                    .scaleEffect(0.8)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
+                // Always show SearchView (even during loading) so input is immediately available
                 SearchView(
                     searchQuery: $controller.searchQuery,
                     results: $controller.results,

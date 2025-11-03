@@ -259,9 +259,44 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
             return
         }
 
+        // PHASE 1: Show icon borders IMMEDIATELY (instant visual feedback)
+        debugLog("⚡ PHASE 1: Showing \(highlightsWithLabels.count) icon borders instantly")
+        for highlight in highlightsWithLabels {
+            let iconBorderLayer = createIconBorderLayer(for: highlight, screenHeight: screenHeight)
+            metalView.layer?.addSublayer(iconBorderLayer)
+            labelLayers.append(iconBorderLayer)
+        }
+        metalView.setNeedsDisplay(metalView.bounds)
+        highlightWindow?.orderFront(nil)
+
+        let phase1Time = (CFAbsoluteTimeGetCurrent() - renderStart) * 1000
+        debugLog("✅ PHASE 1 complete: borders shown in \(String(format: "%.1f", phase1Time))ms")
+
+        // PHASE 2: Compute and show labels ASYNC (heavy computation off main thread)
+        debugLog("🔄 PHASE 2: Computing label positions async...")
+        Task.detached(priority: .userInitiated) { [weak self] in
+            guard let self = self else { return }
+
+            await self.computeAndShowLabelsAsync(
+                highlightsWithLabels: highlightsWithLabels,
+                screenWidth: screenWidth,
+                screenHeight: screenHeight,
+                metalView: metalView
+            )
+        }
+    }
+
+    private func computeAndShowLabelsAsync(
+        highlightsWithLabels: [Highlight],
+        screenWidth: CGFloat,
+        screenHeight: CGFloat,
+        metalView: MTKView
+    ) async {
+        let computeStart = CFAbsoluteTimeGetCurrent()
+
         debugLog("📊 Using Rust label placement for \(highlightsWithLabels.count) labels")
 
-        // Use Rust label placer for collision-free placement
+        // Use Rust label placer for collision-free placement (OFF MAIN THREAD)
         let placer = RustLabelPlacer(screenWidth: screenWidth, screenHeight: screenHeight)
 
         // Calculate label sizes and add to placer
@@ -320,53 +355,55 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
             )
         }
 
-        // Compute optimal positions
+        // Compute optimal positions (THIS IS THE HEAVY RUST COMPUTATION)
         let positions = placer.computePositions()
 
-        debugLog("   Computed \(positions.count) label positions for \(validLabels.count) valid labels")
+        let computeTime = (CFAbsoluteTimeGetCurrent() - computeStart) * 1000
+        debugLog("   Computed \(positions.count) label positions in \(String(format: "%.1f", computeTime))ms")
 
-        // Create label layers at computed positions
-        for (placerIndex, validLabel) in validLabels.enumerated() {
-            guard placerIndex < positions.count else { continue }
+        // RETURN TO MAIN THREAD to add label layers (CALayer requires main thread)
+        await MainActor.run { [weak self] in
+            guard let self = self else { return }
 
-            let position = positions[placerIndex]
-            let labelSize = validLabel.labelSize
-            let highlight = highlightsWithLabels[validLabel.originalIndex]
+            let layerStart = CFAbsoluteTimeGetCurrent()
 
-            // Add border around icon (yellow normally, green if selected)
-            let iconBorderLayer = createIconBorderLayer(for: highlight, screenHeight: screenHeight)
-            metalView.layer?.addSublayer(iconBorderLayer)
-            labelLayers.append(iconBorderLayer)
+            // Create label layers at computed positions
+            for (placerIndex, validLabel) in validLabels.enumerated() {
+                guard placerIndex < positions.count else { continue }
 
-            let labelLayer = createLabelLayer(
-                for: highlight,
-                at: position.point,
-                size: labelSize,
-                screenHeight: screenHeight
-            )
+                let position = positions[placerIndex]
+                let labelSize = validLabel.labelSize
+                let highlight = highlightsWithLabels[validLabel.originalIndex]
 
-            // Add arrow pointing to icon (only if not at default position)
-            if !position.isDefaultPosition {
-                let arrowLayer = createArrowLayer(from: labelLayer.frame, to: highlight, screenHeight: screenHeight)
-                metalView.layer?.addSublayer(arrowLayer)
-                labelLayers.append(arrowLayer)
+                let labelLayer = self.createLabelLayer(
+                    for: highlight,
+                    at: position.point,
+                    size: labelSize,
+                    screenHeight: screenHeight
+                )
+
+                // Add arrow pointing to icon (only if not at default position)
+                if !position.isDefaultPosition {
+                    let arrowLayer = self.createArrowLayer(from: labelLayer.frame, to: highlight, screenHeight: screenHeight)
+                    metalView.layer?.addSublayer(arrowLayer)
+                    self.labelLayers.append(arrowLayer)
+                }
+
+                metalView.layer?.addSublayer(labelLayer)
+                self.labelLayers.append(labelLayer)
             }
 
-            metalView.layer?.addSublayer(labelLayer)
-            labelLayers.append(labelLayer)
+            metalView.setNeedsDisplay(metalView.bounds)
+            print("   Labels added, window already visible")
+
+            let layerTime = (CFAbsoluteTimeGetCurrent() - layerStart) * 1000
+            let totalTime = (CFAbsoluteTimeGetCurrent() - computeStart) * 1000
+
+            debugLog("✅ PHASE 2 complete:")
+            debugLog("   Rust computation: \(String(format: "%.1f", computeTime))ms")
+            debugLog("   Layer creation: \(String(format: "%.1f", layerTime))ms")
+            debugLog("   Total async time: \(String(format: "%.1f", totalTime))ms")
         }
-
-        metalView.setNeedsDisplay(metalView.bounds)
-        highlightWindow?.orderFront(nil)
-        print("   Window ordered front at level \(highlightWindow?.level.rawValue ?? -1)")
-        logToFile("   Window level: \(highlightWindow?.level.rawValue ?? -1), visible: \(highlightWindow?.isVisible ?? false)")
-
-        let renderTime = (CFAbsoluteTimeGetCurrent() - renderStart) * 1000
-
-        debugLog("✅ Rust label placement complete:")
-        debugLog("   Total highlights: \(highlights.count)")
-        debugLog("   Labels created: \(labelLayers.count / 2)")  // Divide by 2 (arrow + label)
-        debugLog("   Render time: \(String(format: "%.1f", renderTime))ms")
     }
 
     func hide() {

@@ -159,6 +159,18 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
 
+        // Setup app focus monitor - hide overlay when Zaplr loses focus
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.didResignActiveNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            guard let self = self else { return }
+            // Always call hide() - it will handle the case where overlay is not visible
+            debugLog("🔄 App lost focus - hiding overlay")
+            self.overlayController.hide()
+        }
+
         // Check license status on app launch
         Task { [weak self] in
             self?.licenseStatus = await LicenseManager.shared.checkLicenseStatus()

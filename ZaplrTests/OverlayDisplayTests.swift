@@ -549,4 +549,13 @@ final class OverlayDisplayTests: XCTestCase {
 
         print("✅ Hotkey change works test PASSED")
     }
+
+    // NOTE: Overlay hiding on app focus change is tested manually because it requires
+    // a real ZaplrApp instance with NotificationCenter observers, which is not available
+    // in unit tests. The fix is in ZaplrApp.swift lines 162-172.
+    //
+    // Manual test:
+    // 1. Open Zaplr overlay (Option+Z)
+    // 2. Click on another app (Chrome, Finder, etc.)
+    // 3. Verify overlay disappears automatically
 }

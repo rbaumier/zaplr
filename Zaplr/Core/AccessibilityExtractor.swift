@@ -431,63 +431,78 @@ class AccessibilityExtractor {
             if let hidden = attrs[kAXHiddenAttribute] as? Bool, hidden {
                 // Don't return yet - we still need to recurse on children
             } else {
-                // Try multiple attributes to find a meaningful title
-                // Priority: Title > Value > Description > Help
-                var title = attrs[kAXTitleAttribute] as? String
-                if title == nil || title?.isEmpty == true {
-                    title = attrs[kAXValueAttribute] as? String
-                }
-                if title == nil || title?.isEmpty == true {
-                    title = getAttribute(element: element, attribute: kAXDescriptionAttribute) as? String
-                }
-                if title == nil || title?.isEmpty == true {
-                    title = getAttribute(element: element, attribute: kAXHelpAttribute) as? String
-                }
+                // FILTER: Skip window control buttons (Close, Minimize, Zoom, FullScreen)
+                // These are UI chrome and not relevant for element navigation
+                let subrole = getAttribute(element: element, attribute: kAXSubroleAttribute) as? String
+                let windowControlSubroles = ["AXCloseButton", "AXMinimizeButton", "AXZoomButton", "AXFullScreenButton"]
 
-                // If still no title, try to get it from children (for tabs, buttons, etc.)
-                if (title == nil || title?.isEmpty == true), let children = attrs[kAXChildrenAttribute] as? [AXUIElement], !children.isEmpty {
-                    // Try all children until we find a title
-                    for child in children {
-                        if let childTitle = getAttribute(element: child, attribute: kAXTitleAttribute) as? String, !childTitle.isEmpty {
-                            title = childTitle
-                            debugLog("   📝 Got title from child: '\(childTitle)'")
-                            break
-                        } else if let childValue = getAttribute(element: child, attribute: kAXValueAttribute) as? String, !childValue.isEmpty {
-                            title = childValue
-                            debugLog("   📝 Got value from child: '\(childValue)'")
-                            break
+                if let subrole = subrole, windowControlSubroles.contains(subrole) {
+                    debugLog("   ✂️ FILTERED: Window control button (\(subrole))")
+                    // Continue to process children but don't add this element
+                } else {
+                    // Normal element extraction
+                    var title: String? = nil
+
+                    // PRIORITY 1: Try Title, Value, Description, Help attributes
+                    title = attrs[kAXTitleAttribute] as? String
+                    if title == nil || title?.isEmpty == true {
+                        title = attrs[kAXValueAttribute] as? String
+                    }
+                    if title == nil || title?.isEmpty == true {
+                        title = getAttribute(element: element, attribute: kAXDescriptionAttribute) as? String
+                    }
+                    if title == nil || title?.isEmpty == true {
+                        title = getAttribute(element: element, attribute: kAXHelpAttribute) as? String
+                    }
+
+                    // PRIORITY 2: Try to get title from children (for tabs, buttons, etc.)
+                    if (title == nil || title?.isEmpty == true), let children = attrs[kAXChildrenAttribute] as? [AXUIElement], !children.isEmpty {
+                        for child in children {
+                            if let childTitle = getAttribute(element: child, attribute: kAXTitleAttribute) as? String, !childTitle.isEmpty {
+                                title = childTitle
+                                debugLog("   📝 Got title from child: '\(childTitle)'")
+                                break
+                            } else if let childValue = getAttribute(element: child, attribute: kAXValueAttribute) as? String, !childValue.isEmpty {
+                                title = childValue
+                                debugLog("   📝 Got value from child: '\(childValue)'")
+                                break
+                            }
                         }
                     }
-                }
 
-                // If STILL no title, use role as fallback (e.g., "Button", "RadioButton", etc.)
-                // This ensures we extract ALL clickable elements, even without titles
-                if title == nil || title?.isEmpty == true {
-                    title = role.replacingOccurrences(of: "AX", with: "")
-                    debugLog("   📝 No title found, using role as fallback: '\(title!)'")
-                }
+                    // PRIORITY 3: Check subrole, then role as fallback
+                    if title == nil || title?.isEmpty == true {
+                        if let subrole = subrole {
+                            title = subrole.replacingOccurrences(of: "AX", with: "")
+                            debugLog("   📝 No title found, using subrole: '\(title!)'")
+                        } else {
+                            title = role.replacingOccurrences(of: "AX", with: "")
+                            debugLog("   📝 No title found, using role as fallback: '\(title!)'")
+                        }
+                    }
 
-                // ALWAYS extract clickable elements (even if no meaningful title)
-                var point = CGPoint.zero
-                var rectSize = CGSize.zero
+                    // Extract position and size
+                    var point = CGPoint.zero
+                    var rectSize = CGSize.zero
 
-                if let position = attrs[kAXPositionAttribute] {
-                    AXValueGetValue(position as! AXValue, .cgPoint, &point)
-                }
+                    if let position = attrs[kAXPositionAttribute] {
+                        AXValueGetValue(position as! AXValue, .cgPoint, &point)
+                    }
 
-                if let size = attrs[kAXSizeAttribute] {
-                    AXValueGetValue(size as! AXValue, .cgSize, &rectSize)
-                }
+                    if let size = attrs[kAXSizeAttribute] {
+                        AXValueGetValue(size as! AXValue, .cgSize, &rectSize)
+                    }
 
-                let frame = CGRect(origin: point, size: rectSize)
+                    let frame = CGRect(origin: point, size: rectSize)
 
-                // Log all elements (even filtered ones)
-                let included = frame.width >= 5 && frame.height >= 5
-                debugLog("📦 Element: '\(title ?? "NO TITLE")' (\(role)) - x:\(String(format: "%.1f", frame.origin.x)) y:\(String(format: "%.1f", frame.origin.y)) w:\(String(format: "%.1f", frame.width)) h:\(String(format: "%.1f", frame.height)) - \(included ? "✅ INCLUDED" : "❌ FILTERED (too small)")")
+                    // Log all elements (even filtered ones)
+                    let included = frame.width >= 5 && frame.height >= 5
+                    debugLog("📦 Element: '\(title ?? "NO TITLE")' (\(role)) - x:\(String(format: "%.1f", frame.origin.x)) y:\(String(format: "%.1f", frame.origin.y)) w:\(String(format: "%.1f", frame.width)) h:\(String(format: "%.1f", frame.height)) - \(included ? "✅ INCLUDED" : "❌ FILTERED (too small)")")
 
-                // Only add elements that are visible (minimum size 5x5 pixels)
-                if included {
-                    elements.append(UIElement(title: title!, role: role, frame: frame, axElement: element))
+                    // Only add elements that are visible (minimum size 5x5 pixels)
+                    if included {
+                        elements.append(UIElement(title: title!, role: role, frame: frame, axElement: element))
+                    }
                 }
             }
         }

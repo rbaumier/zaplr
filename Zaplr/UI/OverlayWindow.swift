@@ -518,8 +518,8 @@ class OverlayWindowController: NSObject, ObservableObject {
                 title = String(title.dropFirst("https://".count))
             }
 
-            // Truncate title to 15 characters max
-            let truncatedTitle = title.count > 15 ? String(title.prefix(15)) : title
+            // Truncate title to 10 characters max
+            let truncatedTitle = title.count > 10 ? String(title.prefix(10)) : title
 
             // Only first 5 elements have keyboard shortcuts (⌘1 to ⌘5)
             let label: String

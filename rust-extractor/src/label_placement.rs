@@ -185,47 +185,69 @@ impl LabelPlacer {
 
         log_to_file(&format!("🦀 [Rust LabelPlacer] Starting OPTIMIZED GREEDY algorithm for {} labels", self.labels.len()));
 
-        // STEP 1: Validate input data first
-        for (i, (label, _)) in self.labels.iter().enumerate() {
+        // STEP 1: Validate and filter invalid labels - NO PANIC
+        let original_count = self.labels.len();
+        self.labels.retain(|(label, _)| {
+            let mut is_valid = true;
+
             if label.anchor_x.is_nan() || label.anchor_x.is_infinite() {
-                log_to_file(&format!("❌ ERROR: Label #{} '{}' has invalid anchor_x: {}", i, label.text, label.anchor_x));
-                panic!("Invalid anchor_x value: {} for label '{}'", label.anchor_x, label.text);
+                log_to_file(&format!("❌ SKIP: Label '{}' - invalid anchor_x: {}", label.text, label.anchor_x));
+                is_valid = false;
             }
             if label.anchor_y.is_nan() || label.anchor_y.is_infinite() {
-                log_to_file(&format!("❌ ERROR: Label #{} '{}' has invalid anchor_y: {}", i, label.text, label.anchor_y));
-                panic!("Invalid anchor_y value: {} for label '{}'", label.anchor_y, label.text);
+                log_to_file(&format!("❌ SKIP: Label '{}' - invalid anchor_y: {}", label.text, label.anchor_y));
+                is_valid = false;
             }
             if label.label_width.is_nan() || label.label_width.is_infinite() || label.label_width <= 0.0 {
-                log_to_file(&format!("❌ ERROR: Label #{} '{}' has invalid label_width: {}", i, label.text, label.label_width));
-                panic!("Invalid label_width value: {} for label '{}'", label.label_width, label.text);
+                log_to_file(&format!("❌ SKIP: Label '{}' - invalid label_width: {}", label.text, label.label_width));
+                is_valid = false;
             }
             if label.label_height.is_nan() || label.label_height.is_infinite() || label.label_height <= 0.0 {
-                log_to_file(&format!("❌ ERROR: Label #{} '{}' has invalid label_height: {}", i, label.text, label.label_height));
-                panic!("Invalid label_height value: {} for label '{}'", label.label_height, label.text);
+                log_to_file(&format!("❌ SKIP: Label '{}' - invalid label_height: {}", label.text, label.label_height));
+                is_valid = false;
             }
-        }
 
-        log_to_file("✅ All input data validated");
+            is_valid
+        });
+
+        log_to_file(&format!("✅ Validated: {}/{} labels valid", self.labels.len(), original_count));
 
         // STEP 2: Sort icons by position (left to right, top to bottom)
+        log_to_file("🔄 Starting sort...");
+
+        // Use a counter to track sort progress
+        use std::sync::atomic::{AtomicUsize, Ordering as AtomicOrdering};
+        static SORT_COUNTER: AtomicUsize = AtomicUsize::new(0);
+        SORT_COUNTER.store(0, AtomicOrdering::Relaxed);
+
+        // IMPORTANT: Comparison must be transitive for sort_by to work correctly
+        // Using lexicographic ordering: X first, then Y (no threshold to maintain transitivity)
         self.labels.sort_by(|a, b| {
             let (label_a, _) = a;
             let (label_b, _) = b;
 
-            // Primary sort: left to right (smaller X = further left)
-            if (label_a.anchor_x - label_b.anchor_x).abs() > 1.0 {
-                return label_a.anchor_x.partial_cmp(&label_b.anchor_x).unwrap();
+            // Lexicographic ordering: compare X, then Y
+            match label_a.anchor_x.partial_cmp(&label_b.anchor_x) {
+                Some(std::cmp::Ordering::Equal) | None => {
+                    // X equal or NaN: compare by Y
+                    label_a.anchor_y.partial_cmp(&label_b.anchor_y).unwrap_or(std::cmp::Ordering::Equal)
+                }
+                Some(ordering) => ordering
             }
-            // Secondary sort: top to bottom
-            label_a.anchor_y.partial_cmp(&label_b.anchor_y).unwrap()
         });
+
+        let final_count = SORT_COUNTER.load(AtomicOrdering::Relaxed);
+        log_to_file(&format!("  Total sort comparisons: {}", final_count));
 
         log_to_file(&format!("✅ Sorted {} labels by position (left to right, top to bottom)", self.labels.len()));
 
         // Initialize spatial grid for labels
+        log_to_file("🔄 Creating spatial grid...");
         let mut label_grid = SpatialGrid::new(100.0);
+        log_to_file("✅ Spatial grid created");
 
         // Store all icon rectangles (we'll check them manually excluding current icon)
+        log_to_file("🔄 Creating icon_rects...");
         let icon_rects: Vec<Rect> = self.labels.iter().map(|(label, _)| {
             Rect {
                 x: label.anchor_x - label.icon_width / 2.0,
@@ -234,6 +256,7 @@ impl LabelPlacer {
                 height: label.icon_height,
             }
         }).collect();
+        log_to_file(&format!("✅ Created {} icon_rects", icon_rects.len()));
 
         // STEP 2: Greedy placement
         let mut positions = vec![LabelPosition { x: 0.0, y: 0.0, is_default_position: false }; self.labels.len()];

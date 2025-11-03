@@ -256,8 +256,21 @@ func zaplr_label_positions_free(_ positions: UnsafeMutablePointer<LabelPositionC
 class RustLabelPlacer {
     private var placer: OpaquePointer?
     private var labelTexts: [String] = []
+    private let screenWidth: CGFloat
+    private let screenHeight: CGFloat
+
+    // Store label data for debugging
+    private struct LabelData {
+        let anchor: CGPoint
+        let iconSize: CGSize
+        let labelSize: CGSize
+        let text: String
+    }
+    private var labelDataList: [LabelData] = []
 
     init(screenWidth: CGFloat, screenHeight: CGFloat) {
+        self.screenWidth = screenWidth
+        self.screenHeight = screenHeight
         self.placer = zaplr_label_placer_create(Double(screenWidth), Double(screenHeight))
     }
 
@@ -269,6 +282,9 @@ class RustLabelPlacer {
 
     func addLabel(anchor: CGPoint, iconSize: CGSize, labelSize: CGSize, text: String) {
         guard let placer = placer else { return }
+
+        // Store for debugging
+        labelDataList.append(LabelData(anchor: anchor, iconSize: iconSize, labelSize: labelSize, text: text))
 
         // Keep text alive
         labelTexts.append(text)
@@ -292,6 +308,28 @@ class RustLabelPlacer {
 
     func computePositions() -> [LabelPosition] {
         guard let placer = placer else { return [] }
+
+        // LOG ALL INPUT DATA for debugging
+        let inputData: [String: Any] = [
+            "screen_width": Double(screenWidth),
+            "screen_height": Double(screenHeight),
+            "label_count": labelDataList.count,
+            "labels": labelDataList.map { label in
+                [
+                    "text": label.text,
+                    "anchor_x": Double(label.anchor.x),
+                    "anchor_y": Double(label.anchor.y),
+                    "icon_width": Double(label.iconSize.width),
+                    "icon_height": Double(label.iconSize.height),
+                    "label_width": Double(label.labelSize.width),
+                    "label_height": Double(label.labelSize.height)
+                ]
+            }
+        ]
+        if let jsonData = try? JSONSerialization.data(withJSONObject: inputData, options: .prettyPrinted),
+           let jsonString = String(data: jsonData, encoding: .utf8) {
+            try? jsonString.write(toFile: "/tmp/zaplr-rust-input.json", atomically: true, encoding: .utf8)
+        }
 
         var count: Int = 0
         guard let positions = zaplr_label_placer_compute(placer, &count) else {

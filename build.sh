@@ -9,24 +9,54 @@ cd rust-extractor && cargo build --release && cd ..
 mkdir -p Zaplr/Frameworks
 cp rust-extractor/target/release/libzaplr_ax.dylib Zaplr/Frameworks/
 
-echo "🔨 Building Zaplr..."
-xcodebuild -scheme Zaplr -configuration Debug -derivedDataPath build clean build 2>&1 | tail -10
+echo "🔨 Building Zaplr (Release)..."
+xcodebuild -scheme Zaplr -configuration Release -derivedDataPath build clean build 2>&1 | tail -10
 
-# Copy dylib to app bundle Frameworks folder before deployment
+# Copy dylib to app bundle Frameworks folder
 echo "📦 Copying dylib to app bundle..."
-mkdir -p build/Build/Products/Debug/Zaplr.app/Contents/Frameworks
-cp Zaplr/Frameworks/libzaplr_ax.dylib build/Build/Products/Debug/Zaplr.app/Contents/Frameworks/
+mkdir -p build/Build/Products/Release/Zaplr.app/Contents/Frameworks
+cp Zaplr/Frameworks/libzaplr_ax.dylib build/Build/Products/Release/Zaplr.app/Contents/Frameworks/
 
 # Copy app icon to Resources
 echo "📦 Copying app icon..."
-mkdir -p build/Build/Products/Debug/Zaplr.app/Contents/Resources
-cp Zaplr/AppIcon.icns build/Build/Products/Debug/Zaplr.app/Contents/Resources/
-cp Zaplr/Assets.xcassets/menubar-icon.imageset/menubar-icon.png build/Build/Products/Debug/Zaplr.app/Contents/Resources/
-cp Zaplr/Assets.xcassets/menubar-icon.imageset/menubar-icon@2x.png build/Build/Products/Debug/Zaplr.app/Contents/Resources/
+mkdir -p build/Build/Products/Release/Zaplr.app/Contents/Resources
+cp Zaplr/AppIcon.icns build/Build/Products/Release/Zaplr.app/Contents/Resources/
+cp Zaplr/Assets.xcassets/menubar-icon.imageset/menubar-icon.png build/Build/Products/Release/Zaplr.app/Contents/Resources/
+cp Zaplr/Assets.xcassets/menubar-icon.imageset/menubar-icon@2x.png build/Build/Products/Release/Zaplr.app/Contents/Resources/
 
+# Get version from Info.plist
+VERSION=$(defaults read "$(pwd)/build/Build/Products/Release/Zaplr.app/Contents/Info.plist" CFBundleShortVersionString)
+echo "📦 Version: $VERSION"
+
+# Create DMG
+echo "💿 Creating DMG..."
+mkdir -p website/public/download
+DMG_PATH="website/public/download/Zaplr-${VERSION}.dmg"
+
+# Remove existing DMG if it exists
+rm -f "$DMG_PATH"
+
+# Create temporary directory for DMG contents
+TMP_DMG_DIR=$(mktemp -d)
+cp -R build/Build/Products/Release/Zaplr.app "$TMP_DMG_DIR/"
+
+# Create symbolic link to Applications folder
+ln -s /Applications "$TMP_DMG_DIR/Applications"
+
+# Create DMG
+hdiutil create -volname "Zaplr" \
+    -srcfolder "$TMP_DMG_DIR" \
+    -ov -format UDZO \
+    "$DMG_PATH"
+
+# Clean up temporary directory
+rm -rf "$TMP_DMG_DIR"
+
+echo "✅ DMG created: $DMG_PATH"
+
+# Deploy to /Applications
 echo "📦 Deploying to /Applications (preserving permissions)..."
-# Use rsync to preserve app signature and permissions
-rsync -a --delete build/Build/Products/Debug/Zaplr.app/ /Applications/Zaplr.app/
+rsync -a --delete build/Build/Products/Release/Zaplr.app/ /Applications/Zaplr.app/
 
 echo "🔄 Restarting Zaplr..."
 osascript -e 'tell application "Zaplr" to quit' 2>/dev/null || true
@@ -36,6 +66,8 @@ sleep 1
 open /Applications/Zaplr.app
 sleep 2
 
-echo "✅ Build complete! Zaplr is running."
-echo "   - Accessibility permissions preserved via rsync"
-echo "   - Use Cmd+Alt+Ctrl+Shift+F to test"
+echo "✅ Build complete!"
+echo "   - DMG: $DMG_PATH"
+echo "   - Version: $VERSION"
+echo "   - Installed to /Applications"
+echo "   - Zaplr is running"

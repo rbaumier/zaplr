@@ -15,6 +15,9 @@ class AccessibilityExtractor {
     // Property extractor for AX attribute access
     private let propertyExtractor = ElementPropertyExtractor()
 
+    // Special case handlers for app-specific logic
+    private lazy var specialCaseHandlers = SpecialCaseHandlers(propertyExtractor: propertyExtractor)
+
     struct CachedElements {
         let elements: [UIElement]
         let timestamp: Date
@@ -578,64 +581,10 @@ class AccessibilityExtractor {
         return elements
     }
 
+    // Special case handler methods moved to SpecialCaseHandlers class below
+    // Delegate calls to specialCaseHandlers instance
     private func extractWebAreaElements(from webArea: AXUIElement) -> [UIElement]? {
-        // Use AXSearchPredicate to query for web elements
-        // This is the key to extracting elements from web content!
-        let query: [String: Any] = [
-            "AXDirection": "AXDirectionNext",
-            "AXImmediateDescendantsOnly": false,
-            "AXResultsLimit": -1,
-            "AXVisibleOnly": true
-        ]
-
-        let searchKeys = [
-            "AXButtonSearchKey",
-            "AXCheckBoxSearchKey",
-            "AXControlSearchKey",
-            "AXGraphicSearchKey",
-            "AXLinkSearchKey",
-            "AXRadioGroupSearchKey",
-            "AXTextFieldSearchKey"
-        ]
-
-        var elements: [UIElement] = []
-
-        // Try multi-key search first (WebKit style)
-        var multiSearchQuery = query
-        multiSearchQuery["AXSearchKey"] = searchKeys
-
-        if let rawElements = getParameterizedAttribute(element: webArea, attribute: "AXUIElementsForSearchPredicate", parameter: multiSearchQuery as CFTypeRef) as? [AXUIElement] {
-            let filteredElements = rawElements.compactMap { createUIElement(from: $0) }
-
-            // Debug log
-            let debugMsg = "[\(DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium))] 🔍 Multi-key: \(rawElements.count) raw -> \(filteredElements.count) filtered\n"
-            if let data = debugMsg.data(using: .utf8) {
-                if FileManager.default.fileExists(atPath: "/tmp/zaplr-debug.log") {
-                    if let fileHandle = FileHandle(forWritingAtPath: "/tmp/zaplr-debug.log") {
-                        fileHandle.seekToEndOfFile()
-                        fileHandle.write(data)
-                        fileHandle.closeFile()
-                    }
-                }
-            }
-
-            elements = filteredElements
-            if !elements.isEmpty {
-                return elements
-            }
-        }
-
-        // Fallback: single-key searches (Chromium style)
-        for searchKey in searchKeys {
-            var singleSearchQuery = query
-            singleSearchQuery["AXSearchKey"] = searchKey
-
-            if let rawElements = getParameterizedAttribute(element: webArea, attribute: "AXUIElementsForSearchPredicate", parameter: singleSearchQuery as CFTypeRef) as? [AXUIElement] {
-                elements.append(contentsOf: rawElements.compactMap { createUIElement(from: $0) })
-            }
-        }
-
-        return elements.isEmpty ? nil : elements
+        return specialCaseHandlers.extractWebAreaElements(from: webArea)
     }
 
     // Property extraction methods moved to ElementPropertyExtractor class below
@@ -667,51 +616,10 @@ class AccessibilityExtractor {
         }
     }
 
-    // MARK: - URL Extraction for Browsers
+    // MARK: - URL Extraction for Browsers (delegated to SpecialCaseHandlers)
 
     private func extractBrowserURL(from appElement: AXUIElement) -> String? {
-        // Try multiple strategies to get the current URL
-
-        // Strategy 1: Safari and Chrome - AXDocument attribute on focused window
-        if let focusedWindowValue = getAttribute(element: appElement, attribute: kAXFocusedWindowAttribute),
-           let focusedWindow = (focusedWindowValue as! AXUIElement) as AXUIElement?,
-           let document = getAttribute(element: focusedWindow, attribute: "AXDocument") as? String {
-            return document
-        }
-
-        // Strategy 2: Try getting URL from address bar
-        if let windows = getAttribute(element: appElement, attribute: kAXWindowsAttribute) as? [AXUIElement],
-           let firstWindow = windows.first {
-            if let url = findURLInWindow(firstWindow) {
-                return url
-            }
-        }
-
-        return nil
-    }
-
-    private func findURLInWindow(_ window: AXUIElement) -> String? {
-        // Search for text field containing URL (address bar)
-        guard let children = getAttribute(element: window, attribute: kAXChildrenAttribute) as? [AXUIElement] else {
-            return nil
-        }
-
-        for child in children {
-            // Check if this is a text field with a URL
-            if let role = getAttribute(element: child, attribute: kAXRoleAttribute) as? String,
-               role == AXRole.textField.rawValue,
-               let value = getAttribute(element: child, attribute: kAXValueAttribute) as? String,
-               (value.starts(with: "http://") || value.starts(with: "https://")) {
-                return value
-            }
-
-            // Recurse one level (for toolbar containers)
-            if let url = findURLInWindow(child) {
-                return url
-            }
-        }
-
-        return nil
+        return specialCaseHandlers.extractBrowserURL(from: appElement)
     }
 }
 
@@ -805,6 +713,121 @@ class ElementPropertyExtractor {
 
         // Web elements are always from main content
         return UIElement(title: title, role: role, frame: frame, axElement: axElement, isFromMainContent: true)
+    }
+}
+
+// MARK: - Special Case Handlers
+
+/// Handles application-specific extraction logic
+/// Browser URL extraction and WebArea handling
+class SpecialCaseHandlers {
+    private let propertyExtractor: ElementPropertyExtractor
+
+    init(propertyExtractor: ElementPropertyExtractor) {
+        self.propertyExtractor = propertyExtractor
+    }
+
+    // MARK: - Browser URL Extraction
+
+    /// Extract current URL from browser application
+    func extractBrowserURL(from appElement: AXUIElement) -> String? {
+        // Try multiple strategies to get the current URL
+
+        // Strategy 1: Safari and Chrome - AXDocument attribute on focused window
+        if let focusedWindowValue = propertyExtractor.getAttribute(element: appElement, attribute: kAXFocusedWindowAttribute),
+           let focusedWindow = (focusedWindowValue as! AXUIElement) as AXUIElement?,
+           let document = propertyExtractor.getAttribute(element: focusedWindow, attribute: "AXDocument") as? String {
+            return document
+        }
+
+        // Strategy 2: Try getting URL from address bar
+        if let windows = propertyExtractor.getAttribute(element: appElement, attribute: kAXWindowsAttribute) as? [AXUIElement],
+           let firstWindow = windows.first {
+            if let url = findURLInWindow(firstWindow) {
+                return url
+            }
+        }
+
+        return nil
+    }
+
+    /// Search for URL in window hierarchy (address bar)
+    private func findURLInWindow(_ window: AXUIElement) -> String? {
+        // Search for text field containing URL (address bar)
+        guard let children = propertyExtractor.getAttribute(element: window, attribute: kAXChildrenAttribute) as? [AXUIElement] else {
+            return nil
+        }
+
+        for child in children {
+            // Check if this is a text field with a URL
+            if let role = propertyExtractor.getAttribute(element: child, attribute: kAXRoleAttribute) as? String,
+               role == AXRole.textField.rawValue,
+               let value = propertyExtractor.getAttribute(element: child, attribute: kAXValueAttribute) as? String,
+               (value.starts(with: "http://") || value.starts(with: "https://")) {
+                return value
+            }
+
+            // Recurse one level (for toolbar containers)
+            if let url = findURLInWindow(child) {
+                return url
+            }
+        }
+
+        return nil
+    }
+
+    // MARK: - WebArea Extraction
+
+    /// Extract UI elements from WebArea using AX search predicates
+    func extractWebAreaElements(from webArea: AXUIElement) -> [UIElement]? {
+        // Use AXSearchPredicate to query for web elements
+        // This is the key to extracting elements from web content!
+        let query: [String: Any] = [
+            "AXDirection": "AXDirectionNext",
+            "AXImmediateDescendantsOnly": false,
+            "AXResultsLimit": -1,
+            "AXVisibleOnly": true
+        ]
+
+        let searchKeys = [
+            "AXButtonSearchKey",
+            "AXCheckBoxSearchKey",
+            "AXControlSearchKey",
+            "AXGraphicSearchKey",
+            "AXLinkSearchKey",
+            "AXRadioGroupSearchKey",
+            "AXTextFieldSearchKey"
+        ]
+
+        var elements: [UIElement] = []
+
+        // Try multi-key search first (WebKit style)
+        var multiSearchQuery = query
+        multiSearchQuery["AXSearchKey"] = searchKeys
+
+        if let rawElements = propertyExtractor.getParameterizedAttribute(element: webArea, attribute: "AXUIElementsForSearchPredicate", parameter: multiSearchQuery as CFTypeRef) as? [AXUIElement] {
+            let filteredElements = rawElements.compactMap { propertyExtractor.createUIElement(from: $0) }
+
+            // Debug log
+            debugLog("🔍 Multi-key: \(rawElements.count) raw -> \(filteredElements.count) filtered")
+
+            elements = filteredElements
+            if !elements.isEmpty {
+                return elements
+            }
+        }
+
+        // Fallback: single-key searches (Chromium style)
+        for searchKey in searchKeys {
+            var singleSearchQuery = query
+            singleSearchQuery["AXSearchKey"] = searchKey
+
+            if let rawElements = propertyExtractor.getParameterizedAttribute(element: webArea, attribute: "AXUIElementsForSearchPredicate", parameter: singleSearchQuery as CFTypeRef) as? [AXUIElement] {
+                elements.append(contentsOf: rawElements.compactMap { propertyExtractor.createUIElement(from: $0) })
+            }
+        }
+
+        return elements.isEmpty ? nil : elements
     }
 }
 

@@ -239,7 +239,7 @@ High-impact, low-risk improvements that provide immediate benefits.
   - ✅ SupportedApps extraction
   - ✅ Performance metric formatting (already done)
   - ✅ URL validation extraction (already done)
-- 🔄 **Phase 2**: 5/7 complete (Type Safety + God Object Phase A, B, C1, C2 partial!)
+- ✅ **Phase 2**: 7/7 complete (Type Safety + God Object + Complex Method Simplification!)
   - ✅ AXRole enum created and implemented
   - ✅ BundleIdentifier constants centralized
   - 🔄 God Object refactoring (Phase A, B, C1 complete! C2 in progress)
@@ -251,13 +251,17 @@ High-impact, low-risk improvements that provide immediate benefits.
     - 🔄 Phase C2: Final extractElements cleanup (in progress - commit: b0b5c2b)
       - ✅ buildFilterContext() extracted (~8 lines reduced)
       - ⏳ Optional: selectExtractionStrategy(), profileExtractionPerformance()
-  - ⏳ Complex method simplification (pending)
+  - ✅ Complex method simplification (Phase 2.2)
+    - ✅ #10: Simplify show() method (commit: 845bde2)
+      - Extracted 4 helper methods: handleRescan(), prepareOverlayShow(), showAndActivateWindow(), performAsyncExtraction()
+      - Reduced from ~164 → ~40 lines
+      - #9 already completed in Phase C1 (extractElementsRecursive moved to ElementTreeTraversal)
 - 📋 **Phase 3**: 0/4 complete
 - 📋 **Phase 4**: 0/6 complete
 - 📋 **Phase 5**: 0/8 complete
 - 📋 **Rust Issues**: 0/8 complete
 
-**Overall Progress**: 15/39 issues resolved (38%) - Phase C1 complete! 🎉
+**Overall Progress**: 17/39 issues resolved (44%) - Phase 2.2 complete! 🎉
 
 ---
 

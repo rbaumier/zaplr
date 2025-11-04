@@ -414,6 +414,7 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
                 let position = positions[placerIndex]
                 let labelSize = validLabel.labelSize
                 let globalIndex = validLabel.globalIndex
+                guard globalIndex < self.highlights.count else { continue }
                 let highlight = self.highlights[globalIndex]
 
                 let labelLayer = self.createLabelLayer(

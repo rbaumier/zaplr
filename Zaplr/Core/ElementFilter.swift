@@ -134,7 +134,7 @@ class FinderFilterStrategy: ElementFilterStrategy {
         // Find first file/folder item (skip toolbar, sidebar)
         // Look for first AXStaticText in main content area
         for (index, element) in elements.enumerated() {
-            if element.role == "AXStaticText" && element.frame.minY > Constants.finderMainContentMinY {
+            if element.hasRole(.staticText) && element.frame.minY > Constants.finderMainContentMinY {
                 return index
             }
         }
@@ -196,7 +196,7 @@ class GoogleSearchStrategy: ElementFilterStrategy {
 
         for (index, element) in elements.enumerated() {
             // Search results appear below search bar and filters in the main content column
-            if element.role == "AXLink" &&
+            if element.hasRole(.link) &&
                element.frame.minY > Constants.googleSearchResultsMinY &&
                element.frame.minX > Constants.googleSearchMainContentMinX &&
                element.frame.minX < Constants.googleSearchMainContentMaxX {

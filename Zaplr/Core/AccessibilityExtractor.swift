@@ -192,7 +192,7 @@ class AccessibilityExtractor {
 
         // Check the role of the source element to see which path will be taken
         if let role = getAttribute(element: sourceElement, attribute: kAXRoleAttribute) as? String {
-            if role == "AXWebArea" {
+            if role == AXRole.webArea.rawValue {
                 debugLog("📍 Source element is WebArea - will use WebArea extraction")
             } else {
                 debugLog("📍 Source element is \(role) - will use recursive extraction")
@@ -383,7 +383,7 @@ class AccessibilityExtractor {
         // MAIN CONTENT DETECTION: When we encounter AXWebArea, mark all descendants as main content
         // This is the structural marker for web content in browsers
         var currentIsInMainContent = isInMainContent
-        if role == "AXWebArea" {
+        if role == AXRole.webArea.rawValue {
             currentIsInMainContent = true
             let logMessage = "[\(DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium))] 🌐 Found AXWebArea, extracting web elements (main content)...\n"
             if let data = logMessage.data(using: .utf8) {
@@ -510,7 +510,7 @@ class AccessibilityExtractor {
 
                 // FINDER SPECIFIC: Don't add AXRow or AXOutlineRow elements themselves (but we still recurse into their children)
                 // These are container elements in the sidebar and file list - we want their children (text), not the containers
-                let isFinderRow = bundleIdentifier == "com.apple.finder" && (role == "AXRow" || role == "AXOutlineRow")
+                let isFinderRow = bundleIdentifier == "com.apple.finder" && (role == AXRole.row.rawValue || role == AXRole.outlineRow.rawValue)
 
                 debugLog("📦 Element: '\(title ?? "NO TITLE")' (\(role)) - x:\(String(format: "%.1f", frame.origin.x)) y:\(String(format: "%.1f", frame.origin.y)) w:\(String(format: "%.1f", frame.width)) h:\(String(format: "%.1f", frame.height)) - \(included && !isFinderRow ? "✅ INCLUDED" : "❌ FILTERED (\(isFinderRow ? "Finder AXRow container" : "too small"))")")
 
@@ -543,12 +543,12 @@ class AccessibilityExtractor {
             // FINDER SPECIAL CASE: For AXRow elements in Finder, only extract the first AXCell (file name)
             // Structure: AXRow → [AXCell (name), AXCell (size), AXCell (kind), AXCell (date)]
             // We only want the name, not the other columns
-            if bundleIdentifier == "com.apple.finder" && role == "AXRow" {
+            if bundleIdentifier == "com.apple.finder" && role == AXRole.row.rawValue {
                 debugLog("   🗂️ FINDER ROW: Only extracting first cell (file name)")
                 // Find the first AXCell child
                 if let firstCell = children.first(where: { child in
                     if let childRole = getAttribute(element: child, attribute: kAXRoleAttribute) as? String {
-                        return childRole == "AXCell"
+                        return childRole == AXRole.cell.rawValue
                     }
                     return false
                 }) {
@@ -765,7 +765,7 @@ class AccessibilityExtractor {
         for child in children {
             // Check if this is a text field with a URL
             if let role = getAttribute(element: child, attribute: kAXRoleAttribute) as? String,
-               role == "AXTextField",
+               role == AXRole.textField.rawValue,
                let value = getAttribute(element: child, attribute: kAXValueAttribute) as? String,
                (value.starts(with: "http://") || value.starts(with: "https://")) {
                 return value

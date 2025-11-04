@@ -78,6 +78,119 @@ pub struct UIElementC {
     pub frame_height: f64,
 }
 
+/// Builder for constructing UIElementC instances with type safety and validation
+///
+/// Provides a fluent API for creating UIElementC structs while ensuring:
+/// - All required fields are provided
+/// - Frame dimensions are valid (non-negative, finite)
+/// - Strings don't contain interior null bytes
+/// - Proper CString memory management
+///
+/// # Examples
+///
+/// ```ignore
+/// let element = UIElementCBuilder::new()
+///     .title("Button")
+///     .role("AXButton")
+///     .frame(10.0, 20.0, 100.0, 30.0)
+///     .build()?;
+/// ```
+pub struct UIElementCBuilder {
+    title: Option<String>,
+    role: Option<String>,
+    frame_x: Option<f64>,
+    frame_y: Option<f64>,
+    frame_width: Option<f64>,
+    frame_height: Option<f64>,
+}
+
+impl UIElementCBuilder {
+    /// Create a new builder instance
+    pub fn new() -> Self {
+        Self {
+            title: None,
+            role: None,
+            frame_x: None,
+            frame_y: None,
+            frame_width: None,
+            frame_height: None,
+        }
+    }
+
+    /// Set the element title (required)
+    pub fn title(mut self, title: impl Into<String>) -> Self {
+        self.title = Some(title.into());
+        self
+    }
+
+    /// Set the element role (required)
+    pub fn role(mut self, role: impl Into<String>) -> Self {
+        self.role = Some(role.into());
+        self
+    }
+
+    /// Set the element frame coordinates and dimensions (required)
+    pub fn frame(mut self, x: f64, y: f64, width: f64, height: f64) -> Self {
+        self.frame_x = Some(x);
+        self.frame_y = Some(y);
+        self.frame_width = Some(width);
+        self.frame_height = Some(height);
+        self
+    }
+
+    /// Build the UIElementC instance with validation
+    ///
+    /// Returns an error if:
+    /// - Required fields are missing
+    /// - Frame dimensions are negative or not finite
+    /// - Strings contain interior null bytes
+    pub fn build(self) -> Result<UIElementC, String> {
+        // Validate required fields
+        let title = self.title.ok_or("title is required")?;
+        let role = self.role.ok_or("role is required")?;
+        let frame_x = self.frame_x.ok_or("frame is required")?;
+        let frame_y = self.frame_y.ok_or("frame is required")?;
+        let frame_width = self.frame_width.ok_or("frame is required")?;
+        let frame_height = self.frame_height.ok_or("frame is required")?;
+
+        // Validate frame dimensions
+        if frame_width < 0.0 || frame_height < 0.0 ||
+           !frame_width.is_finite() || !frame_height.is_finite() ||
+           !frame_x.is_finite() || !frame_y.is_finite() {
+            return Err(format!(
+                "Invalid frame: x={}, y={}, width={}, height={} (must be finite and dimensions non-negative)",
+                frame_x, frame_y, frame_width, frame_height
+            ));
+        }
+
+        // Convert strings to CString with validation
+        let title_cstring = CString::new(title)
+            .map_err(|e| format!("Title contains interior null byte: {}", e))?;
+        let role_cstring = CString::new(role)
+            .map_err(|e| format!("Role contains interior null byte: {}", e))?;
+
+        let title_len = title_cstring.as_bytes().len();
+        let role_len = role_cstring.as_bytes().len();
+
+        Ok(UIElementC {
+            title_ptr: title_cstring.into_raw() as *const u8,
+            title_len,
+            role_ptr: role_cstring.into_raw() as *const u8,
+            role_len,
+            frame_x,
+            frame_y,
+            frame_width,
+            frame_height,
+        })
+    }
+}
+
+impl Default for UIElementCBuilder {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 #[repr(C)]
 pub struct PerformanceMetrics {
     pub total_time_ms: f64,
@@ -194,29 +307,15 @@ pub extern "C" fn zaplr_extract_elements(
             // Print detailed metrics (thread_count = 1 for serial extraction)
             print_metrics(&metrics, count, 1);
 
-            // Convert to C types
-            // FIXED: No longer leaking strings. We convert them to CStrings and
-            // transfer ownership to the caller, who MUST call zaplr_free_result.
-            let c_elements: Vec<UIElementC> = elements.into_iter().map(|e| {
-                // Convert Rust String to C-compatible string.
-                // unwrap_or_default handles potential interior null bytes, which is robust.
-                let title_cstring = CString::new(e.title).unwrap_or_default();
-                let role_cstring = CString::new(e.role).unwrap_or_default();
-
-                let title_len = title_cstring.as_bytes().len();
-                let role_len = role_cstring.as_bytes().len();
-
-                UIElementC {
-                    // CString::into_raw() transfers ownership of the buffer.
-                    title_ptr: title_cstring.into_raw() as *const u8,
-                    title_len,
-                    role_ptr: role_cstring.into_raw() as *const u8,
-                    role_len,
-                    frame_x: e.frame_x,
-                    frame_y: e.frame_y,
-                    frame_width: e.frame_width,
-                    frame_height: e.frame_height,
-                }
+            // Convert to C types using builder pattern for type safety and validation
+            // Builder handles CString conversion and transfers ownership to caller
+            let c_elements: Vec<UIElementC> = elements.into_iter().filter_map(|e| {
+                UIElementCBuilder::new()
+                    .title(e.title)
+                    .role(e.role)
+                    .frame(e.frame_x, e.frame_y, e.frame_width, e.frame_height)
+                    .build()
+                    .ok()  // Skip elements that fail validation (e.g., interior null bytes, invalid dimensions)
             }).collect();
 
             let elements_ptr = Box::into_raw(c_elements.into_boxed_slice()) as *mut UIElementC;

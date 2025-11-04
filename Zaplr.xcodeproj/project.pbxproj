@@ -25,6 +25,8 @@
 		8B9F3C4A1E5B4D89A3E7F209 /* ErrorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C2D8F7B9A6E4F18B1C5A3E2 /* ErrorView.swift */; };
 		A949F44A4CACCD819C4DDB29 /* AccessibilityExtractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = D59B21768C825F07F918553C /* AccessibilityExtractor.swift */; };
 		E1000777000000000000777 /* Extraction.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1000777000000000000778 /* Extraction.swift */; };
+		E1000888000000000000001 /* ElementSearchService.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1000888000000000000002 /* ElementSearchService.swift */; };
+		E1000999000000000000001 /* HighlightCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1000999000000000000002 /* HighlightCoordinator.swift */; };
 		E1000001000000000000001 /* ZaplrApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1000002000000000000001 /* ZaplrApp.swift */; };
 		E1000015000000000000001 /* FuzzyMatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1000016000000000000001 /* FuzzyMatcher.swift */; };
 		E24B472BA2026CE2CDF4D694 /* UIElement.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DAB9A20FBA6F02CA1690B25 /* UIElement.swift */; };
@@ -91,6 +93,8 @@
 		93F7062AAA652B91E08FE917 /* MenuBarManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarManager.swift; sourceTree = "<group>"; };
 		D59B21768C825F07F918553C /* AccessibilityExtractor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessibilityExtractor.swift; sourceTree = "<group>"; };
 		E1000777000000000000778 /* Extraction.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Extraction.swift; sourceTree = "<group>"; };
+		E1000888000000000000002 /* ElementSearchService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ElementSearchService.swift; sourceTree = "<group>"; };
+		E1000999000000000000002 /* HighlightCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HighlightCoordinator.swift; sourceTree = "<group>"; };
 		E1000002000000000000001 /* ZaplrApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZaplrApp.swift; sourceTree = "<group>"; };
 		E1000003000000000000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		E1000004000000000000001 /* Zaplr.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Zaplr.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -149,6 +153,7 @@
 			children = (
 				8FA40BD8BCD84F3EBB2C8142 /* Rust */,
 				E1000021000000000000001 /* Core */,
+				E10000AA000000000000001 /* Services */,
 				E1000029000000000000001 /* UI */,
 				E1000030000000000000001 /* Rendering */,
 				E1999903000000000000001 /* Utils */,
@@ -203,6 +208,15 @@
 				EC68E07645BA6227F9F4FFBE /* TestingEnvironment.swift */,
 			);
 			path = Testing;
+			sourceTree = "<group>";
+		};
+		E10000AA000000000000001 /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				E1000888000000000000002 /* ElementSearchService.swift */,
+				E1000999000000000000002 /* HighlightCoordinator.swift */,
+			);
+			path = Services;
 			sourceTree = "<group>";
 		};
 		E1000029000000000000001 /* UI */ = {
@@ -359,6 +373,8 @@
 				58D0FF7623DE4D249C4565F5 /* KeyboardEventManager.swift in Sources */,
 				A949F44A4CACCD819C4DDB29 /* AccessibilityExtractor.swift in Sources */,
 				E1000777000000000000777 /* Extraction.swift in Sources */,
+				E1000888000000000000001 /* ElementSearchService.swift in Sources */,
+				E1000999000000000000001 /* HighlightCoordinator.swift in Sources */,
 				9347BB85E76F4961A0D41E70 /* ElementFilter.swift in Sources */,
 				E24B472BA2026CE2CDF4D694 /* UIElement.swift in Sources */,
 				E1000001000000000000001 /* ZaplrApp.swift in Sources */,

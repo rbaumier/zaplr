@@ -125,29 +125,35 @@ class OverlayWindowController: NSObject, ObservableObject {
     @Published var isVisible: Bool = false
     @Published var isLoading: Bool = false
 
-    // Extraction pipeline coordinator
-    private let coordinator: ExtractionCoordinator
-    private let matcher = FuzzyMatcher()
-    private var allElements: [UIElement] = []
-    private lazy var highlightRenderer: HighlightRenderer = {
-        return HighlightRenderer()
-    }()
+    // Services
+    private let searchService: ElementSearchService
+    private let highlightCoordinator: HighlightCoordinator
+
     private var cancellables = Set<AnyCancellable>()
     // Changed from private to internal so ZaplrApp can access it for logging and preservation
     internal var currentTargetApp: NSRunningApplication?
     // Element cache repository with TTL support
     private let cacheRepository = ElementCacheRepository()
 
-    internal var shortcutStartIndex: Int = 0  // Internal for ZaplrApp access
+    internal var shortcutStartIndex: Int {
+        return searchService.shortcutStartIndex
+    }
+
+    private var allElements: [UIElement] {
+        return searchService.allElements
+    }
 
     var onElementSelected: ((UIElement, ClickType, Bool) -> Void)?
     var onPreferencesRequested: (() -> Void)?
 
     override init() {
-        // Initialize coordinator with extractor and filter engine
+        // Initialize services
         let extractor = AccessibilityExtractor()
         let filterEngine = ElementFilterEngine()
-        self.coordinator = ExtractionCoordinator(extractor: extractor, filterEngine: filterEngine)
+        let coordinator = ExtractionCoordinator(extractor: extractor, filterEngine: filterEngine)
+
+        self.searchService = ElementSearchService(coordinator: coordinator)
+        self.highlightCoordinator = HighlightCoordinator()
 
         super.init()
 
@@ -174,9 +180,8 @@ class OverlayWindowController: NSObject, ObservableObject {
             debugLog("🪟 Overlay window created (hidden)")
         }
 
-        // Pre-allocate highlight renderer (lazy var - just access it)
-        _ = highlightRenderer
-        debugLog("🎨 Highlight renderer pre-allocated")
+        // Pre-allocate highlight renderer
+        debugLog("🎨 Highlight coordinator initialized")
     }
 
     func show(targetApp: NSRunningApplication? = nil) {
@@ -354,7 +359,7 @@ class OverlayWindowController: NSObject, ObservableObject {
         results = []
 
         // Force a fresh extraction (bypass cache)
-        coordinator.invalidateCache()
+        searchService.invalidateCache()
 
         // Use stored target app - DON'T recapture frontmost (that's Zaplr now!)
         let targetForRescan = currentTargetApp ?? targetApp
@@ -367,14 +372,13 @@ class OverlayWindowController: NSObject, ObservableObject {
 
         // Extract and filter elements using coordinator
         Task {
-            let result = await coordinator.extractAndFilter(targetApp: targetForRescan)
+            let result = await searchService.extractAndFilter(targetApp: targetForRescan)
 
             await MainActor.run {
                 switch result {
-                case .success(let filtered):
+                case .success(_):
                     self.currentError = nil
-                    self.allElements = filtered.elements
-                    self.shortcutStartIndex = filtered.startIndex
+                    // searchService already updated allElements and shortcutStartIndex
                     self.updateResults()
 
                 case .failure(let error):
@@ -442,7 +446,7 @@ class OverlayWindowController: NSObject, ObservableObject {
             Task.detached(priority: .userInitiated) { [weak self] in
                 guard let self = self else { return }
                 PerformanceProfiler.shared.start("5_extraction_async")
-                let result = await self.coordinator.extractAndFilter(targetApp: targetApp)
+                let result = await self.searchService.extractAndFilter(targetApp: targetApp)
                 PerformanceProfiler.shared.end("5_extraction_async")
 
                 PerformanceProfiler.shared.start("6_ui_update")
@@ -452,8 +456,7 @@ class OverlayWindowController: NSObject, ObservableObject {
                     switch result {
                     case .success(let filtered):
                         self.currentError = nil
-                        self.allElements = filtered.elements
-                        self.shortcutStartIndex = filtered.startIndex
+                        // searchService already updated allElements and shortcutStartIndex
                         self.updateResults()
 
                         // Log overlay shown event with target app and element count
@@ -488,7 +491,7 @@ class OverlayWindowController: NSObject, ObservableObject {
         isVisible = false
         KeyboardEventManager.shared.setOverlayVisible(false)
         window?.orderOut(nil)
-        highlightRenderer.hide()
+        highlightCoordinator.hide()
 
         // Remove click monitor
         if let monitor = clickOutsideMonitor {
@@ -505,7 +508,7 @@ class OverlayWindowController: NSObject, ObservableObject {
         // Clear search and results
         searchQuery = ""
         results = []
-        allElements = []
+        // Note: allElements is now read-only from searchService
 
         // DON'T clear currentTargetApp - preserve it for next hotkey press
     }
@@ -531,39 +534,12 @@ class OverlayWindowController: NSObject, ObservableObject {
             }
         }
 
-        // With empty search: show ALL ELEMENTS (so we can see all searchable items)
-        if searchQuery.isEmpty {
-            debugLog("🔍 updateResults() - Empty query, showing all \(allElements.count) elements")
-            results = allElements.map { element in
-                SearchResult(element: element, score: 100, matchedIndices: [])
-            }
-            debugLog("🔍 updateResults() - Found \(results.count) elements")
-        } else {
-            // Fuzzy matching when there's a search query, limited to 9
-            let matchStart = CFAbsoluteTimeGetCurrent()
-            let candidates = allElements.map { $0.searchableText }
-            let limit = 9
-            let matches = matcher.match(query: searchQuery, candidates: candidates, limit: limit)
-            let matchTime = (CFAbsoluteTimeGetCurrent() - matchStart) * 1000
-
-            debugLog("🔍 updateResults() - \(matches.count) matches from \(allElements.count) elements (limit: \(limit)) in \(String(format: "%.1f", matchTime))ms")
-
-            // Track which allElements indices we've already used to handle duplicates
-            var usedIndices = Set<Int>()
-
-            results = matches.compactMap { matchResult in
-                // Find the NEXT unused element with this text
-                for (index, element) in allElements.enumerated() {
-                    if !usedIndices.contains(index) && element.searchableText == matchResult.text {
-                        usedIndices.insert(index)
-                        debugLog("  Match '\(matchResult.text)' -> element[\(index)] at frame \(element.frame)")
-                        return SearchResult(element: element, score: matchResult.score, matchedIndices: matchResult.matchedIndices)
-                    }
-                }
-                debugLog("  ⚠️ No unused element found for match '\(matchResult.text)'")
-                return nil
-            }
-        }
+        // Use search service for fuzzy matching
+        debugLog("🔍 updateResults() - Searching with query: '\(searchQuery)'")
+        let matchStart = CFAbsoluteTimeGetCurrent()
+        results = searchService.search(query: searchQuery, limit: 9)
+        let matchTime = (CFAbsoluteTimeGetCurrent() - matchStart) * 1000
+        debugLog("🔍 updateResults() - Found \(results.count) results in \(String(format: "%.1f", matchTime))ms")
 
         // When no filter: select top-left element using spatial navigation
         // When filtering: select best match (index 0)
@@ -581,7 +557,7 @@ class OverlayWindowController: NSObject, ObservableObject {
                 // With filter: select best match
                 selectedIndex = 0
             }
-            moveCursorToElement(results[selectedIndex].element)
+            highlightCoordinator.moveCursorToElement(results[selectedIndex].element)
         } else {
             selectedIndex = 0
         }
@@ -608,85 +584,19 @@ class OverlayWindowController: NSObject, ObservableObject {
         debugLog("⚡ updateSelection() - fast path, no re-render (index: \(newIndex))")
 
         // Move cursor to the newly selected element
-        moveCursorToElement(results[newIndex].element)
+        highlightCoordinator.moveCursorToElement(results[newIndex].element)
 
         // Update highlight styles without recalculating label positions
-        highlightRenderer.updateSelectionStyle(selectedIndex: newIndex)
+        highlightCoordinator.updateSelectionStyle(selectedIndex: newIndex)
     }
 
     private func updateHighlights() {
         let startTime = CFAbsoluteTimeGetCurrent()
         print("🎨 updateHighlights() called - \(results.count) results, selectedIndex: \(selectedIndex)")
         debugLog("🎨 updateHighlights() - \(results.count) results, searchQuery: '\(searchQuery)'")
-        var highlights: [HighlightRenderer.Highlight] = []
 
-        var iconCheckTime: Double = 0
-
-        // Don't clear the log - keep appending for debugging
-        // logElementPositions(results: [])
-
-        // Show borders for all elements, but only first 5 have keyboard shortcuts
-        for (index, result) in results.enumerated() {
-            var title = result.element.title
-            let isSelected = index == selectedIndex
-
-            // Remove https://www. or https:// prefix
-            if title.hasPrefix("https://www.") {
-                title = String(title.dropFirst("https://www.".count))
-            } else if title.hasPrefix("https://") {
-                title = String(title.dropFirst("https://".count))
-            }
-
-            // Truncate title to 10 characters max
-            let truncatedTitle = title.count > 10 ? String(title.prefix(10)) : title
-
-            // Keyboard shortcuts (⌘1 to ⌘5) start from shortcutStartIndex
-            // This ensures shortcuts align with main content in browsers
-            let label: String
-            if index >= shortcutStartIndex && index < shortcutStartIndex + 5 {
-                let shortcutNumber = index - shortcutStartIndex + 1
-                let shortcut = "⌘\(shortcutNumber)"
-                label = "\(truncatedTitle) \(shortcut)"
-            } else {
-                // No shortcut for elements before shortcutStartIndex or beyond first 5
-                label = truncatedTitle
-            }
-
-            // Use centralized style logic from HighlightRenderer
-            let style = HighlightRenderer.styleForSelection(isSelected: isSelected)
-            let (red, green, blue, lineWidth, fillAlpha) = (style.red, style.green, style.blue, style.lineWidth, style.fillAlpha)
-
-            if isSelected {
-                debugLog("  ✅ Selected element \(index): '\(title)' at \(result.element.frame)")
-            }
-
-            highlights.append(HighlightRenderer.Highlight(
-                frame: result.element.frame,
-                red: red,
-                green: green,
-                blue: blue,
-                alpha: 0.9,
-                lineWidth: lineWidth,
-                connectionStart: .zero,
-                connectionEnd: .zero,
-                label: label,
-                fillAlpha: fillAlpha
-            ))
-        }
-
-        debugLog("  Total highlights: \(highlights.count)")
-        print("  Total highlights: \(highlights.count)")
-
-        // Log element positions to file
-        let debugPath = "/tmp/zaplr-debug.log"
-        let timestamp = DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium)
-        if let debugHandle = FileHandle(forWritingAtPath: debugPath) {
-            debugHandle.seekToEndOfFile()
-            debugHandle.write("[\(timestamp)] About to log \(results.count) results from updateHighlights\n".data(using: .utf8)!)
-            debugHandle.closeFile()
-        } else {
-            try? "[\(timestamp)] About to log \(results.count) results from updateHighlights\n".write(toFile: debugPath, atomically: true, encoding: .utf8)
-        }
+        // Log element positions for debugging
+        Logger.shared.log("About to log \(results.count) results from updateHighlights")
         logElementPositions(results: results)
 
         // Detect the screen that contains the elements
@@ -700,18 +610,13 @@ class OverlayWindowController: NSObject, ObservableObject {
             }
         }()
 
+        // Delegate to highlight coordinator
         let renderStart = CFAbsoluteTimeGetCurrent()
-        if highlights.isEmpty {
-            print("  -> Hiding highlights (empty)")
-            highlightRenderer.hide()
-        } else {
-            print("  -> Showing \(highlights.count) highlights")
-            highlightRenderer.show(highlights: highlights, targetScreen: targetScreen)
-        }
+        highlightCoordinator.updateHighlights(results: results, selectedIndex: selectedIndex, shortcutStartIndex: shortcutStartIndex, targetScreen: targetScreen)
         let renderTime = (CFAbsoluteTimeGetCurrent() - renderStart) * 1000
 
         let totalTime = (CFAbsoluteTimeGetCurrent() - startTime) * 1000
-        debugLog("⏱️ updateHighlights() - iconCheck: \(String(format: "%.1f", iconCheckTime))ms, render: \(String(format: "%.1f", renderTime))ms, total: \(String(format: "%.1f", totalTime))ms")
+        debugLog("⏱️ updateHighlights() - render: \(String(format: "%.1f", renderTime))ms, total: \(String(format: "%.1f", totalTime))ms")
     }
 
     func selectElement(_ result: SearchResult, keepOpen: Bool) {
@@ -775,7 +680,7 @@ class OverlayWindowController: NSObject, ObservableObject {
         isLoading = true
 
         // Force a fresh extraction (bypass cache)
-        coordinator.invalidateCache()
+        searchService.invalidateCache()
 
         // Use stored target app
         let targetForRescan = currentTargetApp
@@ -790,16 +695,15 @@ class OverlayWindowController: NSObject, ObservableObject {
 
         // Extract and filter elements using coordinator
         Task {
-            let result = await coordinator.extractAndFilter(targetApp: targetForRescan)
+            let result = await searchService.extractAndFilter(targetApp: targetForRescan)
 
             await MainActor.run {
                 isLoading = false
 
                 switch result {
-                case .success(let filtered):
+                case .success(_):
                     self.currentError = nil
-                    self.allElements = filtered.elements
-                    self.shortcutStartIndex = filtered.startIndex
+                    // searchService already updated allElements and shortcutStartIndex
 
                     // Restore search query and update results
                     self.searchQuery = savedQuery
@@ -921,14 +825,6 @@ class OverlayWindowController: NSObject, ObservableObject {
         return false
     }
 
-    private func moveCursorToElement(_ element: UIElement) {
-        let centerPoint = CGPoint(
-            x: element.frame.origin.x + element.frame.width / 2,
-            y: element.frame.origin.y + element.frame.height / 2
-        )
-        CGWarpMouseCursorPosition(centerPoint)
-        debugLog("🖱️ Cursor moved to: \(centerPoint)")
-    }
 
     /// Spatial navigation using 2D position
     func moveSelectionSpatial(direction: NavigationDirection) {

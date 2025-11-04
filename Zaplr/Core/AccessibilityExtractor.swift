@@ -171,8 +171,9 @@ class AccessibilityExtractor {
             }
         }
 
-        // Extract from entire app to capture all UI elements (tabs, address bar, menus, etc.)
-        let sourceElement = appElement
+        // Extract from focused window if available, otherwise fall back to entire app
+        // This prevents extracting elements from all windows (e.g., all browser tabs across all windows)
+        let sourceElement = focusedWindowElement ?? appElement
         PerformanceProfiler.shared.end("5d_ax_window_fetch")
 
         // Check the role of the source element to see which path will be taken

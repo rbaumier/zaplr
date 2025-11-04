@@ -1,0 +1,265 @@
+# Zaplr Refactoring Plan
+
+**Created**: 2025-11-04
+**Status**: In Progress
+**Total Issues**: 58 (47 Swift, 11 Rust)
+
+## Phase 1: Quick Wins (Week 1) 🔄
+
+High-impact, low-risk improvements that provide immediate benefits.
+
+### 1.1 Code Duplication Removal
+- [x] **#1 HIGH: Extract Logger class** - Remove 15+ duplicate debug logging blocks across all files
+  - Files: AccessibilityExtractor.swift, ElementFilter.swift, ZaplrApp.swift
+  - ROI: Highest - eliminated ~50 lines of duplicate code (3 functions removed)
+  - Created: Centralized Logger class in ZaplrApp.swift with global debugLog() function
+  - Result: Thread-safe singleton with reusable DateFormatter, eliminated all duplicate logging code
+
+- [x] **#2 MEDIUM: Extract SupportedApps utility** - Deduplicate browser bundle ID lists
+  - Files: ElementFilter.swift (BrowserContentStrategy), AccessibilityExtractor.swift (URL extraction)
+  - Created: Constants.supportedBrowsers array with all 10 supported browser bundle IDs
+  - Result: Eliminated duplicate 10-item browser lists, single source of truth for supported browsers
+
+### 1.2 Constants Extraction
+- [x] **#3 HIGH: Create Constants enum** - Centralize magic numbers
+  - Centralized: Y coordinates (100, 200, 900), timeouts, opacity values
+  - Created: Constants enum in ZaplrApp.swift with all configuration values
+  - Result: Replaced hardcoded values in ElementFilter.swift with named constants
+
+- [x] **#4 MEDIUM: Centralize file paths** - Replace hardcoded file paths
+  - Centralized: `/tmp/zaplr-debug.log`, `/tmp/zaplr-test-actions.log`, `/tmp/zaplr-rust-input.json`
+  - Created: File path constants in Constants enum
+  - Result: Logger now uses Constants.debugLogPath instead of hardcoded string
+
+### 1.3 Simple Method Extractions
+- [ ] **#5 MEDIUM: Extract performance metric formatting** - RustBridge.swift:130-144
+  - 15-line formatting block → `formatMetrics()` method
+
+- [ ] **#6 LOW: Extract URL validation** - AccessibilityExtractor.swift
+  - Repeated browser URL extraction logic → `extractBrowserURL()` method
+
+**Phase 1 Completion Criteria**: All duplications removed, constants centralized, no hardcoded paths/values
+
+---
+
+## Phase 2: Structural Improvements (Week 2-3)
+
+### 2.1 God Object Refactoring
+- [ ] **#7 HIGH: Break down AccessibilityExtractor** (900+ lines)
+  - Extract: `ElementTreeTraversal.swift` (recursive logic)
+  - Extract: `ElementPropertyExtractor.swift` (attribute extraction)
+  - Extract: `SpecialCaseHandlers.swift` (Finder/browser special cases)
+  - Keep: Core coordination logic only
+
+- [ ] **#8 HIGH: Break down OverlayWindow** (900+ lines)
+  - Extract: `LabelRenderer.swift` (label positioning/rendering)
+  - Extract: `KeyboardHandler.swift` (shortcut handling)
+  - Extract: `OverlayAnimator.swift` (animations, transitions)
+  - Keep: Window lifecycle management only
+
+### 2.2 Complex Method Simplification
+- [ ] **#9 HIGH: Simplify extractElementsRecursive** - Cyclomatic complexity 15
+  - Current: 150+ lines, multiple nested conditions
+  - Split into: `shouldExtractElement()`, `handleSpecialCases()`, `extractChildren()`
+
+- [ ] **#10 MEDIUM: Simplify show() method** - OverlayWindow.swift:200+
+  - Extract: `prepareOverlayData()`, `renderOverlay()`, `applyAnimations()`
+
+### 2.3 Type Safety Improvements
+- [ ] **#11 MEDIUM: Create ElementRole enum** - Replace string literals
+  - Current: "AXStaticText", "AXLink", "AXButton" scattered everywhere
+  - Create: `enum ElementRole: String` with all accessibility roles
+
+- [ ] **#12 LOW: Create BundleIdentifier type** - Type-safe bundle IDs
+  - Current: Bare strings for bundle identifiers
+  - Create: `struct BundleIdentifier: RawRepresentable`
+
+**Phase 2 Completion Criteria**: No file >500 lines, no method >50 lines, cyclomatic complexity <10
+
+---
+
+## Phase 3: Architecture Patterns (Week 3-4)
+
+### 3.1 Coordinator Pattern
+- [ ] **#13 MEDIUM: Create ExtractionCoordinator** - Central extraction orchestration
+  - Coordinates: AccessibilityExtractor, RustExtractor, filtering, caching
+  - Eliminates: Direct coupling between components
+
+### 3.2 Strategy Pattern Enhancement
+- [ ] **#14 MEDIUM: Enhance ElementFilterStrategy** - Add priority/ordering
+  - Current: Strategies apply in registration order
+  - Add: Priority-based ordering, strategy composition
+
+### 3.3 Repository Pattern
+- [ ] **#15 MEDIUM: Create ElementCache repository** - Structured caching
+  - Current: Dictionary-based caching in OverlayWindow
+  - Create: `ElementCacheRepository` with expiration, invalidation
+
+### 3.4 Observer Pattern
+- [ ] **#16 LOW: Add extraction progress observers** - Progress reporting
+  - Enable: UI progress indicators, performance monitoring
+
+**Phase 3 Completion Criteria**: Clear architectural boundaries, single responsibility per component
+
+---
+
+## Phase 4: Error Handling & Testing (Week 4-5)
+
+### 4.1 Error Handling Improvements
+- [ ] **#17 HIGH: Implement proper error types** - Replace generic errors
+  - Current: `throw NSError(...)` and generic errors
+  - Create: `ZaplrError` enum with specific cases
+
+- [ ] **#18 MEDIUM: Add error recovery strategies** - Handle accessibility failures gracefully
+  - Add: Retry logic, fallback mechanisms, user-friendly error messages
+
+- [ ] **#19 MEDIUM: Improve Rust FFI error handling** - Better error propagation
+  - Current: Limited error information from Rust
+  - Add: Detailed error context, recovery suggestions
+
+### 4.2 Testing Infrastructure
+- [ ] **#20 HIGH: Add unit tests for core logic** - Test business logic in isolation
+  - Priority: ElementFilter strategies, extraction logic, caching
+
+- [ ] **#21 MEDIUM: Add integration tests** - Test component interactions
+  - Priority: Swift-Rust bridge, extraction pipeline
+
+- [ ] **#22 LOW: Add performance benchmarks** - Measure optimization impact
+  - Track: Extraction time, rendering time, memory usage
+
+**Phase 4 Completion Criteria**: All critical paths have error handling, core logic has test coverage >70%
+
+---
+
+## Phase 5: Performance & Polish (Week 5-6)
+
+### 5.1 Swift Optimizations
+- [ ] **#23 MEDIUM: Optimize async operations** - Reduce await overhead
+  - Profile: Identify unnecessary async boundaries
+  - Optimize: Batch operations, reduce context switches
+
+- [ ] **#24 MEDIUM: Reduce AXUIElement bridging costs** - Minimize ObjC calls
+  - Profile: Measure bridging overhead
+  - Cache: Frequently accessed attributes
+
+- [ ] **#25 LOW: Optimize string operations** - Reduce allocations
+  - Profile: String concatenation, conversions
+  - Use: String builders, lazy evaluation
+
+### 5.2 Rust Optimizations
+- [ ] **#26 HIGH: Implement element deduplication in Rust** - Move logic from Swift
+  - Current: Deduplication happens in Swift after FFI
+  - Move: To Rust for better performance
+
+- [ ] **#27 MEDIUM: Optimize label placement algorithm** - Reduce computation
+  - Profile: Current greedy algorithm performance
+  - Consider: Spatial indexing, early termination
+
+- [ ] **#28 LOW: Reduce FFI data copying** - Zero-copy where possible
+  - Current: String copies across FFI boundary
+  - Optimize: Use borrowed data, reduce allocations
+
+### 5.3 Memory Management
+- [ ] **#29 MEDIUM: Add memory pressure handling** - Graceful degradation
+  - Monitor: Memory usage during extraction
+  - Respond: Clear caches, reduce quality on pressure
+
+- [ ] **#30 LOW: Optimize overlay rendering** - Reduce draw calls
+  - Profile: Rendering performance
+  - Optimize: Batch drawing, caching
+
+**Phase 5 Completion Criteria**: No performance regressions, measurable improvements in extraction/rendering time
+
+---
+
+## Rust-Specific Issues (Throughout Phases)
+
+### Code Quality
+- [ ] **#31 MEDIUM: Add comprehensive error types** - rust-extractor/src/lib.rs
+  - Replace: Generic error strings
+  - Create: Structured error enum with context
+
+- [ ] **#32 LOW: Improve documentation** - Add module-level docs and examples
+  - Add: Doc comments for public APIs, usage examples
+
+- [ ] **#33 LOW: Add input validation** - Validate FFI parameters
+  - Check: Null pointers, invalid dimensions, bounds
+
+### Architecture
+- [ ] **#34 MEDIUM: Implement Builder pattern** - For UIElementC construction
+  - Replace: Manual struct initialization
+  - Create: Type-safe builder with validation
+
+- [ ] **#35 MEDIUM: Add FFI safety wrapper** - Encapsulate unsafe operations
+  - Create: Safe wrapper around raw pointers
+  - Reduce: Unsafe block surface area
+
+### Performance
+- [ ] **#36 HIGH: Optimize spatial index** - Label placement performance
+  - Current: Linear search in greedy algorithm
+  - Implement: R-tree or grid-based spatial index
+
+- [ ] **#37 MEDIUM: Reduce allocations** - Minimize heap allocations
+  - Profile: Hot paths in extraction
+  - Optimize: Reuse buffers, use stack allocation
+
+- [ ] **#38 LOW: Consider parallel extraction** - Multi-threaded element processing
+  - Evaluate: Rayon for parallel iteration
+  - Measure: Performance gain vs. overhead
+
+---
+
+## Progress Tracking
+
+### Metrics
+- **Lines of Code Reduced**: 0 → Target: -1000+
+- **Code Duplication**: Current: ~500 duplicate lines → Target: <50
+- **Largest File Size**: Current: 900 lines → Target: <500
+- **Cyclomatic Complexity**: Current: Max 15 → Target: Max 10
+- **Test Coverage**: Current: ~30% → Target: 70%
+
+### Completion Status
+- ✅ **Phase 1**: 4/6 complete (Quick Wins completed!)
+  - ✅ Logger extraction
+  - ✅ Constants centralization
+  - ✅ File paths centralized
+  - ✅ SupportedApps extraction
+  - ⏳ Performance metric formatting (pending)
+  - ⏳ URL validation extraction (pending)
+- 📋 **Phase 2**: 0/7 complete
+- 📋 **Phase 3**: 0/4 complete
+- 📋 **Phase 4**: 0/6 complete
+- 📋 **Phase 5**: 0/8 complete
+- 📋 **Rust Issues**: 0/8 complete
+
+**Overall Progress**: 4/39 issues resolved (10%)
+
+---
+
+## Risk Assessment
+
+### Low Risk ✅
+- Constants extraction
+- Logger extraction
+- Simple method extractions
+- Documentation improvements
+
+### Medium Risk ⚠️
+- God object refactoring (requires careful interface design)
+- Architecture patterns (may impact existing code)
+- Performance optimizations (requires profiling first)
+
+### High Risk 🚨
+- Error handling changes (affects all error paths)
+- FFI modifications (Swift-Rust boundary is sensitive)
+- Async operation changes (concurrency bugs possible)
+
+---
+
+## Notes
+
+- Each issue should be tackled incrementally with testing after each change
+- Run full test suite after each completed item
+- Build and verify functionality after each phase
+- Keep git commits atomic (one issue per commit)
+- Document any architectural decisions in separate ADR documents

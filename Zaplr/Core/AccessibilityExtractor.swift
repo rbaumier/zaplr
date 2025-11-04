@@ -22,23 +22,6 @@ class AccessibilityExtractor {
         setupWorkspaceObserver()
     }
 
-    private func debugLog(_ message: String) {
-        let logPath = "/tmp/zaplr-debug.log"
-        let timestamp = DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium)
-        let logMessage = "[\(timestamp)] \(message)\n"
-        if let data = logMessage.data(using: .utf8) {
-            if FileManager.default.fileExists(atPath: logPath) {
-                if let fileHandle = FileHandle(forWritingAtPath: logPath) {
-                    fileHandle.seekToEndOfFile()
-                    fileHandle.write(data)
-                    fileHandle.closeFile()
-                }
-            } else {
-                try? data.write(to: URL(fileURLWithPath: logPath))
-            }
-        }
-    }
-
     // Task 4: Get cached AXUIElement or create new one
     private func getCachedAppElement(pid: Int32) -> AXUIElement {
         // Check cache
@@ -98,19 +81,7 @@ class AccessibilityExtractor {
         // Extract URL for browser apps (needed for URL-specific filtering)
         var currentURL: String? = nil
         if let bundleID = focusedApp.bundleIdentifier {
-            let browserBundleIDs = [
-                "com.apple.Safari",
-                "com.google.Chrome",
-                "com.microsoft.edgemac",
-                "org.mozilla.firefox",
-                "com.brave.Browser",
-                "com.vivaldi.Vivaldi",
-                "company.thebrowser.Browser",      // Arc
-                "company.thebrowser.dia",          // Dia
-                "app.zen-browser.zen",             // Zen Browser
-                "net.imput.helium"                 // Helium
-            ]
-            if browserBundleIDs.contains(bundleID) {
+            if Constants.supportedBrowsers.contains(bundleID) {
                 currentURL = extractBrowserURL(from: getCachedAppElement(pid: pid))
                 debugLog("🌐 Browser URL detected: \(currentURL ?? "unknown")")
             }

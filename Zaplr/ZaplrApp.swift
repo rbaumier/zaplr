@@ -1,23 +1,147 @@
 import SwiftUI
 import Carbon
 
-// Custom logger that writes to file
-func debugLog(_ message: String) {
-    let logPath = "/tmp/zaplr-debug.log"
-    let timestamp = DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium)
-    let logMessage = "[\(timestamp)] \(message)\n"
+/// Centralized constants for Zaplr application
+/// Provides configuration values used across multiple components
+enum Constants {
 
-    if let data = logMessage.data(using: .utf8) {
-        if FileManager.default.fileExists(atPath: logPath) {
-            if let fileHandle = FileHandle(forWritingAtPath: logPath) {
-                fileHandle.seekToEndOfFile()
-                fileHandle.write(data)
-                fileHandle.closeFile()
+    // MARK: - File Paths
+
+    /// Debug log file path (used by Logger)
+    static let debugLogPath = "/tmp/zaplr-debug.log"
+
+    /// Test action log path
+    static let testLogPath = "/tmp/zaplr-test-actions.log"
+
+    /// Rust input data debug file
+    static let rustInputDebugPath = "/tmp/zaplr-rust-input.json"
+
+    // MARK: - Filtering & Detection Thresholds
+
+    /// Minimum Y coordinate for Finder main content area
+    /// Elements above this are considered toolbar/sidebar
+    static let finderMainContentMinY: CGFloat = 100
+
+    /// Minimum Y coordinate for Google Search results
+    /// Results appear below search bar and filters
+    static let googleSearchResultsMinY: CGFloat = 200
+
+    /// Minimum X coordinate for Google Search main content column
+    static let googleSearchMainContentMinX: CGFloat = 100
+
+    /// Maximum X coordinate for Google Search main content column
+    static let googleSearchMainContentMaxX: CGFloat = 900
+
+    // MARK: - Performance & Timing
+
+    /// Default extraction timeout in seconds
+    static let defaultExtractionTimeout: TimeInterval = 2.0
+
+    /// AX element cache time-to-live in seconds
+    static let axCacheTTL: TimeInterval = 5.0
+
+    /// Default delay for operations in milliseconds
+    static let defaultOperationDelayMs: Int = 100
+
+    // MARK: - UI Constants
+
+    /// Default overlay window opacity
+    static let overlayOpacity: Double = 0.95
+
+    /// Overlay fade animation duration
+    static let overlayFadeDuration: TimeInterval = 0.15
+
+    /// Maximum label text length before truncation
+    static let maxLabelTextLength: Int = 50
+
+    /// Default label padding
+    static let defaultLabelPadding: CGFloat = 8.0
+
+    // MARK: - Search & Matching
+
+    /// Maximum number of fuzzy match results
+    static let maxFuzzyMatchResults: Int = 50
+
+    /// Minimum search query length for filtering
+    static let minSearchQueryLength: Int = 1
+
+    // MARK: - Trial & Licensing
+
+    /// Default trial days
+    static let defaultTrialDays: Int = 15
+
+    /// License validation endpoint timeout
+    static let licenseValidationTimeout: TimeInterval = 10.0
+
+    // MARK: - Supported Applications
+
+    /// List of supported browser bundle identifiers
+    static let supportedBrowsers = [
+        "com.apple.Safari",
+        "com.google.Chrome",
+        "com.microsoft.edgemac",
+        "org.mozilla.firefox",
+        "com.brave.Browser",
+        "com.vivaldi.Vivaldi",
+        "company.thebrowser.Browser",      // Arc
+        "company.thebrowser.dia",          // Dia
+        "app.zen-browser.zen",             // Zen Browser
+        "net.imput.helium"                 // Helium
+    ]
+}
+
+/// Centralized logging utility for Zaplr
+/// Provides thread-safe file-based logging with timestamps
+class Logger {
+    // Singleton instance
+    static let shared = Logger()
+
+    // Log file path (from Constants)
+    private let logPath = Constants.debugLogPath
+
+    // Queue for thread-safe file operations
+    private let queue = DispatchQueue(label: "com.zaplr.logger", qos: .utility)
+
+    // Date formatter (reused for performance)
+    private let dateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .none
+        formatter.timeStyle = .medium
+        return formatter
+    }()
+
+    private init() {}
+
+    /// Log a message to the debug log file
+    /// - Parameter message: The message to log
+    func log(_ message: String) {
+        queue.async { [weak self] in
+            guard let self = self else { return }
+
+            let timestamp = self.dateFormatter.string(from: Date())
+            let logMessage = "[\(timestamp)] \(message)\n"
+
+            guard let data = logMessage.data(using: .utf8) else { return }
+
+            if FileManager.default.fileExists(atPath: self.logPath) {
+                // Append to existing file
+                if let fileHandle = FileHandle(forWritingAtPath: self.logPath) {
+                    fileHandle.seekToEndOfFile()
+                    fileHandle.write(data)
+                    fileHandle.closeFile()
+                }
+            } else {
+                // Create new file
+                try? data.write(to: URL(fileURLWithPath: self.logPath))
             }
-        } else {
-            try? data.write(to: URL(fileURLWithPath: logPath))
         }
     }
+}
+
+/// Global convenience function for logging
+/// Maintains backward compatibility with existing code
+func debugLog(_ message: String) {
+    Logger.shared.log(message)
 }
 
 @main

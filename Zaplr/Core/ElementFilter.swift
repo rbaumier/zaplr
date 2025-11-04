@@ -106,23 +106,6 @@ class ElementFilterEngine {
         return (filtered, startIndex)
     }
 
-    private func debugLog(_ message: String) {
-        let logPath = "/tmp/zaplr-debug.log"
-        let timestamp = DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium)
-        let logMessage = "[\(timestamp)] \(message)\n"
-        if let data = logMessage.data(using: .utf8) {
-            if FileManager.default.fileExists(atPath: logPath) {
-                if let fileHandle = FileHandle(forWritingAtPath: logPath) {
-                    fileHandle.seekToEndOfFile()
-                    fileHandle.write(data)
-                    fileHandle.closeFile()
-                }
-            } else {
-                try? data.write(to: URL(fileURLWithPath: logPath))
-            }
-        }
-    }
-
     private func registerDefaultStrategies() {
         register(FinderFilterStrategy())
         register(BrowserContentStrategy())
@@ -149,9 +132,9 @@ class FinderFilterStrategy: ElementFilterStrategy {
 
     func shortcutStartIndex(for elements: [UIElement], context: FilterContext) -> Int {
         // Find first file/folder item (skip toolbar, sidebar)
-        // Look for first AXStaticText in main content area (Y > 100)
+        // Look for first AXStaticText in main content area
         for (index, element) in elements.enumerated() {
-            if element.role == "AXStaticText" && element.frame.minY > 100 {
+            if element.role == "AXStaticText" && element.frame.minY > Constants.finderMainContentMinY {
                 return index
             }
         }
@@ -166,22 +149,9 @@ class BrowserContentStrategy: ElementFilterStrategy {
     let id = "browser.content_focus"
     let name = "Browser Content Focus"
 
-    private let browserBundleIDs = [
-        "com.apple.Safari",
-        "com.google.Chrome",
-        "com.microsoft.edgemac",
-        "org.mozilla.firefox",
-        "com.brave.Browser",
-        "com.vivaldi.Vivaldi",
-        "company.thebrowser.Browser",      // Arc
-        "company.thebrowser.dia",          // Dia
-        "app.zen-browser.zen",             // Zen Browser
-        "net.imput.helium"                 // Helium
-    ]
-
     func appliesTo(context: FilterContext) -> Bool {
         guard let bundleID = context.bundleIdentifier else { return false }
-        return browserBundleIDs.contains(bundleID)
+        return Constants.supportedBrowsers.contains(bundleID)
     }
 
     func filter(_ elements: [UIElement], context: FilterContext) -> [UIElement] {
@@ -225,12 +195,11 @@ class GoogleSearchStrategy: ElementFilterStrategy {
         // Google search results are typically AXLink elements below the search bar
 
         for (index, element) in elements.enumerated() {
-            // Search results appear below ~200px (after search bar and filters)
-            // and in the main content column (roughly center of page)
+            // Search results appear below search bar and filters in the main content column
             if element.role == "AXLink" &&
-               element.frame.minY > 200 &&
-               element.frame.minX > 100 &&
-               element.frame.minX < 900 {
+               element.frame.minY > Constants.googleSearchResultsMinY &&
+               element.frame.minX > Constants.googleSearchMainContentMinX &&
+               element.frame.minX < Constants.googleSearchMainContentMaxX {
                 return index
             }
         }

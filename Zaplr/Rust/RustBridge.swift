@@ -29,7 +29,20 @@ enum ExtractionError: Int32 {
     case noWindow = 2
     case accessibilityDenied = 3
     case timeout = 4
-    case unknownError = 5
+    case invalidElement = 5
+    case attributeAccessFailed = 6
+    case systemError = 7
+    case memoryPressure = 8
+    case targetAppNotRunning = 9
+    case targetAppTerminated = 10
+    case unknownError = 99
+}
+
+enum RustErrorSeverity: Int32 {
+    case low = 0
+    case medium = 1
+    case high = 2
+    case critical = 3
 }
 
 struct ExtractionResult {
@@ -38,6 +51,9 @@ struct ExtractionResult {
     let metrics: PerformanceMetrics
     let error: ExtractionError
     let errorMessage: UnsafePointer<CChar>?
+    let errorSeverity: RustErrorSeverity
+    let isRecoverable: Bool
+    let errorDetails: UnsafePointer<CChar>?
 }
 
 // FFI declarations
@@ -92,6 +108,25 @@ class RustExtractor {
             } else {
                 errorMsg = "Unknown error"
             }
+
+            // Extract additional error metadata
+            let errorDetails: String?
+            if let detailsPtr = result.errorDetails {
+                errorDetails = String(cString: detailsPtr)
+            } else {
+                errorDetails = nil
+            }
+
+            // Log detailed error information
+            debugLog("🦀 Rust extraction failed:")
+            debugLog("   Error type: \(result.error)")
+            debugLog("   Message: \(errorMsg)")
+            debugLog("   Severity: \(result.errorSeverity) (0=low, 1=medium, 2=high, 3=critical)")
+            debugLog("   Recoverable: \(result.isRecoverable)")
+            if let details = errorDetails {
+                debugLog("   Details: \(details)")
+            }
+
             return .failure(RustExtractionError(message: errorMsg))
         }
 

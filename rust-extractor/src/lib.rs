@@ -41,7 +41,21 @@ pub enum ExtractionError {
     NoWindow = 2,
     AccessibilityDenied = 3,
     Timeout = 4,
-    UnknownError = 5,
+    InvalidElement = 5,
+    AttributeAccessFailed = 6,
+    SystemError = 7,
+    MemoryPressure = 8,
+    TargetAppNotRunning = 9,
+    TargetAppTerminated = 10,
+    UnknownError = 99,
+}
+
+#[repr(C)]
+pub enum ErrorSeverity {
+    Low = 0,
+    Medium = 1,
+    High = 2,
+    Critical = 3,
 }
 
 #[repr(C)]
@@ -51,6 +65,33 @@ pub struct ExtractionResult {
     pub metrics: PerformanceMetrics,
     pub error: ExtractionError,
     pub error_message: *const c_char,
+    pub error_severity: ErrorSeverity,
+    pub is_recoverable: bool,
+    pub error_details: *const c_char,  // Additional error context
+}
+
+/// Classify error message into specific error type with metadata
+fn classify_error(msg: &str) -> (ExtractionError, ErrorSeverity, bool) {
+    // Match error patterns and return (error_type, severity, is_recoverable)
+    if msg.contains("Failed to create AX element") || msg.contains("Invalid PID") {
+        (ExtractionError::InvalidPid, ErrorSeverity::Critical, false)
+    } else if msg.contains("No focused window") {
+        (ExtractionError::NoWindow, ErrorSeverity::Medium, true)
+    } else if msg.contains("accessibility") || msg.contains("permission") {
+        (ExtractionError::AccessibilityDenied, ErrorSeverity::Critical, false)
+    } else if msg.contains("timeout") || msg.contains("timed out") {
+        (ExtractionError::Timeout, ErrorSeverity::High, true)
+    } else if msg.contains("children") {
+        (ExtractionError::AttributeAccessFailed, ErrorSeverity::Low, true)
+    } else if msg.contains("memory") {
+        (ExtractionError::MemoryPressure, ErrorSeverity::High, true)
+    } else if msg.contains("not running") {
+        (ExtractionError::TargetAppNotRunning, ErrorSeverity::Medium, true)
+    } else if msg.contains("terminated") {
+        (ExtractionError::TargetAppTerminated, ErrorSeverity::High, true)
+    } else {
+        (ExtractionError::UnknownError, ErrorSeverity::Medium, true)
+    }
 }
 
 #[no_mangle]
@@ -107,12 +148,26 @@ pub extern "C" fn zaplr_extract_elements(
                 },
                 error: ExtractionError::Success,
                 error_message: std::ptr::null(),
+                error_severity: ErrorSeverity::Low,
+                is_recoverable: true,
+                error_details: std::ptr::null(),
             });
 
             Box::into_raw(result)
         }
         Err(msg) => {
-            let error_msg = CString::new(msg).unwrap();
+            // Classify error to get specific error type, severity, and recoverability
+            let (error_type, severity, recoverable) = classify_error(&msg);
+
+            let error_msg = CString::new(msg.clone()).unwrap();
+
+            // Create detailed error context
+            let details = format!(
+                "PID: {}, Error: {}, Recoverable: {}",
+                pid, msg, recoverable
+            );
+            let error_details = CString::new(details).unwrap();
+
             let result = Box::new(ExtractionResult {
                 elements: std::ptr::null_mut(),
                 count: 0,
@@ -125,8 +180,11 @@ pub extern "C" fn zaplr_extract_elements(
                     element_count: 0,
                     thread_count: 0,
                 },
-                error: ExtractionError::UnknownError,
+                error: error_type,
                 error_message: error_msg.into_raw(),
+                error_severity: severity,
+                is_recoverable: recoverable,
+                error_details: error_details.into_raw(),
             });
 
             Box::into_raw(result)
@@ -152,6 +210,11 @@ pub extern "C" fn zaplr_free_result(result: *mut ExtractionResult) {
         // Free error message if present
         if !result.error_message.is_null() {
             let _ = CString::from_raw(result.error_message as *mut c_char);
+        }
+
+        // Free error details if present
+        if !result.error_details.is_null() {
+            let _ = CString::from_raw(result.error_details as *mut c_char);
         }
     }
 }

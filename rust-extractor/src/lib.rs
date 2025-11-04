@@ -113,18 +113,23 @@ pub extern "C" fn zaplr_extract_elements(
             print_metrics(&metrics, count, 1);
 
             // Convert to C types
-            // Leak strings to keep them valid for Swift across FFI boundary
+            // FIXED: No longer leaking strings. We convert them to CStrings and
+            // transfer ownership to the caller, who MUST call zaplr_free_result.
             let c_elements: Vec<UIElementC> = elements.into_iter().map(|e| {
-                // Box::leak() converts owned String to 'static &str
-                // This intentionally leaks memory but keeps strings valid
-                let title_str = Box::leak(e.title.into_boxed_str());
-                let role_str = Box::leak(e.role.into_boxed_str());
+                // Convert Rust String to C-compatible string.
+                // unwrap_or_default handles potential interior null bytes, which is robust.
+                let title_cstring = CString::new(e.title).unwrap_or_default();
+                let role_cstring = CString::new(e.role).unwrap_or_default();
+
+                let title_len = title_cstring.as_bytes().len();
+                let role_len = role_cstring.as_bytes().len();
 
                 UIElementC {
-                    title_ptr: title_str.as_ptr(),
-                    title_len: title_str.len(),
-                    role_ptr: role_str.as_ptr(),
-                    role_len: role_str.len(),
+                    // CString::into_raw() transfers ownership of the buffer.
+                    title_ptr: title_cstring.into_raw() as *const u8,
+                    title_len,
+                    role_ptr: role_cstring.into_raw() as *const u8,
+                    role_len,
                     frame_x: e.frame_x,
                     frame_y: e.frame_y,
                     frame_width: e.frame_width,
@@ -198,24 +203,38 @@ pub extern "C" fn zaplr_free_result(result: *mut ExtractionResult) {
         return;
     }
     unsafe {
-        let result = Box::from_raw(result);
+        let result_box = Box::from_raw(result);
 
-        // Free element array
-        // Note: Strings inside elements were leaked with Box::leak() to keep them
-        // valid across FFI boundary. We intentionally do NOT free them here.
-        if !result.elements.is_null() {
-            let _ = Vec::from_raw_parts(result.elements, result.count, result.count);
+        // Free element array and the strings inside each element
+        if !result_box.elements.is_null() {
+            // Re-construct the Vec from the raw parts.
+            let elements = Vec::from_raw_parts(
+                result_box.elements,
+                result_box.count,
+                result_box.count
+            );
+
+            // FIXED: Iterate through the elements to free the CStrings
+            for element in elements.iter() {
+                // Re-take ownership of the CString from the raw pointer and drop it,
+                // freeing the memory.
+                drop(CString::from_raw(element.title_ptr as *mut c_char));
+                drop(CString::from_raw(element.role_ptr as *mut c_char));
+            }
+            // `elements` Vec is dropped here, freeing its memory.
         }
 
         // Free error message if present
-        if !result.error_message.is_null() {
-            let _ = CString::from_raw(result.error_message as *mut c_char);
+        if !result_box.error_message.is_null() {
+            drop(CString::from_raw(result_box.error_message as *mut c_char));
         }
 
         // Free error details if present
-        if !result.error_details.is_null() {
-            let _ = CString::from_raw(result.error_details as *mut c_char);
+        if !result_box.error_details.is_null() {
+            drop(CString::from_raw(result_box.error_details as *mut c_char));
         }
+
+        // result_box is dropped here, freeing the ExtractionResult struct itself.
     }
 }
 

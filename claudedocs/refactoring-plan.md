@@ -104,9 +104,12 @@ High-impact, low-risk improvements that provide immediate benefits.
   - Add: Priority-based ordering, strategy composition
 
 ### 3.3 Repository Pattern
-- [ ] **#15 MEDIUM: Create ElementCache repository** - Structured caching
+- [x] **#15 MEDIUM: Create ElementCache repository** - Structured caching ✅
   - Current: Dictionary-based caching in OverlayWindow
   - Create: `ElementCacheRepository` with expiration, invalidation
+  - **Commit**: 7a7fe6b
+  - **Result**: 80-line repository class with TTL support (5-minute expiration)
+  - **Benefits**: Automatic cache expiration, centralized management, clean API
 
 ### 3.4 Observer Pattern
 - [ ] **#16 LOW: Add extraction progress observers** - Progress reporting
@@ -256,12 +259,16 @@ High-impact, low-risk improvements that provide immediate benefits.
       - Extracted 4 helper methods: handleRescan(), prepareOverlayShow(), showAndActivateWindow(), performAsyncExtraction()
       - Reduced from ~164 → ~40 lines
       - #9 already completed in Phase C1 (extractElementsRecursive moved to ElementTreeTraversal)
-- 📋 **Phase 3**: 0/4 complete
+- 🔄 **Phase 3**: 2/4 complete (Architecture Patterns in progress!)
+  - ✅ #14: ElementFilterStrategy with priority ordering
+  - ✅ #15: ElementCache repository pattern
+  - ⏳ #13: ExtractionCoordinator (next)
+  - ⏳ #16: Observer pattern for progress
 - 📋 **Phase 4**: 0/6 complete
 - 📋 **Phase 5**: 0/8 complete
 - 📋 **Rust Issues**: 0/8 complete
 
-**Overall Progress**: 17/39 issues resolved (44%) - Phase 2.2 complete! 🎉
+**Overall Progress**: 19/39 issues resolved (49%) - Phase 3.3 complete! 🎉
 
 ---
 

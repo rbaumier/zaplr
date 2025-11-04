@@ -256,8 +256,13 @@ High-impact, low-risk improvements that provide immediate benefits.
   - Tests: 48 unit tests passed, 6 doc examples (ignored as they reference private modules)
   - Result: Comprehensive documentation for all public modules with usage examples
 
-- [ ] **#33 LOW: Add input validation** - Validate FFI parameters
-  - Check: Null pointers, invalid dimensions, bounds
+- [x] **#33 LOW: Add input validation** - Validate FFI parameters ✅
+  - Added: PID validation in zaplr_extract_elements (must be positive)
+  - Added: Screen dimension validation in zaplr_label_placer_create (positive, finite)
+  - Added: Label dimension validation in zaplr_label_placer_add (non-negative, finite)
+  - Validation: Null pointer checks, bounds checking, finite float validation
+  - Error handling: Early returns with descriptive error messages
+  - Result: Robust FFI boundary validation preventing undefined behavior (48/48 tests passed)
 
 ### Architecture
 - [ ] **#34 MEDIUM: Implement Builder pattern** - For UIElementC construction
@@ -338,11 +343,12 @@ High-impact, low-risk improvements that provide immediate benefits.
   - ✅ #27: Label placement algorithm optimized with spatial grid (O(n) → O(1))
   - ✅ #28: FFI data copying reduced - eliminated memory leak with CString pattern
   - ✅ #29: Memory pressure handling (skipped - not needed)
-- 📋 **Rust Issues**: 2/8 complete
+- 📋 **Rust Issues**: 3/8 complete
   - ✅ #31: Comprehensive error types with structured error handling
   - ✅ #32: Improved documentation with module-level docs and examples
+  - ✅ #33: Input validation for FFI parameters
 
-**Overall Progress**: 35/39 issues resolved (90%) - Rust Code Quality improvements in progress! ⚡
+**Overall Progress**: 36/39 issues resolved (92%) - Rust Code Quality improvements in progress! ⚡
 
 ---
 

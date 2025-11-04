@@ -4,13 +4,7 @@ import Combine
 import AppKit
 
 class AccessibilityExtractor {
-    private var cache: [String: CachedElements] = [:]
-    private let cacheTimeout: TimeInterval = 5.0
     private var workspaceObserver: NSObjectProtocol?
-
-    // Task 4: AXUIElement cache per PID with 30s TTL
-    private var axElementCache: [Int32: (element: AXUIElement, timestamp: Date)] = [:]
-    private let axCacheTTL: TimeInterval = 30.0  // 30 seconds
 
     // Property extractor for AX attribute access
     private let propertyExtractor = ElementPropertyExtractor()
@@ -18,30 +12,16 @@ class AccessibilityExtractor {
     // Special case handlers for app-specific logic
     private lazy var specialCaseHandlers = SpecialCaseHandlers(propertyExtractor: propertyExtractor)
 
-    struct CachedElements {
-        let elements: [UIElement]
-        let timestamp: Date
-        let windowID: String
-    }
+    // Cache management for AXUIElements and UI elements
+    private let accessibilityCache = AccessibilityCache()
 
     init() {
         setupWorkspaceObserver()
     }
 
-    // Task 4: Get cached AXUIElement or create new one
+    // Get cached AXUIElement or create new one
     private func getCachedAppElement(pid: Int32) -> AXUIElement {
-        // Check cache
-        if let cached = axElementCache[pid],
-           Date().timeIntervalSince(cached.timestamp) < axCacheTTL {
-            debugLog("💾 AXUIElement cache hit for PID \(pid)")
-            return cached.element
-        }
-
-        // Create new
-        let element = AXUIElementCreateApplication(pid)
-        axElementCache[pid] = (element, Date())
-        debugLog("🆕 AXUIElement created for PID \(pid)")
-        return element
+        return accessibilityCache.getCachedAppElement(pid: pid)
     }
 
     private func setupWorkspaceObserver() {
@@ -51,13 +31,7 @@ class AccessibilityExtractor {
             queue: .main
         ) { [weak self] _ in
             self?.invalidateCache()
-
-            // Task 4: Clear old AX cache entries (keep last 5)
-            if let strongSelf = self, strongSelf.axElementCache.count > 5 {
-                let sortedByTime = strongSelf.axElementCache.sorted { $0.value.timestamp > $1.value.timestamp }
-                let keepEntries = sortedByTime.prefix(5).map { ($0.key, $0.value) }
-                strongSelf.axElementCache = Dictionary(uniqueKeysWithValues: keepEntries)
-            }
+            self?.accessibilityCache.cleanupAXCache()
         }
     }
 
@@ -606,8 +580,7 @@ class AccessibilityExtractor {
     }
 
     func invalidateCache() {
-        print("Cache invalidated")
-        cache.removeAll()
+        accessibilityCache.invalidateCache()
     }
 
     deinit {
@@ -828,6 +801,75 @@ class SpecialCaseHandlers {
         }
 
         return elements.isEmpty ? nil : elements
+    }
+}
+
+// MARK: - Accessibility Cache
+
+/// Manages caching of AXUIElements and extracted UI elements
+/// Provides TTL-based cache with automatic cleanup
+class AccessibilityCache {
+    // UI Elements cache with timestamp
+    private var elementsCache: [String: CachedElements] = [:]
+    private let elementsCacheTimeout: TimeInterval = 5.0
+
+    // AXUIElement cache per PID with 30s TTL
+    private var axElementCache: [Int32: (element: AXUIElement, timestamp: Date)] = [:]
+    private let axCacheTTL: TimeInterval = 30.0
+
+    struct CachedElements {
+        let elements: [UIElement]
+        let timestamp: Date
+        let windowID: String
+    }
+
+    // MARK: - AXUIElement Cache
+
+    /// Get cached AXUIElement or create new one
+    func getCachedAppElement(pid: Int32) -> AXUIElement {
+        // Check cache
+        if let cached = axElementCache[pid],
+           Date().timeIntervalSince(cached.timestamp) < axCacheTTL {
+            debugLog("💾 AXUIElement cache hit for PID \(pid)")
+            return cached.element
+        }
+
+        // Create new
+        let element = AXUIElementCreateApplication(pid)
+        axElementCache[pid] = (element, Date())
+        debugLog("🆕 AXUIElement created for PID \(pid)")
+        return element
+    }
+
+    /// Clear old AX cache entries (keep last 5)
+    func cleanupAXCache() {
+        if axElementCache.count > 5 {
+            let sortedByTime = axElementCache.sorted { $0.value.timestamp > $1.value.timestamp }
+            let keepEntries = sortedByTime.prefix(5).map { ($0.key, $0.value) }
+            axElementCache = Dictionary(uniqueKeysWithValues: keepEntries)
+        }
+    }
+
+    // MARK: - UI Elements Cache
+
+    /// Invalidate all cached elements
+    func invalidateCache() {
+        debugLog("Cache invalidated")
+        elementsCache.removeAll()
+    }
+
+    /// Get cached UI elements if valid
+    func getCachedElements(key: String) -> CachedElements? {
+        guard let cached = elementsCache[key],
+              Date().timeIntervalSince(cached.timestamp) < elementsCacheTimeout else {
+            return nil
+        }
+        return cached
+    }
+
+    /// Store UI elements in cache
+    func setCachedElements(key: String, elements: CachedElements) {
+        elementsCache[key] = elements
     }
 }
 

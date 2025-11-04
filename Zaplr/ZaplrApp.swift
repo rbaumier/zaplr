@@ -182,6 +182,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     let hotkeyManager = HotkeyManager()
     let overlayController = OverlayWindowController()
 
+    // Services
+    private let clickHandler = ClickHandler()
+    private let keyboardRouter = KeyboardEventRouter()
+
     // License state
     var licenseStatus: LicenseStatus = .trialActive(daysRemaining: 15)
     var showLicenseWindow = false
@@ -273,6 +277,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             self?.openPreferences()
         }
 
+        // Setup keyboard router
+        keyboardRouter.overlayController = overlayController
+
         // PRE-WARM: Create overlay window immediately (hidden)
         overlayController.prewarmWindow()
         debugLog("✅ Overlay window pre-warmed")
@@ -348,10 +355,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func clickElement(_ element: UIElement, clickType: ClickType, keepOpen: Bool) {
-        debugLog("🖱️ clickElement() called")
-        debugLog("   Element: '\(element.title)' role: \(element.role)")
-        debugLog("   clickType: \(clickType)")
-        debugLog("   keepOpen: \(keepOpen)")
+        let targetBeforeClick = overlayController.currentTargetApp
 
         // Log element selection
         let clickTypeString: String
@@ -362,235 +366,20 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
         EventLogger.shared.log(.elementSelected(title: element.title, clickType: clickTypeString, frame: element.frame))
 
-        // Capture current target app BEFORE clicking
-        let targetBeforeClick = overlayController.currentTargetApp
-        debugLog("   Target before click: \(targetBeforeClick?.bundleIdentifier ?? "nil")")
-
-        // Activate target app FIRST so it receives the click
-        if let targetApp = targetBeforeClick {
-            targetApp.activate(options: .activateIgnoringOtherApps)
-            debugLog("   ✅ Activated target app: \(targetApp.bundleIdentifier ?? "unknown")")
-        }
-
-        // Use stored frame for click position (works for both Finder and Rust elements)
-        let clickPoint = CGPoint(
-            x: element.frame.origin.x + element.frame.width / 2,
-            y: element.frame.origin.y + element.frame.height / 2
-        )
-        debugLog("   Clicking at center: \(clickPoint)")
-
-        // Always use mouse simulation for consistent behavior
-        // AXPress doesn't work reliably for web links and toggle buttons
-        debugLog("   Using mouse simulation for consistent click behavior")
-
-        // Use mouse click simulation (works for all cases)
-        switch clickType {
-        case .normal:
-            // Only Finder needs double-click for files/folders
-            let isFinder = targetBeforeClick?.bundleIdentifier == Constants.finderBundleID
-            let needsDoubleClick = isFinder
-
-            if needsDoubleClick {
-                debugLog("   Simulating double-click for Finder")
-
-                // Simulate double-click (Finder needs double-click for files/folders)
-                let event = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: clickPoint, mouseButton: .left)
-                event?.setIntegerValueField(.mouseEventClickState, value: 1)
-                event?.flags = .init() // Clear any modifier flags
-
-                // First click
-                event?.post(tap: .cghidEventTap)
-                event?.type = .leftMouseUp
-                event?.post(tap: .cghidEventTap)
-
-                // Second click
-                event?.setIntegerValueField(.mouseEventClickState, value: 2)
-                event?.type = .leftMouseDown
-                event?.post(tap: .cghidEventTap)
-                event?.type = .leftMouseUp
-                event?.post(tap: .cghidEventTap)
-
-                debugLog("   Double-click sent")
-            } else {
-                debugLog("   Simulating single-click")
-
-                // Simulate single-click (for browsers, apps, web links, etc.)
-                let event = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: clickPoint, mouseButton: .left)
-                event?.setIntegerValueField(.mouseEventClickState, value: 1)
-                event?.flags = .init() // Clear any modifier flags
-
-                // Single click
-                event?.post(tap: .cghidEventTap)
-                event?.type = .leftMouseUp
-                event?.post(tap: .cghidEventTap)
-
-                debugLog("   Single-click sent")
-            }
-
-        case .cmdClick:
-            debugLog("   Simulating Cmd+click")
-
-            // Simulate Cmd+click (open in new tab/window)
-            let event = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: clickPoint, mouseButton: .left)
-            event?.setIntegerValueField(.mouseEventClickState, value: 1)
-            event?.flags = .maskCommand // Set Cmd modifier flag
-
-            // Click down
-            event?.post(tap: .cghidEventTap)
-            event?.type = .leftMouseUp
-            event?.post(tap: .cghidEventTap)
-
-            debugLog("   Cmd+click sent")
-
-        case .rightClick:
-            debugLog("   Simulating right-click")
-
-            // Simulate right-click (context menu)
-            let event = CGEvent(mouseEventSource: nil, mouseType: .rightMouseDown, mouseCursorPosition: clickPoint, mouseButton: .right)
-            event?.setIntegerValueField(.mouseEventClickState, value: 1)
-            event?.flags = .init() // Clear any modifier flags
-
-            // Right click down
-            event?.post(tap: .cghidEventTap)
-            event?.type = .rightMouseUp
-            event?.post(tap: .cghidEventTap)
-
-            debugLog("   Right-click sent")
-        }
+        // Delegate to click handler
+        clickHandler.clickElement(element, clickType: clickType, targetApp: targetBeforeClick)
 
         // Re-store the target app
-        self.overlayController.currentTargetApp = targetBeforeClick
-        debugLog("   Target restored after click: \(self.overlayController.currentTargetApp?.bundleIdentifier ?? "nil")")
+        overlayController.currentTargetApp = targetBeforeClick
 
         // Close overlay unless keepOpen is true
         if !keepOpen {
-            self.overlayController.hide()
+            overlayController.hide()
         }
     }
 
     private func handleKeyEvent(_ event: NSEvent) -> NSEvent? {
-        // Escape key - always close overlay if window is visible
-        // (Special case: works even if preferences are open)
-        if event.keyCode == 53 {
-            if overlayController.isVisible {
-                if TestingEnvironment.shared.isTestMode {
-                    ActionLogger.shared.log("key_pressed", context: ["key": "escape"])
-                }
-                overlayController.hide()
-                return nil
-            }
-            return event
-        }
-
-        // Use centralized decision logic for all other shortcuts
-        guard KeyboardEventManager.shared.shouldInterceptShortcuts(context: "ZaplrApp") else {
-            return event
-        }
-
-        // Cmd+Alt+Ctrl+Shift+R - rescan (only when overlay visible)
-        if event.keyCode == 15 && // R key
-           event.modifierFlags.contains(.command) &&
-           event.modifierFlags.contains(.option) &&
-           event.modifierFlags.contains(.control) &&
-           event.modifierFlags.contains(.shift) {
-            debugLog("🔄 Rescan hotkey pressed (Cmd+Alt+Ctrl+Shift+R)")
-            overlayController.rescan()
-            return nil
-        }
-
-        // Only handle other keys if overlay has results
-        guard overlayController.results.count > 0 else { return event }
-
-        // Arrow keys - spatial navigation
-        if event.keyCode == 125 { // Down arrow
-            if TestingEnvironment.shared.isTestMode {
-                ActionLogger.shared.log("key_pressed", context: ["key": "arrow_down"])
-            }
-            let fromIndex = overlayController.selectedIndex
-            overlayController.moveSelectionSpatial(direction: .down)
-            let toIndex = overlayController.selectedIndex
-            if fromIndex != toIndex {
-                EventLogger.shared.log(.spatialNavigation(direction: "down", fromIndex: fromIndex, toIndex: toIndex))
-                if TestingEnvironment.shared.isTestMode && toIndex < overlayController.results.count {
-                    let selectedElement = overlayController.results[toIndex].element
-                    ActionLogger.shared.log("element_selected", context: [
-                        "index": String(toIndex),
-                        "text": selectedElement.title ?? "no-title"
-                    ])
-                }
-            }
-            return nil
-        } else if event.keyCode == 126 { // Up arrow
-            if TestingEnvironment.shared.isTestMode {
-                ActionLogger.shared.log("key_pressed", context: ["key": "arrow_up"])
-            }
-            let fromIndex = overlayController.selectedIndex
-            overlayController.moveSelectionSpatial(direction: .up)
-            let toIndex = overlayController.selectedIndex
-            if fromIndex != toIndex {
-                EventLogger.shared.log(.spatialNavigation(direction: "up", fromIndex: fromIndex, toIndex: toIndex))
-                if TestingEnvironment.shared.isTestMode && toIndex < overlayController.results.count {
-                    let selectedElement = overlayController.results[toIndex].element
-                    ActionLogger.shared.log("element_selected", context: [
-                        "index": String(toIndex),
-                        "text": selectedElement.title ?? "no-title"
-                    ])
-                }
-            }
-            return nil
-        } else if event.keyCode == 123 { // Left arrow
-            let fromIndex = overlayController.selectedIndex
-            overlayController.moveSelectionSpatial(direction: .left)
-            let toIndex = overlayController.selectedIndex
-            if fromIndex != toIndex {
-                EventLogger.shared.log(.spatialNavigation(direction: "left", fromIndex: fromIndex, toIndex: toIndex))
-            }
-            return nil
-        } else if event.keyCode == 124 { // Right arrow
-            let fromIndex = overlayController.selectedIndex
-            overlayController.moveSelectionSpatial(direction: .right)
-            let toIndex = overlayController.selectedIndex
-            if fromIndex != toIndex {
-                EventLogger.shared.log(.spatialNavigation(direction: "right", fromIndex: fromIndex, toIndex: toIndex))
-            }
-            return nil
-        }
-
-        // Note: Return key (with/without modifiers) is now handled by FocusableTextField
-        // in SearchView.swift via the onSubmitWithModifiers callback
-
-        // Cmd+1 through Cmd+9 shortcuts for quick selection
-        if event.modifierFlags.contains(.command) {
-            debugLog("🔑 ZaplrApp: Cmd shortcut keyCode=\(event.keyCode)")
-
-            // Only handle Cmd+1 through Cmd+9 (number keys)
-            let numberKeyMap: [UInt16: Int] = [
-                18: 0, 19: 1, 20: 2, 21: 3, 23: 4,
-                22: 5, 26: 6, 28: 7, 25: 8
-            ]
-
-            if let numberIndex = numberKeyMap[event.keyCode] {
-                // Apply context-aware shortcut start index
-                let targetIndex = overlayController.shortcutStartIndex + numberIndex
-
-                debugLog("🔢 Number shortcut: cmd+\(numberIndex + 1) → index \(targetIndex) (start: \(overlayController.shortcutStartIndex))")
-
-                guard targetIndex < overlayController.results.count else {
-                    debugLog("   ⚠️ Index out of bounds (\(targetIndex) >= \(overlayController.results.count))")
-                    return nil
-                }
-
-                let result = overlayController.results[targetIndex]
-                let keepOpen = event.modifierFlags.contains(.shift)
-                overlayController.onElementSelected?(result.element, .normal, keepOpen)
-                return nil
-            }
-
-            // All other CMD shortcuts: let SearchView handle them
-            return event
-        }
-
-        return event
+        return keyboardRouter.handleKeyEvent(event)
     }
 
     // MARK: - License Window Management

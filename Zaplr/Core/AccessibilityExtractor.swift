@@ -3,6 +3,61 @@ import ApplicationServices
 import Combine
 import AppKit
 
+// MARK: - Extraction Coordinator
+
+/// Result of filtered extraction
+struct FilteredExtractionResult {
+    let elements: [UIElement]
+    let startIndex: Int
+    let context: FilterContext
+    let originalCount: Int
+}
+
+/// Coordinates the extraction pipeline: extraction → filtering
+/// Eliminates direct coupling between OverlayWindow and extraction/filtering components
+class ExtractionCoordinator {
+    private let extractor: AccessibilityExtractor
+    private let filterEngine: ElementFilterEngine
+
+    init(extractor: AccessibilityExtractor, filterEngine: ElementFilterEngine) {
+        self.extractor = extractor
+        self.filterEngine = filterEngine
+    }
+
+    /// Extract and filter elements for a target app
+    func extractAndFilter(targetApp: NSRunningApplication?, timeout: TimeInterval = 5.0) async -> Result<FilteredExtractionResult, AccessibilityError> {
+        // Extract elements
+        let result = await extractor.extractElements(targetApp: targetApp, timeout: timeout)
+
+        switch result {
+        case .success(let (elements, context)):
+            // Apply context-aware filtering
+            let (filteredElements, startIndex) = filterEngine.filter(elements, context: context)
+
+            debugLog("🔄 Extraction complete: \(elements.count) elements → \(filteredElements.count) after filtering")
+            debugLog("   Context: bundle=\(context.bundleIdentifier ?? "nil"), url=\(context.url ?? "nil")")
+            debugLog("   Shortcut start index: \(startIndex)")
+
+            return .success(FilteredExtractionResult(
+                elements: filteredElements,
+                startIndex: startIndex,
+                context: context,
+                originalCount: elements.count
+            ))
+
+        case .failure(let error):
+            return .failure(error)
+        }
+    }
+
+    /// Invalidate extraction cache
+    func invalidateCache() {
+        extractor.invalidateCache()
+    }
+}
+
+// MARK: - Accessibility Extractor
+
 class AccessibilityExtractor {
     private var workspaceObserver: NSObjectProtocol?
 

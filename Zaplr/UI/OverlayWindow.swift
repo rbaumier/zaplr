@@ -125,7 +125,8 @@ class OverlayWindowController: NSObject, ObservableObject {
     @Published var isVisible: Bool = false
     @Published var isLoading: Bool = false
 
-    private let extractor = AccessibilityExtractor()
+    // Extraction pipeline coordinator
+    private let coordinator: ExtractionCoordinator
     private let matcher = FuzzyMatcher()
     private var allElements: [UIElement] = []
     private lazy var highlightRenderer: HighlightRenderer = {
@@ -137,14 +138,17 @@ class OverlayWindowController: NSObject, ObservableObject {
     // Element cache repository with TTL support
     private let cacheRepository = ElementCacheRepository()
 
-    // Context-aware filtering
-    private let filterEngine = ElementFilterEngine()
     internal var shortcutStartIndex: Int = 0  // Internal for ZaplrApp access
 
     var onElementSelected: ((UIElement, ClickType, Bool) -> Void)?
     var onPreferencesRequested: (() -> Void)?
 
     override init() {
+        // Initialize coordinator with extractor and filter engine
+        let extractor = AccessibilityExtractor()
+        let filterEngine = ElementFilterEngine()
+        self.coordinator = ExtractionCoordinator(extractor: extractor, filterEngine: filterEngine)
+
         super.init()
 
         // React to search query changes
@@ -350,7 +354,7 @@ class OverlayWindowController: NSObject, ObservableObject {
         results = []
 
         // Force a fresh extraction (bypass cache)
-        extractor.invalidateCache()
+        coordinator.invalidateCache()
 
         // Use stored target app - DON'T recapture frontmost (that's Zaplr now!)
         let targetForRescan = currentTargetApp ?? targetApp
@@ -361,23 +365,18 @@ class OverlayWindowController: NSObject, ObservableObject {
             debugLog("🎯 Rescanning app: \(targetForRescan?.bundleIdentifier ?? "unknown")")
         }
 
-        // Extract elements
+        // Extract and filter elements using coordinator
         Task {
-            let result = await extractor.extractElements(targetApp: targetForRescan)
+            let result = await coordinator.extractAndFilter(targetApp: targetForRescan)
 
             await MainActor.run {
                 switch result {
-                case .success(let (elements, context)):
+                case .success(let filtered):
                     self.currentError = nil
-
-                    // Apply context-aware filtering
-                    let (filteredElements, startIndex) = self.filterEngine.filter(elements, context: context)
-                    self.allElements = filteredElements
-                    self.shortcutStartIndex = startIndex
-
-                    debugLog("🔄 Rescanned: \(elements.count) elements -> \(filteredElements.count) after filtering from \(targetForRescan?.bundleIdentifier ?? "unknown")")
-                    debugLog("   Shortcut start index: \(startIndex)")
+                    self.allElements = filtered.elements
+                    self.shortcutStartIndex = filtered.startIndex
                     self.updateResults()
+
                 case .failure(let error):
                     self.currentError = error
                 }
@@ -443,7 +442,7 @@ class OverlayWindowController: NSObject, ObservableObject {
             Task.detached(priority: .userInitiated) { [weak self] in
                 guard let self = self else { return }
                 PerformanceProfiler.shared.start("5_extraction_async")
-                let result = await self.extractor.extractElements(targetApp: targetApp)
+                let result = await self.coordinator.extractAndFilter(targetApp: targetApp)
                 PerformanceProfiler.shared.end("5_extraction_async")
 
                 PerformanceProfiler.shared.start("6_ui_update")
@@ -451,22 +450,15 @@ class OverlayWindowController: NSObject, ObservableObject {
                     // No need to set isLoading = false since we never set it to true
 
                     switch result {
-                    case .success(let (elements, context)):
+                    case .success(let filtered):
                         self.currentError = nil
-
-                        // Apply context-aware filtering
-                        let (filteredElements, startIndex) = self.filterEngine.filter(elements, context: context)
-                        self.allElements = filteredElements
-                        self.shortcutStartIndex = startIndex
-
-                        print("Extracted \(elements.count) elements -> \(filteredElements.count) after filtering")
-                        debugLog("   Context: bundle=\(context.bundleIdentifier ?? "nil"), url=\(context.url ?? "nil")")
-                        debugLog("   Shortcut start index: \(startIndex)")
+                        self.allElements = filtered.elements
+                        self.shortcutStartIndex = filtered.startIndex
                         self.updateResults()
 
                         // Log overlay shown event with target app and element count
                         let targetBundleID = self.currentTargetApp?.bundleIdentifier ?? "unknown"
-                        EventLogger.shared.log(.overlayShown(targetApp: targetBundleID, elementsCount: filteredElements.count))
+                        EventLogger.shared.log(.overlayShown(targetApp: targetBundleID, elementsCount: filtered.elements.count))
 
                     case .failure(let error):
                         self.currentError = error
@@ -783,7 +775,7 @@ class OverlayWindowController: NSObject, ObservableObject {
         isLoading = true
 
         // Force a fresh extraction (bypass cache)
-        extractor.invalidateCache()
+        coordinator.invalidateCache()
 
         // Use stored target app
         let targetForRescan = currentTargetApp
@@ -796,24 +788,18 @@ class OverlayWindowController: NSObject, ObservableObject {
 
         debugLog("🎯 Rescanning app: \(targetForRescan?.bundleIdentifier ?? "unknown")")
 
-        // Extract elements
+        // Extract and filter elements using coordinator
         Task {
-            let result = await extractor.extractElements(targetApp: targetForRescan)
+            let result = await coordinator.extractAndFilter(targetApp: targetForRescan)
 
             await MainActor.run {
                 isLoading = false
 
                 switch result {
-                case .success(let (elements, context)):
+                case .success(let filtered):
                     self.currentError = nil
-
-                    // Apply context-aware filtering
-                    let (filteredElements, startIndex) = self.filterEngine.filter(elements, context: context)
-                    self.allElements = filteredElements
-                    self.shortcutStartIndex = startIndex
-
-                    debugLog("🔄 Rescanned: \(elements.count) elements -> \(filteredElements.count) after filtering from \(targetForRescan?.bundleIdentifier ?? "unknown")")
-                    debugLog("   Shortcut start index: \(startIndex)")
+                    self.allElements = filtered.elements
+                    self.shortcutStartIndex = filtered.startIndex
 
                     // Restore search query and update results
                     self.searchQuery = savedQuery

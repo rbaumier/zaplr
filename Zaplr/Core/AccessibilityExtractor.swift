@@ -1019,8 +1019,160 @@ class ElementTreeTraversal {
     }
 }
 
+// MARK: - Error Types
+
+/// Comprehensive error type system for Zaplr
 enum AccessibilityError: Error {
+    // Accessibility-specific errors
     case permissionDenied
     case noFocusedApp
     case extractionTimeout
+    case invalidElement(reason: String)
+    case attributeAccessFailed(attribute: String, element: String)
+
+    // System errors
+    case systemError(underlying: Error)
+    case memoryPressure(availableMemory: UInt64)
+
+    // Application errors
+    case targetAppNotRunning(bundleID: String)
+    case targetAppTerminated(bundleID: String)
+
+    // Cache errors
+    case cacheExpired
+    case cacheCorrupted
+
+    /// User-friendly error message
+    var localizedDescription: String {
+        switch self {
+        case .permissionDenied:
+            return "Accessibility permission denied. Please grant Zaplr permission in System Preferences > Privacy & Security > Accessibility."
+        case .noFocusedApp:
+            return "No focused application detected. Please activate an application window and try again."
+        case .extractionTimeout:
+            return "Element extraction timed out. The target application may be unresponsive."
+        case .invalidElement(let reason):
+            return "Invalid accessibility element: \(reason)"
+        case .attributeAccessFailed(let attribute, let element):
+            return "Failed to access '\(attribute)' attribute on element '\(element)'"
+        case .systemError(let underlying):
+            return "System error: \(underlying.localizedDescription)"
+        case .memoryPressure(let available):
+            return "Memory pressure detected. Available: \(available / 1_000_000)MB"
+        case .targetAppNotRunning(let bundleID):
+            return "Target application '\(bundleID)' is not running"
+        case .targetAppTerminated(let bundleID):
+            return "Target application '\(bundleID)' was terminated during extraction"
+        case .cacheExpired:
+            return "Cached data expired. Performing fresh extraction."
+        case .cacheCorrupted:
+            return "Cache data corrupted. Clearing cache and retrying."
+        }
+    }
+
+    /// Recovery suggestion for the error
+    var recoverySuggestion: String? {
+        switch self {
+        case .permissionDenied:
+            return "Open System Preferences, navigate to Privacy & Security > Accessibility, and enable Zaplr."
+        case .noFocusedApp:
+            return "Click on an application window to focus it, then press the Zaplr hotkey again."
+        case .extractionTimeout:
+            return "Try closing heavy applications or restarting the target application."
+        case .invalidElement:
+            return "This is likely a temporary issue. Try rescanning with Cmd+R."
+        case .attributeAccessFailed:
+            return "The target application may not fully support accessibility features."
+        case .systemError:
+            return "Try restarting Zaplr. If the problem persists, restart your Mac."
+        case .memoryPressure:
+            return "Close unused applications to free up memory."
+        case .targetAppNotRunning:
+            return "Launch the target application and try again."
+        case .targetAppTerminated:
+            return "Relaunch the target application."
+        case .cacheExpired, .cacheCorrupted:
+            return nil // No action needed, automatic recovery
+        }
+    }
+
+    /// Whether this error is recoverable
+    var isRecoverable: Bool {
+        switch self {
+        case .permissionDenied, .systemError:
+            return false
+        case .noFocusedApp, .extractionTimeout, .invalidElement, .attributeAccessFailed,
+             .memoryPressure, .targetAppNotRunning, .targetAppTerminated, .cacheExpired, .cacheCorrupted:
+            return true
+        }
+    }
+
+    /// Severity level for logging and monitoring
+    var severity: ErrorSeverity {
+        switch self {
+        case .permissionDenied, .systemError:
+            return .critical
+        case .targetAppTerminated, .memoryPressure:
+            return .high
+        case .noFocusedApp, .extractionTimeout, .targetAppNotRunning:
+            return .medium
+        case .invalidElement, .attributeAccessFailed, .cacheExpired, .cacheCorrupted:
+            return .low
+        }
+    }
+}
+
+/// Error severity levels
+enum ErrorSeverity: Int, Comparable {
+    case low = 0
+    case medium = 1
+    case high = 2
+    case critical = 3
+
+    static func < (lhs: ErrorSeverity, rhs: ErrorSeverity) -> Bool {
+        return lhs.rawValue < rhs.rawValue
+    }
+}
+
+// MARK: - Equatable Conformance
+
+extension AccessibilityError: Equatable {
+    static func == (lhs: AccessibilityError, rhs: AccessibilityError) -> Bool {
+        switch (lhs, rhs) {
+        // Simple cases without associated values
+        case (.permissionDenied, .permissionDenied),
+             (.noFocusedApp, .noFocusedApp),
+             (.extractionTimeout, .extractionTimeout),
+             (.cacheExpired, .cacheExpired),
+             (.cacheCorrupted, .cacheCorrupted):
+            return true
+
+        // Cases with single String associated value
+        case (.invalidElement(let lReason), .invalidElement(let rReason)):
+            return lReason == rReason
+
+        // Cases with two String associated values
+        case (.attributeAccessFailed(let lAttr, let lElem), .attributeAccessFailed(let rAttr, let rElem)):
+            return lAttr == rAttr && lElem == rElem
+
+        // Cases with UInt64 associated value
+        case (.memoryPressure(let lMem), .memoryPressure(let rMem)):
+            return lMem == rMem
+
+        // Cases with String bundleID associated value
+        case (.targetAppNotRunning(let lID), .targetAppNotRunning(let rID)):
+            return lID == rID
+        case (.targetAppTerminated(let lID), .targetAppTerminated(let rID)):
+            return lID == rID
+
+        // System error cases - can't compare underlying Error types
+        // Consider two systemErrors equal only if both exist (not comparing content)
+        case (.systemError, .systemError):
+            return false // Conservative: treat as unequal since we can't compare underlying errors
+
+        // All other combinations are not equal
+        default:
+            return false
+        }
+    }
 }

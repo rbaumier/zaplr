@@ -50,6 +50,18 @@ struct ErrorView: View {
             return "app.dashed"
         case .extractionTimeout:
             return "clock.badge.exclamationmark"
+        case .invalidElement:
+            return "exclamationmark.triangle"
+        case .attributeAccessFailed:
+            return "xmark.circle"
+        case .systemError:
+            return "exclamationmark.octagon"
+        case .memoryPressure:
+            return "memorychip"
+        case .targetAppNotRunning, .targetAppTerminated:
+            return "app.dashed"
+        case .cacheExpired, .cacheCorrupted:
+            return "arrow.clockwise"
         }
     }
 
@@ -61,17 +73,27 @@ struct ErrorView: View {
             return "No Application Focused"
         case .extractionTimeout:
             return "Extraction Timeout"
+        case .invalidElement:
+            return "Invalid Element"
+        case .attributeAccessFailed:
+            return "Attribute Access Failed"
+        case .systemError:
+            return "System Error"
+        case .memoryPressure:
+            return "Memory Pressure"
+        case .targetAppNotRunning:
+            return "Application Not Running"
+        case .targetAppTerminated:
+            return "Application Terminated"
+        case .cacheExpired:
+            return "Cache Expired"
+        case .cacheCorrupted:
+            return "Cache Corrupted"
         }
     }
 
     private var errorMessage: String {
-        switch error {
-        case .permissionDenied:
-            return "Zaplr needs accessibility access to detect UI elements. Please grant permission in System Preferences > Privacy & Security > Accessibility."
-        case .noFocusedApp:
-            return "No application window is currently focused. Please focus an application window and try again."
-        case .extractionTimeout:
-            return "The application took too long to respond. The window may be too complex or the app doesn't support accessibility."
-        }
+        // Use the localized description from the error itself
+        return error.localizedDescription
     }
 }

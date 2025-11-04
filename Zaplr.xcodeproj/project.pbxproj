@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		9347BB85E76F4961A0D41E70 /* ElementFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20BB748863D46C6B47BA433 /* ElementFilter.swift */; };
 		58D0FF7623DE4D249C4565F5 /* KeyboardEventManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD8FE86A05874A5997296C59 /* KeyboardEventManager.swift */; };
 	D26EE4A4B1A4447D9DAA4912 /* OverlayDisplayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF515D4F881949DF866FB539 /* OverlayDisplayTests.swift */; };
 		4F547365FF4943E7B02D5DAB /* GeneralPreferencesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FDC230CC0AC4A24AA790E2B /* GeneralPreferencesView.swift */; };
@@ -70,6 +71,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		B20BB748863D46C6B47BA433 /* ElementFilter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ElementFilter.swift; sourceTree = "<group>"; };
 		AF515D4F881949DF866FB539 /* OverlayDisplayTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverlayDisplayTests.swift; sourceTree = "<group>"; };
 		FD8FE86A05874A5997296C59 /* KeyboardEventManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardEventManager.swift; sourceTree = "<group>"; };
 		5FDC230CC0AC4A24AA790E2B /* GeneralPreferencesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeneralPreferencesView.swift; sourceTree = "<group>"; };
@@ -178,6 +180,7 @@
 				7EAF8E229388568B2B4519E7 /* HotkeyManager.swift */,
 				FD8FE86A05874A5997296C59 /* KeyboardEventManager.swift */,
 				D59B21768C825F07F918553C /* AccessibilityExtractor.swift */,
+				B20BB748863D46C6B47BA433 /* ElementFilter.swift */,
 				6DAB9A20FBA6F02CA1690B25 /* UIElement.swift */,
 				E1000016000000000000001 /* FuzzyMatcher.swift */,
 				8E7D6A5B4C3A2D1E0F8C7B9F /* SpatialNavigation.swift */,
@@ -352,6 +355,7 @@
 				5AF3F4252B2EA05E3F5A75F5 /* HotkeyManager.swift in Sources */,
 				58D0FF7623DE4D249C4565F5 /* KeyboardEventManager.swift in Sources */,
 				A949F44A4CACCD819C4DDB29 /* AccessibilityExtractor.swift in Sources */,
+				9347BB85E76F4961A0D41E70 /* ElementFilter.swift in Sources */,
 				E24B472BA2026CE2CDF4D694 /* UIElement.swift in Sources */,
 				E1000001000000000000001 /* ZaplrApp.swift in Sources */,
 				E1000015000000000000001 /* FuzzyMatcher.swift in Sources */,

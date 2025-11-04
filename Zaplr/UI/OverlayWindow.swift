@@ -59,6 +59,10 @@ class OverlayWindowController: NSObject, ObservableObject {
     private var parentRoleCache: [Int: String?] = [:]  // elementPtr → parent role
     private var lastTargetAppBundleID: String? = nil
 
+    // Context-aware filtering
+    private let filterEngine = ElementFilterEngine()
+    internal var shortcutStartIndex: Int = 0  // Internal for ZaplrApp access
+
     var onElementSelected: ((UIElement, ClickType, Bool) -> Void)?
     var onPreferencesRequested: (() -> Void)?
 
@@ -152,10 +156,16 @@ class OverlayWindowController: NSObject, ObservableObject {
                     // Results will update when extraction completes
 
                     switch result {
-                    case .success(let elements):
+                    case .success(let (elements, context)):
                         self.currentError = nil
-                        self.allElements = elements
-                        debugLog("🔄 Rescanned: \(elements.count) elements found from \(targetForRescan?.bundleIdentifier ?? "unknown")")
+
+                        // Apply context-aware filtering
+                        let (filteredElements, startIndex) = self.filterEngine.filter(elements, context: context)
+                        self.allElements = filteredElements
+                        self.shortcutStartIndex = startIndex
+
+                        debugLog("🔄 Rescanned: \(elements.count) elements -> \(filteredElements.count) after filtering from \(targetForRescan?.bundleIdentifier ?? "unknown")")
+                        debugLog("   Shortcut start index: \(startIndex)")
                         self.updateResults()
                     case .failure(let error):
                         self.currentError = error
@@ -224,15 +234,22 @@ class OverlayWindowController: NSObject, ObservableObject {
                     // No need to set isLoading = false since we never set it to true
 
                     switch result {
-                    case .success(let elements):
+                    case .success(let (elements, context)):
                         self.currentError = nil
-                        self.allElements = elements
-                        print("Extracted \(elements.count) elements")
+
+                        // Apply context-aware filtering
+                        let (filteredElements, startIndex) = self.filterEngine.filter(elements, context: context)
+                        self.allElements = filteredElements
+                        self.shortcutStartIndex = startIndex
+
+                        print("Extracted \(elements.count) elements -> \(filteredElements.count) after filtering")
+                        debugLog("   Context: bundle=\(context.bundleIdentifier ?? "nil"), url=\(context.url ?? "nil")")
+                        debugLog("   Shortcut start index: \(startIndex)")
                         self.updateResults()
 
                         // Log overlay shown event with target app and element count
                         let targetBundleID = self.currentTargetApp?.bundleIdentifier ?? "unknown"
-                        EventLogger.shared.log(.overlayShown(targetApp: targetBundleID, elementsCount: elements.count))
+                        EventLogger.shared.log(.overlayShown(targetApp: targetBundleID, elementsCount: filteredElements.count))
 
                     case .failure(let error):
                         self.currentError = error
@@ -695,10 +712,16 @@ class OverlayWindowController: NSObject, ObservableObject {
                 isLoading = false
 
                 switch result {
-                case .success(let elements):
+                case .success(let (elements, context)):
                     self.currentError = nil
-                    self.allElements = elements
-                    debugLog("🔄 Rescanned: \(elements.count) elements found from \(targetForRescan?.bundleIdentifier ?? "unknown")")
+
+                    // Apply context-aware filtering
+                    let (filteredElements, startIndex) = self.filterEngine.filter(elements, context: context)
+                    self.allElements = filteredElements
+                    self.shortcutStartIndex = startIndex
+
+                    debugLog("🔄 Rescanned: \(elements.count) elements -> \(filteredElements.count) after filtering from \(targetForRescan?.bundleIdentifier ?? "unknown")")
+                    debugLog("   Shortcut start index: \(startIndex)")
 
                     // Restore search query and update results
                     self.searchQuery = savedQuery

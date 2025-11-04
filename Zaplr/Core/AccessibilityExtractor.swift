@@ -76,7 +76,7 @@ class AccessibilityExtractor {
         return AXIsProcessTrusted()
     }
 
-    func extractElements(targetApp: NSRunningApplication? = nil, timeout: TimeInterval = 5.0) async -> Result<[UIElement], AccessibilityError> {
+    func extractElements(targetApp: NSRunningApplication? = nil, timeout: TimeInterval = 5.0) async -> Result<(elements: [UIElement], context: FilterContext), AccessibilityError> {
         PerformanceProfiler.shared.start("5a_permission_check")
         guard checkAccessibilityPermission() else {
             EventLogger.shared.log(.extractionFailed(error: "Permission denied"))
@@ -94,6 +94,24 @@ class AccessibilityExtractor {
         let pid = focusedApp.processIdentifier
         let windowID = "\(pid)-\(focusedApp.bundleIdentifier ?? "unknown")"
         PerformanceProfiler.shared.end("5b_app_resolution")
+
+        // Extract URL for browser apps (needed for URL-specific filtering)
+        var currentURL: String? = nil
+        if let bundleID = focusedApp.bundleIdentifier {
+            let browserBundleIDs = [
+                "com.apple.Safari",
+                "com.google.Chrome",
+                "com.microsoft.edgemac",
+                "org.mozilla.firefox",
+                "com.brave.Browser",
+                "com.vivaldi.Vivaldi",
+                "company.thebrowser.Browser"
+            ]
+            if browserBundleIDs.contains(bundleID) {
+                currentURL = extractBrowserURL(from: getCachedAppElement(pid: pid))
+                debugLog("🌐 Browser URL detected: \(currentURL ?? "unknown")")
+            }
+        }
 
         // Debug: write to custom log file (imported from ZaplrApp.swift)
         let logPath = "/tmp/zaplr-debug.log"
@@ -123,7 +141,14 @@ class AccessibilityExtractor {
            Date().timeIntervalSince(cached.timestamp) < cacheTimeout {
             print("Cache hit for window: \(windowID)")
             PerformanceProfiler.shared.end("5c_cache_lookup")
-            return .success(cached.elements)
+
+            // Create FilterContext for cached elements
+            let filterContext = FilterContext(
+                app: focusedApp,
+                url: currentURL,
+                windowTitle: nil
+            )
+            return .success((elements: cached.elements, context: filterContext))
         }
 
         print("Cache miss - extracting elements for window: \(windowID)")
@@ -268,7 +293,14 @@ class AccessibilityExtractor {
         }
         debugLog("========================")
 
-        return .success(elements)
+        // Create FilterContext for filtering strategies
+        let filterContext = FilterContext(
+            app: focusedApp,
+            url: currentURL,
+            windowTitle: nil  // Can be added later if needed
+        )
+
+        return .success((elements: elements, context: filterContext))
     }
 
     private func deduplicateElements(_ elements: [UIElement]) -> [UIElement] {
@@ -696,6 +728,53 @@ class AccessibilityExtractor {
         if let observer = workspaceObserver {
             NSWorkspace.shared.notificationCenter.removeObserver(observer)
         }
+    }
+
+    // MARK: - URL Extraction for Browsers
+
+    private func extractBrowserURL(from appElement: AXUIElement) -> String? {
+        // Try multiple strategies to get the current URL
+
+        // Strategy 1: Safari and Chrome - AXDocument attribute on focused window
+        if let focusedWindowValue = getAttribute(element: appElement, attribute: kAXFocusedWindowAttribute),
+           let focusedWindow = (focusedWindowValue as! AXUIElement) as AXUIElement?,
+           let document = getAttribute(element: focusedWindow, attribute: "AXDocument") as? String {
+            return document
+        }
+
+        // Strategy 2: Try getting URL from address bar
+        if let windows = getAttribute(element: appElement, attribute: kAXWindowsAttribute) as? [AXUIElement],
+           let firstWindow = windows.first {
+            if let url = findURLInWindow(firstWindow) {
+                return url
+            }
+        }
+
+        return nil
+    }
+
+    private func findURLInWindow(_ window: AXUIElement) -> String? {
+        // Search for text field containing URL (address bar)
+        guard let children = getAttribute(element: window, attribute: kAXChildrenAttribute) as? [AXUIElement] else {
+            return nil
+        }
+
+        for child in children {
+            // Check if this is a text field with a URL
+            if let role = getAttribute(element: child, attribute: kAXRoleAttribute) as? String,
+               role == "AXTextField",
+               let value = getAttribute(element: child, attribute: kAXValueAttribute) as? String,
+               (value.starts(with: "http://") || value.starts(with: "https://")) {
+                return value
+            }
+
+            // Recurse one level (for toolbar containers)
+            if let url = findURLInWindow(child) {
+                return url
+            }
+        }
+
+        return nil
     }
 }
 

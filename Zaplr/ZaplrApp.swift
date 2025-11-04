@@ -437,8 +437,18 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 22: 5, 26: 6, 28: 7, 25: 8
             ]
 
-            if let index = numberKeyMap[event.keyCode], index < overlayController.results.count {
-                let result = overlayController.results[index]
+            if let numberIndex = numberKeyMap[event.keyCode] {
+                // Apply context-aware shortcut start index
+                let targetIndex = overlayController.shortcutStartIndex + numberIndex
+
+                debugLog("🔢 Number shortcut: cmd+\(numberIndex + 1) → index \(targetIndex) (start: \(overlayController.shortcutStartIndex))")
+
+                guard targetIndex < overlayController.results.count else {
+                    debugLog("   ⚠️ Index out of bounds (\(targetIndex) >= \(overlayController.results.count))")
+                    return nil
+                }
+
+                let result = overlayController.results[targetIndex]
                 let keepOpen = event.modifierFlags.contains(.shift)
                 overlayController.onElementSelected?(result.element, .normal, keepOpen)
                 return nil

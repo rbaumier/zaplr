@@ -173,7 +173,10 @@ class BrowserContentStrategy: ElementFilterStrategy {
         "org.mozilla.firefox",
         "com.brave.Browser",
         "com.vivaldi.Vivaldi",
-        "company.thebrowser.Browser"
+        "company.thebrowser.Browser",      // Arc
+        "company.thebrowser.dia",          // Dia
+        "app.zen-browser.zen",             // Zen Browser
+        "net.imput.helium"                 // Helium
     ]
 
     func appliesTo(context: FilterContext) -> Bool {
@@ -187,16 +190,11 @@ class BrowserContentStrategy: ElementFilterStrategy {
     }
 
     func shortcutStartIndex(for elements: [UIElement], context: FilterContext) -> Int {
-        // Strategy: Find first web content element (after browser chrome)
-        // Look for elements in main content area (below toolbar/tabs)
+        // Strategy: Find first element marked as main content (from AXWebArea detection)
+        // This is structure-based detection, not fragile position-based filtering
 
         for (index, element) in elements.enumerated() {
-            // Web content typically starts below toolbar area (~150px)
-            // Look for links, buttons, or form elements
-            if (element.role == "AXLink" ||
-                element.role == "AXButton" ||
-                element.role == "AXTextField") &&
-               element.frame.minY > 150 {
+            if element.isFromMainContent {
                 return index
             }
         }

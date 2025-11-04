@@ -558,13 +558,15 @@ class OverlayWindowController: NSObject, ObservableObject {
             // Truncate title to 10 characters max
             let truncatedTitle = title.count > 10 ? String(title.prefix(10)) : title
 
-            // Only first 5 elements have keyboard shortcuts (⌘1 to ⌘5)
+            // Keyboard shortcuts (⌘1 to ⌘5) start from shortcutStartIndex
+            // This ensures shortcuts align with main content in browsers
             let label: String
-            if index < 5 {
-                let shortcut = "⌘\(index + 1)"
+            if index >= shortcutStartIndex && index < shortcutStartIndex + 5 {
+                let shortcutNumber = index - shortcutStartIndex + 1
+                let shortcut = "⌘\(shortcutNumber)"
                 label = "\(truncatedTitle) \(shortcut)"
             } else {
-                // No shortcut for elements beyond the first 5
+                // No shortcut for elements before shortcutStartIndex or beyond first 5
                 label = truncatedTitle
             }
 

@@ -6,6 +6,7 @@ struct UIElement {
     let role: String
     let frame: CGRect
     let axElement: AXUIElement?  // Optional - nil for Rust extraction
+    let isFromMainContent: Bool  // True if element is from main content area (e.g., web content in browsers)
 
     var searchableText: String {
         "\(title) \(role)"

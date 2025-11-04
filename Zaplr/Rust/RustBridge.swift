@@ -117,7 +117,8 @@ class RustExtractor {
 
             // axElement will be nil for Rust extraction
             // Swift extraction will still provide axElement for clicking
-            return UIElement(title: title, role: role, frame: frame, axElement: nil)
+            // Rust extraction doesn't track main content context yet, so default to false
+            return UIElement(title: title, role: role, frame: frame, axElement: nil, isFromMainContent: false)
         }
 
         // Log metrics

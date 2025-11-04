@@ -105,7 +105,10 @@ class AccessibilityExtractor {
                 "org.mozilla.firefox",
                 "com.brave.Browser",
                 "com.vivaldi.Vivaldi",
-                "company.thebrowser.Browser"
+                "company.thebrowser.Browser",      // Arc
+                "company.thebrowser.dia",          // Dia
+                "app.zen-browser.zen",             // Zen Browser
+                "net.imput.helium"                 // Helium
             ]
             if browserBundleIDs.contains(bundleID) {
                 currentURL = extractBrowserURL(from: getCachedAppElement(pid: pid))
@@ -336,7 +339,7 @@ class AccessibilityExtractor {
         return uniqueElements
     }
 
-    private func extractElementsRecursive(from element: AXUIElement, windowFrame: CGRect?, timeout: TimeInterval, bundleIdentifier: String? = nil, depth: Int = 0) async -> [UIElement] {
+    private func extractElementsRecursive(from element: AXUIElement, windowFrame: CGRect?, timeout: TimeInterval, bundleIdentifier: String? = nil, depth: Int = 0, isInMainContent: Bool = false) async -> [UIElement] {
         let startTime = Date()
         var elements: [UIElement] = []
 
@@ -404,11 +407,14 @@ class AccessibilityExtractor {
         }
 
         // Log every element type we encounter (for Finder debugging)
-        debugLog("🔎 Checking element: role=\(role), depth=\(depth)")
+        debugLog("🔎 Checking element: role=\(role), depth=\(depth), isInMainContent=\(isInMainContent)")
 
-        // Debug: log when we find a WebArea
+        // MAIN CONTENT DETECTION: When we encounter AXWebArea, mark all descendants as main content
+        // This is the structural marker for web content in browsers
+        var currentIsInMainContent = isInMainContent
         if role == "AXWebArea" {
-            let logMessage = "[\(DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium))] 🌐 Found AXWebArea, extracting web elements...\n"
+            currentIsInMainContent = true
+            let logMessage = "[\(DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium))] 🌐 Found AXWebArea, extracting web elements (main content)...\n"
             if let data = logMessage.data(using: .utf8) {
                 if FileManager.default.fileExists(atPath: "/tmp/zaplr-debug.log") {
                     if let fileHandle = FileHandle(forWritingAtPath: "/tmp/zaplr-debug.log") {
@@ -418,7 +424,7 @@ class AccessibilityExtractor {
                     }
                 }
             }
-            debugLog("📍 Using WebArea extraction path")
+            debugLog("📍 Using WebArea extraction path - marking all descendants as main content")
         }
 
         // Special handling for WebArea - use search predicates for web content
@@ -539,7 +545,7 @@ class AccessibilityExtractor {
 
                 // Only add elements that are visible (minimum size 5x5 pixels) and not Finder AXRow/AXOutlineRow containers
                 if included && !isFinderRow {
-                    elements.append(UIElement(title: title!, role: role, frame: frame, axElement: element))
+                    elements.append(UIElement(title: title!, role: role, frame: frame, axElement: element, isFromMainContent: currentIsInMainContent))
                 }
             }
         }
@@ -576,7 +582,7 @@ class AccessibilityExtractor {
                     return false
                 }) {
                     // Only recurse into the first cell (which contains the file name)
-                    elements.append(contentsOf: await extractElementsRecursive(from: firstCell, windowFrame: windowFrame, timeout: timeout - Date().timeIntervalSince(startTime), bundleIdentifier: bundleIdentifier, depth: depth + 1))
+                    elements.append(contentsOf: await extractElementsRecursive(from: firstCell, windowFrame: windowFrame, timeout: timeout - Date().timeIntervalSince(startTime), bundleIdentifier: bundleIdentifier, depth: depth + 1, isInMainContent: currentIsInMainContent))
                 }
                 // Don't process other children - we're done with this row
                 return elements
@@ -587,7 +593,7 @@ class AccessibilityExtractor {
                     debugLog("   ⏱️ Timeout reached at depth \(depth)")
                     break
                 }
-                elements.append(contentsOf: await extractElementsRecursive(from: child, windowFrame: windowFrame, timeout: timeout - Date().timeIntervalSince(startTime), bundleIdentifier: bundleIdentifier, depth: depth + 1))
+                elements.append(contentsOf: await extractElementsRecursive(from: child, windowFrame: windowFrame, timeout: timeout - Date().timeIntervalSince(startTime), bundleIdentifier: bundleIdentifier, depth: depth + 1, isInMainContent: currentIsInMainContent))
             }
         } else {
             if role != "AXStaticText" {  // Don't log for common leaf nodes
@@ -706,7 +712,8 @@ class AccessibilityExtractor {
 
         let frame = CGRect(origin: point, size: rectSize)
 
-        return UIElement(title: title, role: role, frame: frame, axElement: axElement)
+        // Web elements are always from main content
+        return UIElement(title: title, role: role, frame: frame, axElement: axElement, isFromMainContent: true)
     }
 
     private func getParameterizedAttribute(element: AXUIElement, attribute: String, parameter: CFTypeRef) -> AnyObject? {

@@ -239,9 +239,14 @@ High-impact, low-risk improvements that provide immediate benefits.
 ## Rust-Specific Issues (Throughout Phases)
 
 ### Code Quality
-- [ ] **#31 MEDIUM: Add comprehensive error types** - rust-extractor/src/lib.rs
-  - Replace: Generic error strings
-  - Create: Structured error enum with context
+- [x] **#31 MEDIUM: Add comprehensive error types** - rust-extractor/src/lib.rs ✅
+  - Created: errors.rs module with ExtractionError enum
+  - Variants: InvalidProcess, NoFocusedWindow, ChildrenAccessFailed, AccessibilityDenied, Timeout, InvalidElement
+  - Methods: pid(), is_recoverable(), severity() for structured error handling
+  - Traits: Display, std::error::Error, From<ExtractionError> for String
+  - Updated: extractor.rs to use ExtractionError instead of generic strings
+  - Tests: 6 comprehensive tests validating error behavior
+  - Result: Type-safe error handling with context and metadata (48/48 tests passed)
 
 - [ ] **#32 LOW: Improve documentation** - Add module-level docs and examples
   - Add: Doc comments for public APIs, usage examples
@@ -328,9 +333,10 @@ High-impact, low-risk improvements that provide immediate benefits.
   - ✅ #27: Label placement algorithm optimized with spatial grid (O(n) → O(1))
   - ✅ #28: FFI data copying reduced - eliminated memory leak with CString pattern
   - ✅ #29: Memory pressure handling (skipped - not needed)
-- 📋 **Rust Issues**: 0/8 complete
+- 📋 **Rust Issues**: 1/8 complete
+  - ✅ #31: Comprehensive error types with structured error handling
 
-**Overall Progress**: 33/39 issues resolved (85%) - Phase 5.3 Memory Management in progress! ⚡
+**Overall Progress**: 34/39 issues resolved (87%) - Rust Code Quality improvements in progress! ⚡
 
 ---
 

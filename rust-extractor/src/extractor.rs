@@ -1,5 +1,6 @@
 use crate::ax_bindings::*;
 use crate::ax_objc::{AXElement, with_autorelease_pool};
+use crate::errors::ExtractionError;
 use std::collections::HashSet;
 use std::time::Instant;
 use core_foundation::base::TCFType;
@@ -130,7 +131,7 @@ unsafe fn extract_recursive(
     }
 }
 
-pub fn extract_elements(pid: i32) -> Result<(Vec<UIElement>, Metrics), String> {
+pub fn extract_elements(pid: i32) -> Result<(Vec<UIElement>, Metrics), ExtractionError> {
     // Wrap ENTIRE extraction in autorelease pool to prevent Objective-C leaks
     with_autorelease_pool(|| {
         println!("🦀 extract_elements: Starting extraction for PID {}", pid);
@@ -142,20 +143,26 @@ pub fn extract_elements(pid: i32) -> Result<(Vec<UIElement>, Metrics), String> {
             // AXUIElementCreateApplication returns a NEW retained reference
             // Use from_retained() to take ownership without extra retain
             let app_element = AXElement::from_retained(app_element_ptr)
-                .ok_or_else(|| format!("Failed to create AX element for pid {}", pid))?;
+                .ok_or(ExtractionError::InvalidProcess {
+                    pid,
+                    reason: "Failed to create AX element".to_string(),
+                })?;
             println!("🦀 AX element created successfully");
 
             println!("🦀 Getting focused window...");
             let window_start = Instant::now();
             let window = get_focused_window(&app_element)
-                .ok_or_else(|| "No focused window".to_string())?;
+                .ok_or(ExtractionError::NoFocusedWindow { pid })?;
             let window_time = window_start.elapsed().as_secs_f64() * 1000.0;
             println!("🦀 Got focused window in {:.1}ms", window_time);
 
             println!("🦀 Getting window children...");
             let children_start = Instant::now();
             let children_ptrs = get_array_attribute(window.as_ptr(), K_AX_CHILDREN_ATTRIBUTE)
-                .ok_or_else(|| "Failed to get window children".to_string())?;
+                .ok_or(ExtractionError::ChildrenAccessFailed {
+                    pid,
+                    reason: "Failed to get window children attribute".to_string(),
+                })?;
             let children_time = children_start.elapsed().as_secs_f64() * 1000.0;
             println!("🦀 Got {} children in {:.1}ms", children_ptrs.len(), children_time);
 

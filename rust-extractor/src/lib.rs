@@ -1,9 +1,11 @@
 mod ax_bindings;
 mod ax_objc;
+mod errors;
 mod extractor;
 mod fuzzy_matcher;
 pub mod label_placement;
 
+use errors::ExtractionError as ExtractorError;
 use extractor::{extract_elements, print_metrics};
 use std::os::raw::c_char;
 use std::ffi::CString;
@@ -160,16 +162,17 @@ pub extern "C" fn zaplr_extract_elements(
 
             Box::into_raw(result)
         }
-        Err(msg) => {
-            // Classify error to get specific error type, severity, and recoverability
-            let (error_type, severity, recoverable) = classify_error(&msg);
+        Err(extractor_error) => {
+            // Use structured error information from ExtractorError
+            let msg = extractor_error.to_string();
+            let (error_type, severity, _recoverable) = classify_error(&msg);
 
             let error_msg = CString::new(msg.clone()).unwrap();
 
-            // Create detailed error context
+            // Create detailed error context with structured error information
             let details = format!(
-                "PID: {}, Error: {}, Recoverable: {}",
-                pid, msg, recoverable
+                "PID: {}, Error: {}, Recoverable: {}, Severity: {:?}",
+                pid, msg, extractor_error.is_recoverable(), extractor_error.severity()
             );
             let error_details = CString::new(details).unwrap();
 
@@ -188,7 +191,7 @@ pub extern "C" fn zaplr_extract_elements(
                 error: error_type,
                 error_message: error_msg.into_raw(),
                 error_severity: severity,
-                is_recoverable: recoverable,
+                is_recoverable: extractor_error.is_recoverable(),
                 error_details: error_details.into_raw(),
             });
 

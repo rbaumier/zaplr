@@ -88,6 +88,14 @@ enum Constants {
         "app.zen-browser.zen",             // Zen Browser
         "net.imput.helium"                 // Helium
     ]
+
+    // MARK: - Known Application Bundle IDs
+
+    /// Bundle ID for macOS Finder
+    static let finderBundleID = "com.apple.finder"
+
+    /// Bundle ID for Slack
+    static let slackBundleID = "com.tinyspeck.slackmacgap"
 }
 
 /// Centralized logging utility for Zaplr
@@ -379,7 +387,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         switch clickType {
         case .normal:
             // Only Finder needs double-click for files/folders
-            let isFinder = targetBeforeClick?.bundleIdentifier == "com.apple.finder"
+            let isFinder = targetBeforeClick?.bundleIdentifier == Constants.finderBundleID
             let needsDoubleClick = isFinder
 
             if needsDoubleClick {

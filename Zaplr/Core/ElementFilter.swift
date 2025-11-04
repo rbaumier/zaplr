@@ -121,7 +121,7 @@ class FinderFilterStrategy: ElementFilterStrategy {
     let name = "Finder Cleanup"
 
     func appliesTo(context: FilterContext) -> Bool {
-        return context.bundleIdentifier == "com.apple.finder"
+        return context.bundleIdentifier == Constants.finderBundleID
     }
 
     func filter(_ elements: [UIElement], context: FilterContext) -> [UIElement] {

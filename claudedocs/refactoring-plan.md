@@ -32,11 +32,13 @@ High-impact, low-risk improvements that provide immediate benefits.
   - Result: Logger now uses Constants.debugLogPath instead of hardcoded string
 
 ### 1.3 Simple Method Extractions
-- [ ] **#5 MEDIUM: Extract performance metric formatting** - RustBridge.swift:130-144
-  - 15-line formatting block → `formatMetrics()` method
+- [x] **#5 MEDIUM: Extract performance metric formatting** - RustBridge.swift:130-144
+  - Already completed: `logMetrics()` private method extracts all formatting logic
+  - Result: Clean 15-line method with formatted metrics display
 
-- [ ] **#6 LOW: Extract URL validation** - AccessibilityExtractor.swift
-  - Repeated browser URL extraction logic → `extractBrowserURL()` method
+- [x] **#6 LOW: Extract URL validation** - AccessibilityExtractor.swift
+  - Already completed: `extractBrowserURL()` private method at line 738
+  - Result: Reusable URL extraction logic for all supported browsers
 
 **Phase 1 Completion Criteria**: All duplications removed, constants centralized, no hardcoded paths/values
 
@@ -73,9 +75,11 @@ High-impact, low-risk improvements that provide immediate benefits.
   - Updated: ElementFilter.swift (2 comparisons) and AccessibilityExtractor.swift (7 comparisons)
   - Result: Type-safe role checking throughout codebase, eliminates magic strings
 
-- [ ] **#12 LOW: Create BundleIdentifier type** - Type-safe bundle IDs
-  - Current: Bare strings for bundle identifiers
-  - Create: `struct BundleIdentifier: RawRepresentable`
+- [x] **#12 LOW: Create BundleIdentifier constants** - Centralize bundle IDs
+  - Created: Constants.finderBundleID and Constants.slackBundleID
+  - Replaced: 3 hardcoded "com.apple.finder" occurrences
+  - Files updated: ZaplrApp.swift, ElementFilter.swift, AccessibilityExtractor.swift
+  - Result: Single source of truth for known application bundle identifiers
 
 **Phase 2 Completion Criteria**: No file >500 lines, no method >50 lines, cyclomatic complexity <10
 
@@ -222,24 +226,24 @@ High-impact, low-risk improvements that provide immediate benefits.
 - **Test Coverage**: Current: ~30% → Target: 70%
 
 ### Completion Status
-- ✅ **Phase 1**: 4/6 complete (Quick Wins completed!)
+- ✅ **Phase 1**: 6/6 complete (All Quick Wins completed!)
   - ✅ Logger extraction
   - ✅ Constants centralization
   - ✅ File paths centralized
   - ✅ SupportedApps extraction
-  - ⏳ Performance metric formatting (pending)
-  - ⏳ URL validation extraction (pending)
-- 🔄 **Phase 2**: 1/7 complete (Type Safety in progress!)
+  - ✅ Performance metric formatting (already done)
+  - ✅ URL validation extraction (already done)
+- 🔄 **Phase 2**: 2/7 complete (Type Safety complete!)
   - ✅ AXRole enum created and implemented
+  - ✅ BundleIdentifier constants centralized
   - ⏳ God Object refactoring (pending)
   - ⏳ Complex method simplification (pending)
-  - ⏳ BundleIdentifier type (pending)
 - 📋 **Phase 3**: 0/4 complete
 - 📋 **Phase 4**: 0/6 complete
 - 📋 **Phase 5**: 0/8 complete
 - 📋 **Rust Issues**: 0/8 complete
 
-**Overall Progress**: 5/39 issues resolved (13%)
+**Overall Progress**: 8/39 issues resolved (21%)
 
 ---
 

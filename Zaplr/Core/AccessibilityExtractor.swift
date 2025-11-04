@@ -510,7 +510,7 @@ class AccessibilityExtractor {
 
                 // FINDER SPECIFIC: Don't add AXRow or AXOutlineRow elements themselves (but we still recurse into their children)
                 // These are container elements in the sidebar and file list - we want their children (text), not the containers
-                let isFinderRow = bundleIdentifier == "com.apple.finder" && (role == AXRole.row.rawValue || role == AXRole.outlineRow.rawValue)
+                let isFinderRow = bundleIdentifier == Constants.finderBundleID && (role == AXRole.row.rawValue || role == AXRole.outlineRow.rawValue)
 
                 debugLog("📦 Element: '\(title ?? "NO TITLE")' (\(role)) - x:\(String(format: "%.1f", frame.origin.x)) y:\(String(format: "%.1f", frame.origin.y)) w:\(String(format: "%.1f", frame.width)) h:\(String(format: "%.1f", frame.height)) - \(included && !isFinderRow ? "✅ INCLUDED" : "❌ FILTERED (\(isFinderRow ? "Finder AXRow container" : "too small"))")")
 
@@ -543,7 +543,7 @@ class AccessibilityExtractor {
             // FINDER SPECIAL CASE: For AXRow elements in Finder, only extract the first AXCell (file name)
             // Structure: AXRow → [AXCell (name), AXCell (size), AXCell (kind), AXCell (date)]
             // We only want the name, not the other columns
-            if bundleIdentifier == "com.apple.finder" && role == AXRole.row.rawValue {
+            if bundleIdentifier == Constants.finderBundleID && role == AXRole.row.rawValue {
                 debugLog("   🗂️ FINDER ROW: Only extracting first cell (file name)")
                 // Find the first AXCell child
                 if let firstCell = children.first(where: { child in

@@ -55,6 +55,20 @@ impl SpatialGrid {
         false
     }
 
+    fn has_collision_except(&self, rect: Rect, except_rect: Rect) -> bool {
+        // Check collision with all rects except the specified one
+        for cell_key in self.cells_intersecting(&rect) {
+            if let Some(rects) = self.grid.get(&cell_key) {
+                for existing_rect in rects {
+                    if existing_rect != &except_rect && existing_rect.intersects(&rect) {
+                        return true;
+                    }
+                }
+            }
+        }
+        false
+    }
+
     fn cells_intersecting(&self, rect: &Rect) -> Vec<(i32, i32)> {
         let min_cell_x = (rect.x / self.cell_size).floor() as i32;
         let max_cell_x = ((rect.x + rect.width) / self.cell_size).floor() as i32;
@@ -241,22 +255,25 @@ impl LabelPlacer {
 
         log_to_file(&format!("✅ Sorted {} labels by position (left to right, top to bottom)", self.labels.len()));
 
-        // Initialize spatial grid for labels
-        log_to_file("🔄 Creating spatial grid...");
+        // Initialize spatial grids for labels and icons
+        log_to_file("🔄 Creating spatial grids...");
         let mut label_grid = SpatialGrid::new(100.0);
-        log_to_file("✅ Spatial grid created");
+        let mut icon_grid = SpatialGrid::new(100.0);
+        log_to_file("✅ Spatial grids created");
 
-        // Store all icon rectangles (we'll check them manually excluding current icon)
-        log_to_file("🔄 Creating icon_rects...");
-        let icon_rects: Vec<Rect> = self.labels.iter().map(|(label, _)| {
-            Rect {
+        // Store all icon rectangles and populate icon spatial grid
+        log_to_file("🔄 Creating icon_rects and populating icon_grid...");
+        let icon_rects: Vec<Rect> = self.labels.iter().enumerate().map(|(idx, (label, _))| {
+            let icon_rect = Rect {
                 x: label.anchor_x - label.icon_width / 2.0,
                 y: label.anchor_y - label.icon_height / 2.0,
                 width: label.icon_width,
                 height: label.icon_height,
-            }
+            };
+            icon_grid.add(icon_rect);
+            icon_rect
         }).collect();
-        log_to_file(&format!("✅ Created {} icon_rects", icon_rects.len()));
+        log_to_file(&format!("✅ Created {} icon_rects and populated icon_grid", icon_rects.len()));
 
         // STEP 2: Greedy placement
         let mut positions = vec![LabelPosition { x: 0.0, y: 0.0, is_default_position: false }; self.labels.len()];
@@ -273,13 +290,9 @@ impl LabelPlacer {
             };
 
             // Helper function: check if test_rect overlaps OTHER icons (not current one)
+            // OPTIMIZATION: Use spatial grid O(1) lookup instead of O(n) linear search
             let overlaps_other_icon = |test_rect: &Rect| -> bool {
-                for (idx, other_icon_rect) in icon_rects.iter().enumerate() {
-                    if idx != sorted_index && other_icon_rect.intersects(test_rect) {
-                        return true;
-                    }
-                }
-                false
+                icon_grid.has_collision_except(*test_rect, icon_rect)
             };
 
             log_to_file(&format!("  Label #{} '{}': icon at ({:.1}, {:.1})",

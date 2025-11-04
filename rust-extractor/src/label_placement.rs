@@ -263,14 +263,10 @@ impl LabelPlacer {
         self.labels.push((label, index));
     }
 
-    pub fn compute_positions(&mut self) -> Vec<LabelPosition> {
-        // Clear log file at start
-        let _ = std::fs::write("/tmp/zaplr-label-placement.log", "");
-
-        log_to_file(&format!("🦀 [Rust LabelPlacer] Starting OPTIMIZED GREEDY algorithm for {} labels", self.labels.len()));
-
-        // STEP 1: Validate and filter invalid labels - NO PANIC
+    /// Validate and filter invalid labels
+    fn validate_labels(&mut self) -> usize {
         let original_count = self.labels.len();
+
         self.labels.retain(|(label, _)| {
             let mut is_valid = true;
 
@@ -295,17 +291,13 @@ impl LabelPlacer {
         });
 
         log_to_file(&format!("✅ Validated: {}/{} labels valid", self.labels.len(), original_count));
+        original_count - self.labels.len()
+    }
 
-        // STEP 2: Sort icons by position (left to right, top to bottom)
+    /// Sort labels by position (left to right, top to bottom)
+    fn sort_labels_by_position(&mut self) {
         log_to_file("🔄 Starting sort...");
 
-        // Use a counter to track sort progress
-        use std::sync::atomic::{AtomicUsize, Ordering as AtomicOrdering};
-        static SORT_COUNTER: AtomicUsize = AtomicUsize::new(0);
-        SORT_COUNTER.store(0, AtomicOrdering::Relaxed);
-
-        // IMPORTANT: Comparison must be transitive for sort_by to work correctly
-        // Using lexicographic ordering: X first, then Y (no threshold to maintain transitivity)
         self.labels.sort_by(|a, b| {
             let (label_a, _) = a;
             let (label_b, _) = b;
@@ -313,27 +305,172 @@ impl LabelPlacer {
             // Lexicographic ordering: compare X, then Y
             match label_a.anchor_x.partial_cmp(&label_b.anchor_x) {
                 Some(std::cmp::Ordering::Equal) | None => {
-                    // X equal or NaN: compare by Y
                     label_a.anchor_y.partial_cmp(&label_b.anchor_y).unwrap_or(std::cmp::Ordering::Equal)
                 }
                 Some(ordering) => ordering
             }
         });
 
-        let final_count = SORT_COUNTER.load(AtomicOrdering::Relaxed);
-        log_to_file(&format!("  Total sort comparisons: {}", final_count));
+        log_to_file(&format!("✅ Sorted {} labels", self.labels.len()));
+    }
 
-        log_to_file(&format!("✅ Sorted {} labels by position (left to right, top to bottom)", self.labels.len()));
+    /// Find best vertical offset position for a label
+    fn find_best_vertical_position(
+        &self,
+        label: &LabelInput,
+        centered_x: f64,
+        centered_y: f64,
+        label_grid: &SpatialGrid,
+        icon_rects: &[Rect],
+        icon_index: usize,
+        collision_margin: f64,
+    ) -> LabelPosition {
+        let vertical_step = 5.0;
+        let max_offset_close = 35.0;
+        let max_offset = 100.0;
+        let max_acceptable_distance = 50.0;
 
-        // Initialize spatial grids for labels and icons
+        let icon_rect = icon_rects[icon_index];
+        let overlaps_other_icon = |test_rect: &Rect| -> bool {
+            for (i, other_rect) in icon_rects.iter().enumerate() {
+                if i != icon_index && other_rect.intersects(test_rect) {
+                    return true;
+                }
+            }
+            false
+        };
+
+        let mut found_no_icon: Option<LabelPosition> = None;
+        let mut found_with_icon: Option<(LabelPosition, f64)> = None;
+
+        // Phase 1: Search upward (close range)
+        for i in 1..=((max_offset_close / vertical_step) as i32) {
+            let offset = (i as f64) * vertical_step;
+            let test_y = centered_y - offset;
+
+            if test_y >= 0.0 && test_y + label.label_height <= self.screen_height {
+                let test_rect = Rect {
+                    x: centered_x,
+                    y: test_y,
+                    width: label.label_width,
+                    height: label.label_height,
+                };
+
+                if !label_grid.has_collision(test_rect, collision_margin) {
+                    let overlaps_icon = overlaps_other_icon(&test_rect);
+                    if !overlaps_icon {
+                        found_no_icon = Some(LabelPosition { x: centered_x, y: test_y, is_default_position: false });
+                        log_to_file(&format!("    ✅ Vertical offset up: -{:.1}px → ({:.1}, {:.1}) [no icon]", offset, centered_x, test_y));
+                        break;
+                    } else if found_with_icon.is_none() {
+                        found_with_icon = Some((LabelPosition { x: centered_x, y: test_y, is_default_position: false }, offset));
+                    }
+                }
+            }
+        }
+
+        // Phase 2: Search upward (extended range)
+        if found_no_icon.is_none() {
+            for i in ((max_offset_close / vertical_step) as i32 + 1)..=((max_offset / vertical_step) as i32) {
+                let offset = (i as f64) * vertical_step;
+                let test_y = centered_y - offset;
+
+                if test_y >= 0.0 && test_y + label.label_height <= self.screen_height {
+                    let test_rect = Rect {
+                        x: centered_x,
+                        y: test_y,
+                        width: label.label_width,
+                        height: label.label_height,
+                    };
+
+                    if !label_grid.has_collision(test_rect, collision_margin) && !overlaps_other_icon(&test_rect) {
+                        found_no_icon = Some(LabelPosition { x: centered_x, y: test_y, is_default_position: false });
+                        break;
+                    }
+                }
+            }
+        }
+
+        // Phase 3: Search downward if needed
+        let has_good_close_position = match &found_no_icon {
+            Some(pos) => (pos.y - centered_y).abs() <= max_offset_close,
+            None => false
+        };
+
+        if !has_good_close_position {
+            for i in 1..=((max_offset / vertical_step) as i32) {
+                let offset = (i as f64) * vertical_step;
+                let test_y = centered_y + offset;
+
+                if test_y >= 0.0 && test_y + label.label_height <= self.screen_height {
+                    let test_rect = Rect {
+                        x: centered_x,
+                        y: test_y,
+                        width: label.label_width,
+                        height: label.label_height,
+                    };
+
+                    if !label_grid.has_collision(test_rect, collision_margin) {
+                        let overlaps_icon = overlaps_other_icon(&test_rect);
+                        if !overlaps_icon {
+                            let current_best_dist = match &found_no_icon {
+                                Some(pos) => (pos.y - centered_y).abs(),
+                                None => f64::MAX
+                            };
+
+                            if offset < current_best_dist {
+                                found_no_icon = Some(LabelPosition { x: centered_x, y: test_y, is_default_position: false });
+                                break;
+                            }
+                        } else if found_with_icon.is_none() {
+                            found_with_icon = Some((LabelPosition { x: centered_x, y: test_y, is_default_position: false }, offset));
+                        }
+                    }
+                }
+            }
+        }
+
+        // Choose best position
+        match (found_no_icon, found_with_icon) {
+            (Some(pos_no_icon), Some((pos_with_icon, offset_with_icon))) => {
+                let dist_no_icon = (pos_no_icon.y - centered_y).abs();
+
+                if dist_no_icon <= max_acceptable_distance {
+                    pos_no_icon
+                } else if offset_with_icon <= max_offset_close {
+                    pos_with_icon
+                } else if offset_with_icon < dist_no_icon {
+                    pos_with_icon
+                } else {
+                    pos_no_icon
+                }
+            }
+            (Some(pos), None) => pos,
+            (None, Some((pos, _))) => pos,
+            (None, None) => {
+                log_to_file("    ⚠️  FALLBACK: using centered position despite collision");
+                LabelPosition { x: centered_x, y: centered_y, is_default_position: true }
+            }
+        }
+    }
+
+    pub fn compute_positions(&mut self) -> Vec<LabelPosition> {
+        let _ = std::fs::write("/tmp/zaplr-label-placement.log", "");
+
+        log_to_file(&format!("🦀 [Rust LabelPlacer] Starting optimized algorithm for {} labels", self.labels.len()));
+
+        // Step 1: Validate
+        self.validate_labels();
+
+        // Step 2: Sort
+        self.sort_labels_by_position();
+
+        // Step 3: Initialize spatial grids
         log_to_file("🔄 Creating spatial grids...");
         let mut label_grid = SpatialGrid::new(100.0);
         let mut icon_grid = SpatialGrid::new(100.0);
-        log_to_file("✅ Spatial grids created");
 
-        // Store all icon rectangles and populate icon spatial grid
-        log_to_file("🔄 Creating icon_rects and populating icon_grid...");
-        let icon_rects: Vec<Rect> = self.labels.iter().enumerate().map(|(idx, (label, _))| {
+        let icon_rects: Vec<Rect> = self.labels.iter().map(|(label, _)| {
             let icon_rect = Rect {
                 x: label.anchor_x - label.icon_width / 2.0,
                 y: label.anchor_y - label.icon_height / 2.0,
@@ -343,36 +480,17 @@ impl LabelPlacer {
             icon_grid.add(icon_rect);
             icon_rect
         }).collect();
-        log_to_file(&format!("✅ Created {} icon_rects and populated icon_grid", icon_rects.len()));
 
-        // STEP 2: Greedy placement
+        log_to_file(&format!("✅ Created {} icon_rects", icon_rects.len()));
+
+        // Step 4: Greedy placement
         let mut positions = vec![LabelPosition { x: 0.0, y: 0.0, is_default_position: false }; self.labels.len()];
-        let padding = 8.0; // Fixed padding as specified
-        let c1 = 0.5; // Distance penalty coefficient
-        let collision_margin = 2.0; // Espacement vertical de 2px entre labels
+        let collision_margin = 2.0;
 
-        for (sorted_index, (label, original_index)) in self.labels.iter().enumerate() {
-            let icon_rect = Rect {
-                x: label.anchor_x - label.icon_width / 2.0,
-                y: label.anchor_y - label.icon_height / 2.0,
-                width: label.icon_width,
-                height: label.icon_height,
-            };
+        for (icon_index, (label, original_index)) in self.labels.iter().enumerate() {
+            let centered_x = label.anchor_x - label.label_width / 2.0;
+            let centered_y = label.anchor_y - label.label_height / 2.0;
 
-            // Helper function: check if test_rect overlaps OTHER icons (not current one)
-            // OPTIMIZATION: Use spatial grid O(1) lookup instead of O(n) linear search
-            let overlaps_other_icon = |test_rect: &Rect| -> bool {
-                icon_grid.has_collision_except(*test_rect, icon_rect)
-            };
-
-            log_to_file(&format!("  Label #{} '{}': icon at ({:.1}, {:.1})",
-                sorted_index, label.text, label.anchor_x, label.anchor_y));
-
-            // STEP 1: Position par défaut = centre de l'icône
-            let centered_x = label.anchor_x - label.label_width / 2.0;  // Centré horizontalement
-            let centered_y = label.anchor_y - label.label_height / 2.0;  // Centré verticalement
-
-            // STEP 2: Vérifier collision avec position centrée
             let test_rect = Rect {
                 x: centered_x,
                 y: centered_y,
@@ -380,169 +498,15 @@ impl LabelPlacer {
                 height: label.label_height,
             };
 
-            let has_label_collision = label_grid.has_collision(test_rect, collision_margin);
-            let in_bounds = centered_x >= 0.0
-                && centered_x + label.label_width <= self.screen_width
-                && centered_y >= 0.0
-                && centered_y + label.label_height <= self.screen_height;
+            let has_collision = label_grid.has_collision(test_rect, collision_margin);
+            let in_bounds = centered_x >= 0.0 && centered_x + label.label_width <= self.screen_width &&
+                           centered_y >= 0.0 && centered_y + label.label_height <= self.screen_height;
 
-            let final_position = if !has_label_collision && in_bounds {
-                // Position centrée fonctionne ! Pas besoin de flèche
-                log_to_file(&format!("    ✅ Centré sur icône: pas de collision at ({:.1}, {:.1})", centered_x, centered_y));
+            let final_position = if !has_collision && in_bounds {
+                log_to_file(&format!("    ✅ Centered on icon: no collision at ({:.1}, {:.1})", centered_x, centered_y));
                 LabelPosition { x: centered_x, y: centered_y, is_default_position: true }
             } else {
-                // STEP 3: Chercher décalage vertical minimal
-                log_to_file(&format!("    ⚠️  Collision détectée, recherche décalage vertical..."));
-
-                let mut found_no_icon = None;  // Meilleure position (sans icône)
-                let mut found_with_icon = None; // Position de secours (avec icône)
-                let vertical_step = 5.0;  // Incrément de 5px
-                let max_offset_close = 35.0;  // Acceptable avec icône jusqu'à 35px
-                let max_offset = 100.0;   // Maximum 100px de décalage
-
-                // Phase 1: Chercher vers le haut jusqu'à 35px (accepter icône si trouvé)
-                for i in 1..=((max_offset_close / vertical_step) as i32) {
-                    let offset = (i as f64) * vertical_step;
-                    let test_y_up = centered_y - offset;
-
-                    if test_y_up >= 0.0 && test_y_up + label.label_height <= self.screen_height {
-                        let test_rect_up = Rect {
-                            x: centered_x,
-                            y: test_y_up,
-                            width: label.label_width,
-                            height: label.label_height,
-                        };
-                        if !label_grid.has_collision(test_rect_up, collision_margin) {
-                            let overlaps_icon = overlaps_other_icon(&test_rect_up);
-                            if !overlaps_icon {
-                                // Parfait ! Pas de collision avec labels ni icônes
-                                found_no_icon = Some(LabelPosition { x: centered_x, y: test_y_up, is_default_position: false });
-                                log_to_file(&format!("    ✅ Décalage vertical haut: -{:.1}px → ({:.1}, {:.1}) [pas d'icône]", offset, centered_x, test_y_up));
-                                break;
-                            } else if found_with_icon.is_none() {
-                                // Mémoriser comme fallback mais continuer à chercher
-                                found_with_icon = Some((LabelPosition { x: centered_x, y: test_y_up, is_default_position: false }, offset));
-                                log_to_file(&format!("    ⚠️  Décalage vertical haut: -{:.1}px → ({:.1}, {:.1}) [sur icône, mémorisé, continue]", offset, centered_x, test_y_up));
-                                // Continue à chercher une meilleure position sans icône
-                            }
-                        }
-                    }
-                }
-
-                // Phase 2: Si rien trouvé sans icône, chercher plus loin vers le haut
-                if found_no_icon.is_none() {
-                    for i in ((max_offset_close / vertical_step) as i32 + 1)..=((max_offset / vertical_step) as i32) {
-                        let offset = (i as f64) * vertical_step;
-                        let test_y_up = centered_y - offset;
-
-                        if test_y_up >= 0.0 && test_y_up + label.label_height <= self.screen_height {
-                            let test_rect_up = Rect {
-                                x: centered_x,
-                                y: test_y_up,
-                                width: label.label_width,
-                                height: label.label_height,
-                            };
-                            if !label_grid.has_collision(test_rect_up, collision_margin) {
-                                let overlaps_icon = overlaps_other_icon(&test_rect_up);
-                                if !overlaps_icon {
-                                    found_no_icon = Some(LabelPosition { x: centered_x, y: test_y_up, is_default_position: false });
-                                    log_to_file(&format!("    ✅ Décalage vertical haut: -{:.1}px → ({:.1}, {:.1}) [pas d'icône, recherche étendue]", offset, centered_x, test_y_up));
-                                    break;
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Phase 3: Chercher vers le bas (toujours chercher pour trouver une meilleure option proche)
-                // Chercher seulement si on n'a pas encore trouvé une bonne position proche
-                let has_good_close_position = match &found_no_icon {
-                    Some(pos) => {
-                        let dist = (pos.y - centered_y).abs();
-                        dist <= max_offset_close
-                    }
-                    None => false
-                };
-
-                if !has_good_close_position {
-                    for i in 1..=((max_offset / vertical_step) as i32) {
-                        let offset = (i as f64) * vertical_step;
-                        let test_y_down = centered_y + offset;
-
-                        if test_y_down >= 0.0 && test_y_down + label.label_height <= self.screen_height {
-                            let test_rect_down = Rect {
-                                x: centered_x,
-                                y: test_y_down,
-                                width: label.label_width,
-                                height: label.label_height,
-                            };
-                            if !label_grid.has_collision(test_rect_down, collision_margin) {
-                                let overlaps_icon = overlaps_other_icon(&test_rect_down);
-                                if !overlaps_icon {
-                                    // Trouvé vers le bas sans icône !
-                                    let current_best_dist = match &found_no_icon {
-                                        Some(pos) => (pos.y - centered_y).abs(),
-                                        None => f64::MAX
-                                    };
-
-                                    if offset < current_best_dist {
-                                        // Meilleur que ce qu'on a trouvé avant
-                                        found_no_icon = Some(LabelPosition { x: centered_x, y: test_y_down, is_default_position: false });
-                                        log_to_file(&format!("    ✅ Décalage vertical bas: +{:.1}px → ({:.1}, {:.1}) [pas d'icône, mieux que précédent]", offset, centered_x, test_y_down));
-                                        break;
-                                    }
-                                } else if found_with_icon.is_none() {
-                                    found_with_icon = Some((LabelPosition { x: centered_x, y: test_y_down, is_default_position: false }, offset));
-                                    log_to_file(&format!("    ⚠️  Décalage vertical bas: +{:.1}px → ({:.1}, {:.1}) [sur icône]", offset, centered_x, test_y_down));
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Choisir la meilleure position trouvée
-                // Priorité : éviter les icônes SAUF si trop loin (>50px)
-                let max_acceptable_distance = 50.0;
-                let final_choice = match (found_no_icon, found_with_icon) {
-                    (Some(pos_no_icon), Some((pos_with_icon, offset_with_icon))) => {
-                        // On a trouvé les deux options : comparer les distances
-                        let dist_no_icon = (pos_no_icon.y - centered_y).abs();
-
-                        if dist_no_icon <= max_acceptable_distance {
-                            // Position sans icône est raisonnable, utiliser
-                            log_to_file(&format!("    ✅ Choix: sans icône ({:.1}px) acceptable", dist_no_icon));
-                            pos_no_icon
-                        } else if offset_with_icon <= max_offset_close {
-                            // Position sans icône trop loin, position avec icône proche
-                            log_to_file(&format!("    📍 Choix: avec icône ({:.1}px) car sans icône trop loin ({:.1}px)", offset_with_icon, dist_no_icon));
-                            pos_with_icon
-                        } else {
-                            // Les deux sont loin, prendre la plus proche
-                            if offset_with_icon < dist_no_icon {
-                                log_to_file(&format!("    📍 Choix: avec icône ({:.1}px) plus proche que sans icône ({:.1}px)", offset_with_icon, dist_no_icon));
-                                pos_with_icon
-                            } else {
-                                log_to_file(&format!("    ✅ Choix: sans icône ({:.1}px) malgré distance", dist_no_icon));
-                                pos_no_icon
-                            }
-                        }
-                    }
-                    (Some(pos), None) => {
-                        let dist = (pos.y - centered_y).abs();
-                        log_to_file(&format!("    ✅ Utilise position sans icône ({:.1}px)", dist));
-                        pos
-                    }
-                    (None, Some((pos, offset))) => {
-                        log_to_file(&format!("    ⚠️  Utilise position avec icône ({:.1}px) - aucune autre option", offset));
-                        pos
-                    }
-                    (None, None) => {
-                        log_to_file(&format!("    ⚠️  FALLBACK: utilise position centrée malgré collision"));
-                        LabelPosition { x: centered_x, y: centered_y, is_default_position: true }
-                    }
-                };
-
-                final_choice
+                self.find_best_vertical_position(label, centered_x, centered_y, &label_grid, &icon_rects, icon_index, collision_margin)
             };
 
             // Clamp to screen bounds
@@ -550,14 +514,8 @@ impl LabelPlacer {
             clamped_position.x = clamped_position.x.max(0.0).min(self.screen_width - label.label_width);
             clamped_position.y = clamped_position.y.max(0.0).min(self.screen_height - label.label_height);
 
-            if (clamped_position.x - final_position.x).abs() > 0.1 || (clamped_position.y - final_position.y).abs() > 0.1 {
-                log_to_file(&format!("    📐 Clamped to bounds: ({:.1}, {:.1}) → ({:.1}, {:.1})",
-                    final_position.x, final_position.y, clamped_position.x, clamped_position.y));
-            }
-
             positions[*original_index] = clamped_position;
 
-            // Add this label to label_grid for future collision detection
             let label_rect = Rect {
                 x: clamped_position.x,
                 y: clamped_position.y,
@@ -567,7 +525,7 @@ impl LabelPlacer {
             label_grid.add(label_rect);
         }
 
-        log_to_file(&format!("🦀 [Summary] Placed {} labels using optimized greedy algorithm", self.labels.len()));
+        log_to_file(&format!("🦀 [Summary] Placed {} labels", self.labels.len()));
 
         positions
     }

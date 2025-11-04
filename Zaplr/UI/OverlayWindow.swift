@@ -576,13 +576,24 @@ class OverlayWindowController: NSObject, ObservableObject {
         }
         logElementPositions(results: results)
 
+        // Detect the screen that contains the elements
+        let targetScreen: NSScreen? = {
+            guard let firstResult = results.first else { return nil }
+            let frame = firstResult.element.frame
+
+            // Find screen that contains this point
+            return NSScreen.screens.first { screen in
+                screen.frame.contains(frame.origin)
+            }
+        }()
+
         let renderStart = CFAbsoluteTimeGetCurrent()
         if highlights.isEmpty {
             print("  -> Hiding highlights (empty)")
             highlightRenderer.hide()
         } else {
             print("  -> Showing \(highlights.count) highlights")
-            highlightRenderer.show(highlights: highlights)
+            highlightRenderer.show(highlights: highlights, targetScreen: targetScreen)
         }
         let renderTime = (CFAbsoluteTimeGetCurrent() - renderStart) * 1000
 

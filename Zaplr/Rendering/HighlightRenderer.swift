@@ -225,7 +225,7 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         )
     }
 
-    func show(highlights: [Highlight]) {
+    func show(highlights: [Highlight], targetScreen: NSScreen? = nil) {
         let renderStart = CFAbsoluteTimeGetCurrent()
 
         guard isEnabled else {
@@ -247,8 +247,12 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         // Create label layers for highlights with labels
         guard let metalView = metalView else { return }
 
-        let screenHeight = NSScreen.main?.frame.height ?? 0
-        let screenWidth = NSScreen.main?.frame.width ?? 0
+        // Use the target screen (the one containing the focused window), or fall back to main screen
+        let screen = targetScreen ?? NSScreen.main
+        let screenHeight = screen?.frame.height ?? 0
+        let screenWidth = screen?.frame.width ?? 0
+
+        debugLog("🖥️ Using screen: \(screen?.localizedName ?? "unknown") - \(screenWidth)x\(screenHeight)")
 
         // Filter highlights with labels
         let highlightsWithLabels = highlights.filter { $0.label != nil }

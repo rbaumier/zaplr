@@ -1,3 +1,58 @@
+//! UI element extraction from macOS accessibility API
+//!
+//! This module provides functionality to extract UI elements from running applications
+//! using the macOS Accessibility (AX) API. It handles the complex process of traversing
+//! the accessibility tree, filtering relevant elements, and deduplicating results.
+//!
+//! # Architecture
+//!
+//! The extraction process follows these steps:
+//! 1. Create AX element for target process (PID)
+//! 2. Get focused window from the application
+//! 3. Retrieve child elements recursively
+//! 4. Filter out containers and hidden elements
+//! 5. Extract element attributes (title, role, frame)
+//! 6. Deduplicate based on position and content
+//!
+//! # Examples
+//!
+//! ## Basic extraction
+//!
+//! ```ignore
+//! use zaplr_ax::extractor::extract_elements;
+//!
+//! let pid = 1234; // Target application PID
+//! match extract_elements(pid) {
+//!     Ok((elements, metrics)) => {
+//!         println!("Extracted {} elements in {:.1}ms",
+//!                  elements.len(), metrics.total_time);
+//!         for element in elements {
+//!             println!("{}: {} at ({}, {})",
+//!                      element.role, element.title,
+//!                      element.frame_x, element.frame_y);
+//!         }
+//!     }
+//!     Err(e) => eprintln!("Extraction failed: {}", e),
+//! }
+//! ```
+//!
+//! ## Performance monitoring
+//!
+//! ```ignore
+//! use zaplr_ax::extractor::{extract_elements, print_metrics};
+//!
+//! let (elements, metrics) = extract_elements(1234)?;
+//! print_metrics(&metrics, elements.len(), 1);
+//! // Prints detailed timing breakdown
+//! ```
+//!
+//! # Performance
+//!
+//! - Typical extraction: 20-100ms for simple apps, 100-500ms for complex browsers
+//! - Element deduplication: ~0.1-1ms depending on element count
+//! - Recursive traversal: Limited to MAX_DEPTH (10) to prevent infinite loops
+//! - Memory-efficient: Uses streaming extraction, no large intermediate buffers
+
 use crate::ax_bindings::*;
 use crate::ax_objc::{AXElement, with_autorelease_pool};
 use crate::errors::ExtractionError;

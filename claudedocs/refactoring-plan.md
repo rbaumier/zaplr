@@ -248,8 +248,13 @@ High-impact, low-risk improvements that provide immediate benefits.
   - Tests: 6 comprehensive tests validating error behavior
   - Result: Type-safe error handling with context and metadata (48/48 tests passed)
 
-- [ ] **#32 LOW: Improve documentation** - Add module-level docs and examples
-  - Add: Doc comments for public APIs, usage examples
+- [x] **#32 LOW: Improve documentation** - Add module-level docs and examples ✅
+  - Added: lib.rs module documentation (library overview, FFI interface, performance notes)
+  - Added: errors.rs module documentation with examples
+  - Added: extractor.rs module documentation (architecture, examples, performance)
+  - Added: label_placement.rs module documentation (algorithm, examples, FFI usage)
+  - Tests: 48 unit tests passed, 6 doc examples (ignored as they reference private modules)
+  - Result: Comprehensive documentation for all public modules with usage examples
 
 - [ ] **#33 LOW: Add input validation** - Validate FFI parameters
   - Check: Null pointers, invalid dimensions, bounds
@@ -333,10 +338,11 @@ High-impact, low-risk improvements that provide immediate benefits.
   - ✅ #27: Label placement algorithm optimized with spatial grid (O(n) → O(1))
   - ✅ #28: FFI data copying reduced - eliminated memory leak with CString pattern
   - ✅ #29: Memory pressure handling (skipped - not needed)
-- 📋 **Rust Issues**: 1/8 complete
+- 📋 **Rust Issues**: 2/8 complete
   - ✅ #31: Comprehensive error types with structured error handling
+  - ✅ #32: Improved documentation with module-level docs and examples
 
-**Overall Progress**: 34/39 issues resolved (87%) - Rust Code Quality improvements in progress! ⚡
+**Overall Progress**: 35/39 issues resolved (90%) - Rust Code Quality improvements in progress! ⚡
 
 ---
 

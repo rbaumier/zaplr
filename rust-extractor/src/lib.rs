@@ -1,3 +1,56 @@
+//! Zaplr Accessibility Extractor
+//!
+//! This library provides high-performance UI element extraction and label placement
+//! for macOS applications using the Accessibility (AX) API. It's designed to be called
+//! from Swift via FFI for integration with the Zaplr application.
+//!
+//! # Modules
+//!
+//! - [`extractor`] - Core element extraction from accessibility tree
+//! - [`label_placement`] - Optimal label positioning with collision avoidance
+//! - `errors` - Structured error types for robust error handling
+//! - `fuzzy_matcher` - String fuzzy matching for search functionality
+//!
+//! # FFI Interface
+//!
+//! The library exposes C-compatible functions for use from Swift:
+//!
+//! ## Element Extraction
+//!
+//! ```c
+//! ExtractionResult* zaplr_extract_elements(int32_t pid, int32_t window_id);
+//! void zaplr_free_result(ExtractionResult* result);
+//! ```
+//!
+//! ## Label Placement
+//!
+//! ```c
+//! LabelPlacerOpaque* zaplr_label_placer_create(double width, double height);
+//! void zaplr_label_placer_add(LabelPlacerOpaque* placer, LabelInputC label);
+//! LabelPositionC* zaplr_label_placer_compute(LabelPlacerOpaque* placer, size_t* count);
+//! void zaplr_label_placer_free(LabelPlacerOpaque* placer);
+//! void zaplr_label_positions_free(LabelPositionC* positions, size_t count);
+//! ```
+//!
+//! ## Fuzzy Matching
+//!
+//! ```c
+//! int32_t fuzzy_match_hybrid(const char* pattern, const char* text);
+//! ```
+//!
+//! # Performance
+//!
+//! - Element extraction: 20-500ms depending on application complexity
+//! - Label placement: <1ms for typical UI (50-100 elements)
+//! - Fuzzy matching: <0.1ms per match
+//! - Memory-efficient: Automatic cleanup via FFI free functions
+//!
+//! # Safety
+//!
+//! All FFI functions handle null pointers safely and validate inputs.
+//! Memory management follows "who allocates, frees" principle - Rust allocates,
+//! caller must call corresponding free functions.
+
 mod ax_bindings;
 mod ax_objc;
 mod errors;

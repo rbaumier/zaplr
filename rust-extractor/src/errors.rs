@@ -1,6 +1,49 @@
+//! Error types for UI element extraction
+//!
+//! This module provides structured error types for the accessibility element extraction process.
+//! Instead of generic string errors, it offers specific error variants with rich context for
+//! better error handling and recovery strategies.
+//!
+//! # Examples
+//!
+//! ## Basic error handling
+//!
+//! ```ignore
+//! use zaplr_ax::errors::ExtractionError;
+//!
+//! fn process_extraction(result: Result<Vec<Element>, ExtractionError>) {
+//!     match result {
+//!         Ok(elements) => println!("Extracted {} elements", elements.len()),
+//!         Err(e) if e.is_recoverable() => {
+//!             eprintln!("Recoverable error ({}): {}", e.severity(), e);
+//!             // Retry logic here
+//!         },
+//!         Err(e) => {
+//!             eprintln!("Fatal error: {}", e);
+//!             // Graceful degradation
+//!         }
+//!     }
+//! }
+//! ```
+//!
+//! ## Checking error properties
+//!
+//! ```ignore
+//! use zaplr_ax::errors::{ExtractionError, ErrorSeverity};
+//!
+//! let error = ExtractionError::NoFocusedWindow { pid: 1234 };
+//!
+//! assert_eq!(error.pid(), Some(1234));
+//! assert!(error.is_recoverable());
+//! assert_eq!(error.severity(), ErrorSeverity::Medium);
+//! ```
+
 use std::fmt;
 
 /// Errors that can occur during UI element extraction
+///
+/// Each variant provides specific context about what went wrong, enabling
+/// targeted error handling and recovery strategies.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ExtractionError {
     /// Failed to create AX element for the given process

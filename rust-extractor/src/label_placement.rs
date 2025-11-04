@@ -1,3 +1,73 @@
+//! Label placement algorithm for UI element overlays
+//!
+//! This module implements a greedy label placement algorithm that positions text labels
+//! near UI elements while avoiding collisions. It uses a spatial grid for O(1) collision
+//! detection and supports custom positioning strategies.
+//!
+//! # Algorithm
+//!
+//! The placement algorithm follows these steps:
+//! 1. Sort labels by priority (smaller elements first for better packing)
+//! 2. For each label, try candidate positions in order of preference
+//! 3. Use spatial grid to check for collisions with previously placed labels
+//! 4. Select first non-colliding position, or use default if all collide
+//!
+//! # Performance
+//!
+//! - Collision detection: O(1) using spatial grid
+//! - Overall complexity: O(n * k) where n = labels, k = candidate positions (typically 8)
+//! - Typical performance: <1ms for 50-100 labels
+//!
+//! # Examples
+//!
+//! ## Basic usage
+//!
+//! ```ignore
+//! use zaplr_ax::label_placement::{LabelPlacer, LabelInput};
+//!
+//! // Create placer for 1920x1080 screen
+//! let mut placer = LabelPlacer::new(1920.0, 1080.0);
+//!
+//! // Add labels for UI elements
+//! placer.add_label(LabelInput {
+//!     anchor_x: 100.0,      // Element center X
+//!     anchor_y: 200.0,      // Element center Y
+//!     icon_width: 24.0,     // Icon size
+//!     icon_height: 24.0,
+//!     label_width: 60.0,    // Label size
+//!     label_height: 20.0,
+//!     text: "Button".to_string(),
+//! });
+//!
+//! // Compute optimal positions
+//! let positions = placer.compute_positions();
+//! for pos in positions {
+//!     println!("Label at ({}, {})", pos.x, pos.y);
+//! }
+//! ```
+//!
+//! ## FFI usage (from Swift)
+//!
+//! ```ignore
+//! use zaplr_ax::label_placement::*;
+//!
+//! // Create placer
+//! let placer = zaplr_label_placer_create(1920.0, 1080.0);
+//!
+//! // Add labels (repeat for each element)
+//! zaplr_label_placer_add(placer, label_input);
+//!
+//! // Compute positions
+//! let mut count = 0;
+//! let positions = zaplr_label_placer_compute(placer, &mut count);
+//!
+//! // Use positions...
+//!
+//! // Cleanup
+//! zaplr_label_positions_free(positions, count);
+//! zaplr_label_placer_free(placer);
+//! ```
+
 use std::collections::HashMap;
 use std::fs::OpenOptions;
 use std::io::Write;

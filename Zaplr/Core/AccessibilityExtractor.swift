@@ -18,6 +18,9 @@ class AccessibilityExtractor {
     // Element deduplication
     private let deduplicator = ElementDeduplicator()
 
+    // Element tree traversal
+    private lazy var treeTraversal = ElementTreeTraversal(propertyExtractor: propertyExtractor, specialCaseHandlers: specialCaseHandlers)
+
     init() {
         setupWorkspaceObserver()
     }
@@ -94,8 +97,7 @@ class AccessibilityExtractor {
 
         PerformanceProfiler.shared.start("5c_cache_lookup")
         // Check cache
-        if let cached = cache[windowID],
-           Date().timeIntervalSince(cached.timestamp) < cacheTimeout {
+        if let cached = accessibilityCache.getCachedElements(key: windowID) {
             print("Cache hit for window: \(windowID)")
             PerformanceProfiler.shared.end("5c_cache_lookup")
 
@@ -234,7 +236,7 @@ class AccessibilityExtractor {
         }
 
         // Update cache
-        cache[windowID] = CachedElements(elements: elements, timestamp: Date(), windowID: windowID)
+        accessibilityCache.setCachedElements(key: windowID, elements: AccessibilityCache.CachedElements(elements: elements, timestamp: Date(), windowID: windowID))
 
         let extractTime = (CFAbsoluteTimeGetCurrent() - extractStart) * 1000
         debugLog("⏱️ Extraction complete: \(elements.count) elements in \(String(format: "%.1f", extractTime))ms")
@@ -264,173 +266,9 @@ class AccessibilityExtractor {
         return deduplicator.deduplicate(elements)
     }
 
+    /// Main recursive extraction method - delegates to ElementTreeTraversal
     private func extractElementsRecursive(from element: AXUIElement, windowFrame: CGRect?, timeout: TimeInterval, bundleIdentifier: String? = nil, depth: Int = 0, isInMainContent: Bool = false) async -> [UIElement] {
-        let startTime = Date()
-        var elements: [UIElement] = []
-
-        // OPTIMIZATION: Limit recursion depth to avoid traversing entire tree
-        // Protection against pathological cases with infinite UI structures
-        let maxDepth = 20  // Increased from 15 to 20 for deeper UI trees
-        if depth > maxDepth {
-            return []
-        }
-
-        // MEGA-BATCH OPTIMIZATION: Fetch ALL attributes in ONE IPC call
-        // This reduces IPC calls from 3 per element to 1 per element (3x faster!)
-        // Cost of IPC roundtrip >> cost of fetching extra attributes
-        let attrs = getAttributes(element: element, attributes: [
-            kAXRoleAttribute,
-            kAXChildrenAttribute,
-            kAXTitleAttribute,
-            kAXValueAttribute,
-            kAXPositionAttribute,
-            kAXSizeAttribute,
-            kAXHiddenAttribute
-        ])
-
-        // Extract role from batched attributes
-        guard let role = attrs[kAXRoleAttribute] as? String else {
-            debugLog("   ⚠️ Element has no role attribute - skipping")
-            return []
-        }
-
-        // SEMANTIC PRUNING: Skip elements that never contain clickable content
-        // This eliminates entire subtrees from traversal (50-80% fewer IPC calls!)
-        let ignoredRoles = [
-            "AXMenuBar", "AXMenu", "AXMenuItem", "AXMenuBarItem",  // Menu elements (original)
-            "AXScrollBar",           // Scroll bars
-            "AXSplitter",            // View splitters (draggable dividers)
-            // Note: AXSplitGroup removed - it's the main content container in Finder!
-            "AXToolbar"              // Toolbars (rarely contain interesting clickables)
-        ]
-
-        if ignoredRoles.contains(role) {
-            debugLog("   ✂️ IGNORED: \(role) (semantic pruning)")
-            return []
-        }
-
-        // GEOMETRIC PRUNING: Skip elements entirely outside the window frame
-        // If a container is off-screen, ALL its children are too (massive IPC savings!)
-        // IMPORTANT: Don't prune the root AXApplication element - it may have an invalid frame
-        if let windowFrame = windowFrame, role != "AXApplication" {
-            // Extract element's frame from batched attributes
-            if let position = attrs[kAXPositionAttribute],
-               let size = attrs[kAXSizeAttribute] {
-                var point = CGPoint.zero
-                var rectSize = CGSize.zero
-                AXValueGetValue(position as! AXValue, .cgPoint, &point)
-                AXValueGetValue(size as! AXValue, .cgSize, &rectSize)
-                let elementFrame = CGRect(origin: point, size: rectSize)
-
-                // If element doesn't intersect window, skip entire subtree!
-                // This is the KEY optimization - stops recursion into invisible branches
-                if !windowFrame.intersects(elementFrame) && elementFrame != .zero {
-                    debugLog("   ✂️ PRUNED: \(role) off-screen at \(elementFrame) (window: \(windowFrame))")
-                    return []
-                }
-            }
-        }
-
-        // Log every element type we encounter (for Finder debugging)
-        debugLog("🔎 Checking element: role=\(role), depth=\(depth), isInMainContent=\(isInMainContent)")
-
-        // MAIN CONTENT DETECTION: When we encounter AXWebArea, mark all descendants as main content
-        // This is the structural marker for web content in browsers
-        var currentIsInMainContent = isInMainContent
-        if role == AXRole.webArea.rawValue {
-            currentIsInMainContent = true
-            let logMessage = "[\(DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium))] 🌐 Found AXWebArea, extracting web elements (main content)...\n"
-            if let data = logMessage.data(using: .utf8) {
-                if FileManager.default.fileExists(atPath: "/tmp/zaplr-debug.log") {
-                    if let fileHandle = FileHandle(forWritingAtPath: "/tmp/zaplr-debug.log") {
-                        fileHandle.seekToEndOfFile()
-                        fileHandle.write(data)
-                        fileHandle.closeFile()
-                    }
-                }
-            }
-            debugLog("📍 Using WebArea extraction path - marking all descendants as main content")
-        }
-
-        // Special handling for WebArea - use search predicates for web content
-        if role == "AXWebArea" {
-            if let webElements = extractWebAreaElements(from: element) {
-                let countMsg = "[\(DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium))] ✨ Extracted \(webElements.count) web elements\n"
-                if let data = countMsg.data(using: .utf8) {
-                    if FileManager.default.fileExists(atPath: "/tmp/zaplr-debug.log") {
-                        if let fileHandle = FileHandle(forWritingAtPath: "/tmp/zaplr-debug.log") {
-                            fileHandle.seekToEndOfFile()
-                            fileHandle.write(data)
-                            fileHandle.closeFile()
-                        }
-                    }
-                }
-                elements.append(contentsOf: webElements)
-            } else {
-                let failMsg = "[\(DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium))] ⚠️ WebArea extraction returned nil\n"
-                if let data = failMsg.data(using: .utf8) {
-                    if FileManager.default.fileExists(atPath: "/tmp/zaplr-debug.log") {
-                        if let fileHandle = FileHandle(forWritingAtPath: "/tmp/zaplr-debug.log") {
-                            fileHandle.seekToEndOfFile()
-                            fileHandle.write(data)
-                            fileHandle.closeFile()
-                        }
-                    }
-                }
-            }
-            return elements
-        }
-
-        // Check if element is clickable (using role already fetched above)
-        let clickableRoles = ["AXButton", "AXLink", "AXMenuItem", "AXPopUpButton",
-                              "AXCheckBox", "AXRadioButton", "AXTextField", "AXTextArea",
-                              "AXRow", "AXStaticText"]
-
-        // Try to extract element if it's a clickable role
-        if clickableRoles.contains(role) {
-            if let uiElement = tryExtractElement(from: element, role: role, attrs: attrs, bundleIdentifier: bundleIdentifier, isInMainContent: currentIsInMainContent) {
-                elements.append(uiElement)
-            }
-        }
-
-        // Check timeout
-        if Date().timeIntervalSince(startTime) > timeout {
-            return elements
-        }
-
-        // Recursively get children (already fetched in mega-batch above!)
-        if let children = attrs[kAXChildrenAttribute] as? [AXUIElement] {
-            if children.count > 0 {
-                debugLog("   → Element \(role) has \(children.count) children, recursing...")
-                // NEW: Log ALL child roles BEFORE processing to identify which ones are being filtered
-                for (i, child) in children.enumerated() {
-                    if let childRole = getAttribute(element: child, attribute: kAXRoleAttribute) as? String {
-                        debugLog("      📋 Child \(i+1)/\(children.count): \(childRole)")
-                    } else {
-                        debugLog("      ⚠️ Child \(i+1)/\(children.count): NO ROLE!")
-                    }
-                }
-            }
-
-            // FINDER SPECIAL CASE: Handle AXRow elements specially (only extract first AXCell)
-            if await handleFinderRow(children, elements: &elements, role: role, bundleIdentifier: bundleIdentifier, windowFrame: windowFrame, timeout: timeout, startTime: startTime, depth: depth, isInMainContent: currentIsInMainContent) {
-                return elements
-            }
-
-            for (index, child) in children.enumerated() {
-                if Date().timeIntervalSince(startTime) > timeout {
-                    debugLog("   ⏱️ Timeout reached at depth \(depth)")
-                    break
-                }
-                elements.append(contentsOf: await extractElementsRecursive(from: child, windowFrame: windowFrame, timeout: timeout - Date().timeIntervalSince(startTime), bundleIdentifier: bundleIdentifier, depth: depth + 1, isInMainContent: currentIsInMainContent))
-            }
-        } else {
-            if role != "AXStaticText" {  // Don't log for common leaf nodes
-                debugLog("   → Element \(role) has no children")
-            }
-        }
-
-        return elements
+        return await treeTraversal.extractElementsRecursive(from: element, windowFrame: windowFrame, timeout: timeout, bundleIdentifier: bundleIdentifier, depth: depth, isInMainContent: isInMainContent)
     }
 
     // Special case handler methods moved to SpecialCaseHandlers class below
@@ -459,124 +297,6 @@ class AccessibilityExtractor {
 
     func invalidateCache() {
         accessibilityCache.invalidateCache()
-    }
-
-    // MARK: - Helper Methods for extractElementsRecursive
-
-    /// Handle Finder AXRow special case: only extract first AXCell (file name)
-    /// Returns true if handled (caller should return immediately), false otherwise
-    private func handleFinderRow(_ children: [AXUIElement], elements: inout [UIElement], role: String, bundleIdentifier: String?, windowFrame: CGRect?, timeout: TimeInterval, startTime: Date, depth: Int, isInMainContent: Bool) async -> Bool {
-        // Check if this is a Finder AXRow
-        guard bundleIdentifier == Constants.finderBundleID && role == AXRole.row.rawValue else {
-            return false
-        }
-
-        debugLog("   🗂️ FINDER ROW: Only extracting first cell (file name)")
-
-        // Find the first AXCell child
-        if let firstCell = children.first(where: { child in
-            if let childRole = getAttribute(element: child, attribute: kAXRoleAttribute) as? String {
-                return childRole == AXRole.cell.rawValue
-            }
-            return false
-        }) {
-            // Only recurse into the first cell (which contains the file name)
-            elements.append(contentsOf: await extractElementsRecursive(from: firstCell, windowFrame: windowFrame, timeout: timeout - Date().timeIntervalSince(startTime), bundleIdentifier: bundleIdentifier, depth: depth + 1, isInMainContent: isInMainContent))
-        }
-
-        // Indicate that special handling was done - caller should return
-        return true
-    }
-
-    /// Try to extract a UI element from an AXUIElement if it meets inclusion criteria
-    /// Returns nil if element should be skipped (window controls, hidden, too small, Finder row containers)
-    private func tryExtractElement(from element: AXUIElement, role: String, attrs: [String: AnyObject], bundleIdentifier: String?, isInMainContent: Bool) -> UIElement? {
-        // Get subrole for filtering
-        let subrole = getAttribute(element: element, attribute: kAXSubroleAttribute) as? String
-        let windowControlSubroles = ["AXCloseButton", "AXMinimizeButton", "AXZoomButton", "AXFullScreenButton"]
-
-        // FILTER 1: Skip window control buttons
-        if let subrole = subrole, windowControlSubroles.contains(subrole) {
-            debugLog("   ✂️ FILTERED: Window control button (\(subrole)) - skipping extraction")
-            return nil
-        }
-
-        // FILTER 2: Skip hidden elements
-        if let hidden = attrs[kAXHiddenAttribute] as? Bool, hidden {
-            debugLog("   ✂️ FILTERED: Hidden element - skipping extraction")
-            return nil
-        }
-
-        // Extract title from various sources
-        var title: String? = nil
-
-        // PRIORITY 1: Try Title, Value, Description, Help attributes
-        title = attrs[kAXTitleAttribute] as? String
-        if title == nil || title?.isEmpty == true {
-            title = attrs[kAXValueAttribute] as? String
-        }
-        if title == nil || title?.isEmpty == true {
-            title = getAttribute(element: element, attribute: kAXDescriptionAttribute) as? String
-        }
-        if title == nil || title?.isEmpty == true {
-            title = getAttribute(element: element, attribute: kAXHelpAttribute) as? String
-        }
-
-        // PRIORITY 2: Try to get title from children
-        if (title == nil || title?.isEmpty == true), let children = attrs[kAXChildrenAttribute] as? [AXUIElement], !children.isEmpty {
-            for child in children {
-                if let childTitle = getAttribute(element: child, attribute: kAXTitleAttribute) as? String, !childTitle.isEmpty {
-                    title = childTitle
-                    debugLog("   📝 Got title from child: '\(childTitle)'")
-                    break
-                } else if let childValue = getAttribute(element: child, attribute: kAXValueAttribute) as? String, !childValue.isEmpty {
-                    title = childValue
-                    debugLog("   📝 Got value from child: '\(childValue)'")
-                    break
-                }
-            }
-        }
-
-        // PRIORITY 3: Check subrole, then role as fallback
-        if title == nil || title?.isEmpty == true {
-            if let subrole = subrole {
-                title = subrole.replacingOccurrences(of: "AX", with: "")
-                debugLog("   📝 No title found, using subrole: '\(title!)'")
-            } else {
-                title = role.replacingOccurrences(of: "AX", with: "")
-                debugLog("   📝 No title found, using role as fallback: '\(title!)'")
-            }
-        }
-
-        // Extract position and size
-        var point = CGPoint.zero
-        var rectSize = CGSize.zero
-
-        if let position = attrs[kAXPositionAttribute] {
-            AXValueGetValue(position as! AXValue, .cgPoint, &point)
-        }
-
-        if let size = attrs[kAXSizeAttribute] {
-            AXValueGetValue(size as! AXValue, .cgSize, &rectSize)
-        }
-
-        let frame = CGRect(origin: point, size: rectSize)
-
-        // FILTER 3: Size check - minimum 5x5 pixels
-        let meetsMinimumSize = frame.width >= 5 && frame.height >= 5
-
-        // FILTER 4: Finder row containers should not be added (but their children will be extracted)
-        let isFinderRowContainer = bundleIdentifier == Constants.finderBundleID &&
-                                   (role == AXRole.row.rawValue || role == AXRole.outlineRow.rawValue)
-
-        debugLog("📦 Element: '\(title ?? "NO TITLE")' (\(role)) - x:\(String(format: "%.1f", frame.origin.x)) y:\(String(format: "%.1f", frame.origin.y)) w:\(String(format: "%.1f", frame.width)) h:\(String(format: "%.1f", frame.height)) - \(meetsMinimumSize && !isFinderRowContainer ? "✅ INCLUDED" : "❌ FILTERED (\(isFinderRowContainer ? "Finder AXRow container" : "too small"))")")
-
-        // Only return element if it meets all criteria
-        guard meetsMinimumSize && !isFinderRowContainer else {
-            return nil
-        }
-
-        return UIElement(title: title!, role: role, frame: frame, axElement: element, isFromMainContent: isInMainContent)
     }
 
     deinit {
@@ -905,6 +625,283 @@ class ElementDeduplicator {
         }
 
         return uniqueElements
+    }
+}
+
+// MARK: - Element Tree Traversal
+
+/// Handles recursive traversal of accessibility element tree
+/// Encapsulates all tree traversal logic, filtering, and special cases
+class ElementTreeTraversal {
+    private let propertyExtractor: ElementPropertyExtractor
+    private let specialCaseHandlers: SpecialCaseHandlers
+
+    init(propertyExtractor: ElementPropertyExtractor, specialCaseHandlers: SpecialCaseHandlers) {
+        self.propertyExtractor = propertyExtractor
+        self.specialCaseHandlers = specialCaseHandlers
+    }
+
+    /// Main recursive extraction method
+    func extractElementsRecursive(from element: AXUIElement, windowFrame: CGRect?, timeout: TimeInterval, bundleIdentifier: String? = nil, depth: Int = 0, isInMainContent: Bool = false) async -> [UIElement] {
+        let startTime = Date()
+        var elements: [UIElement] = []
+
+        // OPTIMIZATION: Limit recursion depth to avoid traversing entire tree
+        let maxDepth = 20
+        if depth > maxDepth {
+            return []
+        }
+
+        // MEGA-BATCH OPTIMIZATION: Fetch ALL attributes in ONE IPC call
+        let attrs = propertyExtractor.getAttributes(element: element, attributes: [
+            kAXRoleAttribute,
+            kAXChildrenAttribute,
+            kAXTitleAttribute,
+            kAXValueAttribute,
+            kAXPositionAttribute,
+            kAXSizeAttribute,
+            kAXHiddenAttribute
+        ])
+
+        // Extract role from batched attributes
+        guard let role = attrs[kAXRoleAttribute] as? String else {
+            debugLog("   ⚠️ Element has no role attribute - skipping")
+            return []
+        }
+
+        // SEMANTIC PRUNING: Skip elements that never contain clickable content
+        let ignoredRoles = [
+            "AXMenuBar", "AXMenu", "AXMenuItem", "AXMenuBarItem",
+            "AXScrollBar", "AXSplitter", "AXToolbar"
+        ]
+
+        if ignoredRoles.contains(role) {
+            debugLog("   ✂️ IGNORED: \(role) (semantic pruning)")
+            return []
+        }
+
+        // GEOMETRIC PRUNING: Skip elements entirely outside the window frame
+        if let windowFrame = windowFrame, role != "AXApplication" {
+            if let position = attrs[kAXPositionAttribute],
+               let size = attrs[kAXSizeAttribute] {
+                var point = CGPoint.zero
+                var rectSize = CGSize.zero
+                AXValueGetValue(position as! AXValue, .cgPoint, &point)
+                AXValueGetValue(size as! AXValue, .cgSize, &rectSize)
+                let elementFrame = CGRect(origin: point, size: rectSize)
+
+                if !windowFrame.intersects(elementFrame) && elementFrame != .zero {
+                    debugLog("   ✂️ PRUNED: \(role) off-screen at \(elementFrame) (window: \(windowFrame))")
+                    return []
+                }
+            }
+        }
+
+        debugLog("🔎 Checking element: role=\(role), depth=\(depth), isInMainContent=\(isInMainContent)")
+
+        // MAIN CONTENT DETECTION: When we encounter AXWebArea, mark all descendants as main content
+        var currentIsInMainContent = isInMainContent
+        if role == AXRole.webArea.rawValue {
+            currentIsInMainContent = true
+            let logMessage = "[\(DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium))] 🌐 Found AXWebArea, extracting web elements (main content)...\n"
+            if let data = logMessage.data(using: .utf8) {
+                if FileManager.default.fileExists(atPath: "/tmp/zaplr-debug.log") {
+                    if let fileHandle = FileHandle(forWritingAtPath: "/tmp/zaplr-debug.log") {
+                        fileHandle.seekToEndOfFile()
+                        fileHandle.write(data)
+                        fileHandle.closeFile()
+                    }
+                }
+            }
+            debugLog("📍 Using WebArea extraction path - marking all descendants as main content")
+        }
+
+        // Special handling for WebArea - use search predicates for web content
+        if role == "AXWebArea" {
+            if let webElements = specialCaseHandlers.extractWebAreaElements(from: element) {
+                let countMsg = "[\(DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium))] ✨ Extracted \(webElements.count) web elements\n"
+                if let data = countMsg.data(using: .utf8) {
+                    if FileManager.default.fileExists(atPath: "/tmp/zaplr-debug.log") {
+                        if let fileHandle = FileHandle(forWritingAtPath: "/tmp/zaplr-debug.log") {
+                            fileHandle.seekToEndOfFile()
+                            fileHandle.write(data)
+                            fileHandle.closeFile()
+                        }
+                    }
+                }
+                elements.append(contentsOf: webElements)
+            } else {
+                let failMsg = "[\(DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium))] ⚠️ WebArea extraction returned nil\n"
+                if let data = failMsg.data(using: .utf8) {
+                    if FileManager.default.fileExists(atPath: "/tmp/zaplr-debug.log") {
+                        if let fileHandle = FileHandle(forWritingAtPath: "/tmp/zaplr-debug.log") {
+                            fileHandle.seekToEndOfFile()
+                            fileHandle.write(data)
+                            fileHandle.closeFile()
+                        }
+                    }
+                }
+            }
+            return elements
+        }
+
+        // Check if element is clickable
+        let clickableRoles = ["AXButton", "AXLink", "AXMenuItem", "AXPopUpButton",
+                              "AXCheckBox", "AXRadioButton", "AXTextField", "AXTextArea",
+                              "AXRow", "AXStaticText"]
+
+        // Try to extract element if it's a clickable role
+        if clickableRoles.contains(role) {
+            if let uiElement = tryExtractElement(from: element, role: role, attrs: attrs, bundleIdentifier: bundleIdentifier, isInMainContent: currentIsInMainContent) {
+                elements.append(uiElement)
+            }
+        }
+
+        // Check timeout
+        if Date().timeIntervalSince(startTime) > timeout {
+            return elements
+        }
+
+        // Recursively get children
+        if let children = attrs[kAXChildrenAttribute] as? [AXUIElement] {
+            if children.count > 0 {
+                debugLog("   → Element \(role) has \(children.count) children, recursing...")
+                for (i, child) in children.enumerated() {
+                    if let childRole = propertyExtractor.getAttribute(element: child, attribute: kAXRoleAttribute) as? String {
+                        debugLog("      📋 Child \(i+1)/\(children.count): \(childRole)")
+                    } else {
+                        debugLog("      ⚠️ Child \(i+1)/\(children.count): NO ROLE!")
+                    }
+                }
+            }
+
+            // FINDER SPECIAL CASE: Handle AXRow elements specially
+            if await handleFinderRow(children, elements: &elements, role: role, bundleIdentifier: bundleIdentifier, windowFrame: windowFrame, timeout: timeout, startTime: startTime, depth: depth, isInMainContent: currentIsInMainContent) {
+                return elements
+            }
+
+            for (index, child) in children.enumerated() {
+                if Date().timeIntervalSince(startTime) > timeout {
+                    debugLog("   ⏱️ Timeout reached at depth \(depth)")
+                    break
+                }
+                elements.append(contentsOf: await extractElementsRecursive(from: child, windowFrame: windowFrame, timeout: timeout - Date().timeIntervalSince(startTime), bundleIdentifier: bundleIdentifier, depth: depth + 1, isInMainContent: currentIsInMainContent))
+            }
+        } else {
+            if role != "AXStaticText" {
+                debugLog("   → Element \(role) has no children")
+            }
+        }
+
+        return elements
+    }
+
+    /// Handle Finder AXRow special case: only extract first AXCell (file name)
+    private func handleFinderRow(_ children: [AXUIElement], elements: inout [UIElement], role: String, bundleIdentifier: String?, windowFrame: CGRect?, timeout: TimeInterval, startTime: Date, depth: Int, isInMainContent: Bool) async -> Bool {
+        guard bundleIdentifier == Constants.finderBundleID && role == AXRole.row.rawValue else {
+            return false
+        }
+
+        debugLog("   🗂️ FINDER ROW: Only extracting first cell (file name)")
+
+        if let firstCell = children.first(where: { child in
+            if let childRole = propertyExtractor.getAttribute(element: child, attribute: kAXRoleAttribute) as? String {
+                return childRole == AXRole.cell.rawValue
+            }
+            return false
+        }) {
+            elements.append(contentsOf: await extractElementsRecursive(from: firstCell, windowFrame: windowFrame, timeout: timeout - Date().timeIntervalSince(startTime), bundleIdentifier: bundleIdentifier, depth: depth + 1, isInMainContent: isInMainContent))
+        }
+
+        return true
+    }
+
+    /// Try to extract a UI element from an AXUIElement if it meets inclusion criteria
+    private func tryExtractElement(from element: AXUIElement, role: String, attrs: [String: AnyObject], bundleIdentifier: String?, isInMainContent: Bool) -> UIElement? {
+        let subrole = propertyExtractor.getAttribute(element: element, attribute: kAXSubroleAttribute) as? String
+        let windowControlSubroles = ["AXCloseButton", "AXMinimizeButton", "AXZoomButton", "AXFullScreenButton"]
+
+        // FILTER 1: Skip window control buttons
+        if let subrole = subrole, windowControlSubroles.contains(subrole) {
+            debugLog("   ✂️ FILTERED: Window control button (\(subrole)) - skipping extraction")
+            return nil
+        }
+
+        // FILTER 2: Skip hidden elements
+        if let hidden = attrs[kAXHiddenAttribute] as? Bool, hidden {
+            debugLog("   ✂️ FILTERED: Hidden element - skipping extraction")
+            return nil
+        }
+
+        // Extract title from various sources
+        var title: String? = nil
+
+        // PRIORITY 1: Try Title, Value, Description, Help attributes
+        title = attrs[kAXTitleAttribute] as? String
+        if title == nil || title?.isEmpty == true {
+            title = attrs[kAXValueAttribute] as? String
+        }
+        if title == nil || title?.isEmpty == true {
+            title = propertyExtractor.getAttribute(element: element, attribute: kAXDescriptionAttribute) as? String
+        }
+        if title == nil || title?.isEmpty == true {
+            title = propertyExtractor.getAttribute(element: element, attribute: kAXHelpAttribute) as? String
+        }
+
+        // PRIORITY 2: Try to get title from children
+        if (title == nil || title?.isEmpty == true), let children = attrs[kAXChildrenAttribute] as? [AXUIElement], !children.isEmpty {
+            for child in children {
+                if let childTitle = propertyExtractor.getAttribute(element: child, attribute: kAXTitleAttribute) as? String, !childTitle.isEmpty {
+                    title = childTitle
+                    debugLog("   📝 Got title from child: '\(childTitle)'")
+                    break
+                } else if let childValue = propertyExtractor.getAttribute(element: child, attribute: kAXValueAttribute) as? String, !childValue.isEmpty {
+                    title = childValue
+                    debugLog("   📝 Got value from child: '\(childValue)'")
+                    break
+                }
+            }
+        }
+
+        // PRIORITY 3: Check subrole, then role as fallback
+        if title == nil || title?.isEmpty == true {
+            if let subrole = subrole {
+                title = subrole.replacingOccurrences(of: "AX", with: "")
+                debugLog("   📝 No title found, using subrole: '\(title!)'")
+            } else {
+                title = role.replacingOccurrences(of: "AX", with: "")
+                debugLog("   📝 No title found, using role as fallback: '\(title!)'")
+            }
+        }
+
+        // Extract position and size
+        var point = CGPoint.zero
+        var rectSize = CGSize.zero
+
+        if let position = attrs[kAXPositionAttribute] {
+            AXValueGetValue(position as! AXValue, .cgPoint, &point)
+        }
+
+        if let size = attrs[kAXSizeAttribute] {
+            AXValueGetValue(size as! AXValue, .cgSize, &rectSize)
+        }
+
+        let frame = CGRect(origin: point, size: rectSize)
+
+        // FILTER 3: Size check - minimum 5x5 pixels
+        let meetsMinimumSize = frame.width >= 5 && frame.height >= 5
+
+        // FILTER 4: Finder row containers should not be added
+        let isFinderRowContainer = bundleIdentifier == Constants.finderBundleID &&
+                                   (role == AXRole.row.rawValue || role == AXRole.outlineRow.rawValue)
+
+        debugLog("📦 Element: '\(title ?? "NO TITLE")' (\(role)) - x:\(String(format: "%.1f", frame.origin.x)) y:\(String(format: "%.1f", frame.origin.y)) w:\(String(format: "%.1f", frame.width)) h:\(String(format: "%.1f", frame.height)) - \(meetsMinimumSize && !isFinderRowContainer ? "✅ INCLUDED" : "❌ FILTERED (\(isFinderRowContainer ? "Finder AXRow container" : "too small"))")")
+
+        guard meetsMinimumSize && !isFinderRowContainer else {
+            return nil
+        }
+
+        return UIElement(title: title!, role: role, frame: frame, axElement: element, isFromMainContent: isInMainContent)
     }
 }
 

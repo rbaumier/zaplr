@@ -5,6 +5,19 @@ import AppKit
 
 // MARK: - Extraction Coordinator
 
+/// Progress events emitted during extraction
+enum ExtractionProgressEvent {
+    case extractionStarted(targetApp: String?)
+    case extractionCompleted(elementCount: Int, duration: TimeInterval)
+    case filteringCompleted(originalCount: Int, filteredCount: Int)
+    case extractionFailed(error: AccessibilityError)
+}
+
+/// Observer protocol for extraction progress
+protocol ExtractionProgressObserver: AnyObject {
+    func extractionProgress(_ event: ExtractionProgressEvent)
+}
+
 /// Result of filtered extraction
 struct FilteredExtractionResult {
     let elements: [UIElement]
@@ -18,21 +31,63 @@ struct FilteredExtractionResult {
 class ExtractionCoordinator {
     private let extractor: AccessibilityExtractor
     private let filterEngine: ElementFilterEngine
+    private var observers: [WeakObserverBox] = []
+
+    // Weak reference wrapper for observers
+    private class WeakObserverBox {
+        weak var observer: ExtractionProgressObserver?
+        init(_ observer: ExtractionProgressObserver) {
+            self.observer = observer
+        }
+    }
 
     init(extractor: AccessibilityExtractor, filterEngine: ElementFilterEngine) {
         self.extractor = extractor
         self.filterEngine = filterEngine
     }
 
+    /// Register an observer for progress events
+    func addObserver(_ observer: ExtractionProgressObserver) {
+        observers.append(WeakObserverBox(observer))
+    }
+
+    /// Remove an observer
+    func removeObserver(_ observer: ExtractionProgressObserver) {
+        observers.removeAll { $0.observer === observer }
+    }
+
+    private func notifyObservers(_ event: ExtractionProgressEvent) {
+        // Clean up nil references
+        observers.removeAll { $0.observer == nil }
+        // Notify all observers
+        for box in observers {
+            box.observer?.extractionProgress(event)
+        }
+    }
+
     /// Extract and filter elements for a target app
     func extractAndFilter(targetApp: NSRunningApplication?, timeout: TimeInterval = 5.0) async -> Result<FilteredExtractionResult, AccessibilityError> {
+        let bundleID = targetApp?.bundleIdentifier
+        let startTime = Date()
+
+        // Notify: extraction started
+        notifyObservers(.extractionStarted(targetApp: bundleID))
+
         // Extract elements
         let result = await extractor.extractElements(targetApp: targetApp, timeout: timeout)
 
         switch result {
         case .success(let (elements, context)):
+            let duration = Date().timeIntervalSince(startTime)
+
+            // Notify: extraction completed
+            notifyObservers(.extractionCompleted(elementCount: elements.count, duration: duration))
+
             // Apply context-aware filtering
             let (filteredElements, startIndex) = filterEngine.filter(elements, context: context)
+
+            // Notify: filtering completed
+            notifyObservers(.filteringCompleted(originalCount: elements.count, filteredCount: filteredElements.count))
 
             debugLog("🔄 Extraction complete: \(elements.count) elements → \(filteredElements.count) after filtering")
             debugLog("   Context: bundle=\(context.bundleIdentifier ?? "nil"), url=\(context.url ?? "nil")")
@@ -46,6 +101,8 @@ class ExtractionCoordinator {
             ))
 
         case .failure(let error):
+            // Notify: extraction failed
+            notifyObservers(.extractionFailed(error: error))
             return .failure(error)
         }
     }

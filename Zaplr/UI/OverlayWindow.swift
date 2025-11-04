@@ -131,136 +131,13 @@ class OverlayWindowController: NSObject, ObservableObject {
 
         // If already visible, clear search and rescan
         if isVisible {
-            debugLog("   → Rescan path (already visible)")
-            searchQuery = ""
-            results = []
-            // Keep SearchView visible during rescan
-
-            // Force a fresh extraction (bypass cache)
-            extractor.invalidateCache()
-
-            // Use stored target app - DON'T recapture frontmost (that's Zaplr now!)
-            let targetForRescan = currentTargetApp ?? targetApp
-
-            if targetForRescan == nil {
-                debugLog("⚠️ No target app available for rescan!")
-            } else {
-                debugLog("🎯 Rescanning app: \(targetForRescan?.bundleIdentifier ?? "unknown")")
-            }
-
-            // Extract elements
-            Task {
-                let result = await extractor.extractElements(targetApp: targetForRescan)
-
-                await MainActor.run {
-                    // Results will update when extraction completes
-
-                    switch result {
-                    case .success(let (elements, context)):
-                        self.currentError = nil
-
-                        // Apply context-aware filtering
-                        let (filteredElements, startIndex) = self.filterEngine.filter(elements, context: context)
-                        self.allElements = filteredElements
-                        self.shortcutStartIndex = startIndex
-
-                        debugLog("🔄 Rescanned: \(elements.count) elements -> \(filteredElements.count) after filtering from \(targetForRescan?.bundleIdentifier ?? "unknown")")
-                        debugLog("   Shortcut start index: \(startIndex)")
-                        self.updateResults()
-                    case .failure(let error):
-                        self.currentError = error
-                    }
-                }
-            }
-
+            handleRescan(targetApp: targetApp)
             return
         }
 
-        isVisible = true
-        KeyboardEventManager.shared.setOverlayVisible(true)
-
-        // Store the target app for future rescans
-        currentTargetApp = targetApp
-
-        PerformanceProfiler.shared.start("4b_window_show_instant")
-
-        // INSTANT: Clear previous data (keep isLoading = false so SearchView shows immediately)
-        searchQuery = ""
-        results = []
-        // Note: isLoading stays false so SearchView is visible immediately
-
-        // Window already created by prewarmWindow() - just center and show it
-        centerWindow()
-
-        // Activate app BEFORE showing window for reliable keyboard focus
-        NSApp.activate(ignoringOtherApps: true)
-        debugLog("🔵 After NSApp.activate:")
-        debugLog("   NSApp.isActive: \(NSApp.isActive)")
-        debugLog("   NSApp.activationPolicy: \(NSApp.activationPolicy().rawValue)")
-
-        // Show window and make it key
-        window?.makeKeyAndOrderFront(nil)
-
-        // Verify window became key and main
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
-            debugLog("🔵 After makeKeyAndOrderFront (100ms delay):")
-            debugLog("   Window.isKeyWindow: \(self?.window?.isKeyWindow ?? false)")
-            debugLog("   Window.isMainWindow: \(self?.window?.isMainWindow ?? false)")
-            debugLog("   NSApp.isActive: \(NSApp.isActive)")
-            debugLog("   NSApp.keyWindow: \(NSApp.keyWindow != nil)")
-            debugLog("   NSApp.mainWindow: \(NSApp.mainWindow != nil)")
-        }
-
-        // Install click outside monitor to close overlay
-        installClickOutsideMonitor()
-
-        PerformanceProfiler.shared.end("4b_window_show_instant")
-        debugLog("⚡ Overlay shown instantly (loading state)")
-
-        // CRITICAL: Give the run loop a chance to render the window BEFORE starting extraction
-        // This ensures the SearchView is visible and accepting input before the extraction blocks
-        DispatchQueue.main.async { [weak self] in
-            guard let self = self else { return }
-
-            // NOW extract in background - window is already rendered
-            Task.detached(priority: .userInitiated) { [weak self] in
-                guard let self = self else { return }
-                PerformanceProfiler.shared.start("5_extraction_async")
-                let result = await self.extractor.extractElements(targetApp: targetApp)
-                PerformanceProfiler.shared.end("5_extraction_async")
-
-                PerformanceProfiler.shared.start("6_ui_update")
-                await MainActor.run {
-                    // No need to set isLoading = false since we never set it to true
-
-                    switch result {
-                    case .success(let (elements, context)):
-                        self.currentError = nil
-
-                        // Apply context-aware filtering
-                        let (filteredElements, startIndex) = self.filterEngine.filter(elements, context: context)
-                        self.allElements = filteredElements
-                        self.shortcutStartIndex = startIndex
-
-                        print("Extracted \(elements.count) elements -> \(filteredElements.count) after filtering")
-                        debugLog("   Context: bundle=\(context.bundleIdentifier ?? "nil"), url=\(context.url ?? "nil")")
-                        debugLog("   Shortcut start index: \(startIndex)")
-                        self.updateResults()
-
-                        // Log overlay shown event with target app and element count
-                        let targetBundleID = self.currentTargetApp?.bundleIdentifier ?? "unknown"
-                        EventLogger.shared.log(.overlayShown(targetApp: targetBundleID, elementsCount: filteredElements.count))
-
-                    case .failure(let error):
-                        self.currentError = error
-                    }
-                }
-                PerformanceProfiler.shared.end("6_ui_update")
-
-                PerformanceProfiler.shared.end("4_overlay_show_total")
-                debugLog(PerformanceProfiler.shared.report())
-            }
-        }
+        prepareOverlayShow(targetApp: targetApp)
+        showAndActivateWindow()
+        performAsyncExtraction(targetApp: targetApp)
     }
 
     private func centerWindow() {
@@ -388,6 +265,143 @@ class OverlayWindowController: NSObject, ObservableObject {
     func openAccessibilityPreferences() {
         let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!
         NSWorkspace.shared.open(url)
+    }
+
+    /// Handle rescan when overlay is already visible
+    private func handleRescan(targetApp: NSRunningApplication?) {
+        debugLog("   → Rescan path (already visible)")
+        searchQuery = ""
+        results = []
+
+        // Force a fresh extraction (bypass cache)
+        extractor.invalidateCache()
+
+        // Use stored target app - DON'T recapture frontmost (that's Zaplr now!)
+        let targetForRescan = currentTargetApp ?? targetApp
+
+        if targetForRescan == nil {
+            debugLog("⚠️ No target app available for rescan!")
+        } else {
+            debugLog("🎯 Rescanning app: \(targetForRescan?.bundleIdentifier ?? "unknown")")
+        }
+
+        // Extract elements
+        Task {
+            let result = await extractor.extractElements(targetApp: targetForRescan)
+
+            await MainActor.run {
+                switch result {
+                case .success(let (elements, context)):
+                    self.currentError = nil
+
+                    // Apply context-aware filtering
+                    let (filteredElements, startIndex) = self.filterEngine.filter(elements, context: context)
+                    self.allElements = filteredElements
+                    self.shortcutStartIndex = startIndex
+
+                    debugLog("🔄 Rescanned: \(elements.count) elements -> \(filteredElements.count) after filtering from \(targetForRescan?.bundleIdentifier ?? "unknown")")
+                    debugLog("   Shortcut start index: \(startIndex)")
+                    self.updateResults()
+                case .failure(let error):
+                    self.currentError = error
+                }
+            }
+        }
+    }
+
+    /// Prepare overlay state before showing
+    private func prepareOverlayShow(targetApp: NSRunningApplication?) {
+        isVisible = true
+        KeyboardEventManager.shared.setOverlayVisible(true)
+
+        // Store the target app for future rescans
+        currentTargetApp = targetApp
+
+        PerformanceProfiler.shared.start("4b_window_show_instant")
+
+        // INSTANT: Clear previous data (keep isLoading = false so SearchView shows immediately)
+        searchQuery = ""
+        results = []
+        // Note: isLoading stays false so SearchView is visible immediately
+    }
+
+    /// Show and activate the overlay window
+    private func showAndActivateWindow() {
+        // Window already created by prewarmWindow() - just center and show it
+        centerWindow()
+
+        // Activate app BEFORE showing window for reliable keyboard focus
+        NSApp.activate(ignoringOtherApps: true)
+        debugLog("🔵 After NSApp.activate:")
+        debugLog("   NSApp.isActive: \(NSApp.isActive)")
+        debugLog("   NSApp.activationPolicy: \(NSApp.activationPolicy().rawValue)")
+
+        // Show window and make it key
+        window?.makeKeyAndOrderFront(nil)
+
+        // Verify window became key and main
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
+            debugLog("🔵 After makeKeyAndOrderFront (100ms delay):")
+            debugLog("   Window.isKeyWindow: \(self?.window?.isKeyWindow ?? false)")
+            debugLog("   Window.isMainWindow: \(self?.window?.isMainWindow ?? false)")
+            debugLog("   NSApp.isActive: \(NSApp.isActive)")
+            debugLog("   NSApp.keyWindow: \(NSApp.keyWindow != nil)")
+            debugLog("   NSApp.mainWindow: \(NSApp.mainWindow != nil)")
+        }
+
+        // Install click outside monitor to close overlay
+        installClickOutsideMonitor()
+
+        PerformanceProfiler.shared.end("4b_window_show_instant")
+        debugLog("⚡ Overlay shown instantly (loading state)")
+    }
+
+    /// Perform async extraction and UI update
+    private func performAsyncExtraction(targetApp: NSRunningApplication?) {
+        // CRITICAL: Give the run loop a chance to render the window BEFORE starting extraction
+        // This ensures the SearchView is visible and accepting input before the extraction blocks
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else { return }
+
+            // NOW extract in background - window is already rendered
+            Task.detached(priority: .userInitiated) { [weak self] in
+                guard let self = self else { return }
+                PerformanceProfiler.shared.start("5_extraction_async")
+                let result = await self.extractor.extractElements(targetApp: targetApp)
+                PerformanceProfiler.shared.end("5_extraction_async")
+
+                PerformanceProfiler.shared.start("6_ui_update")
+                await MainActor.run {
+                    // No need to set isLoading = false since we never set it to true
+
+                    switch result {
+                    case .success(let (elements, context)):
+                        self.currentError = nil
+
+                        // Apply context-aware filtering
+                        let (filteredElements, startIndex) = self.filterEngine.filter(elements, context: context)
+                        self.allElements = filteredElements
+                        self.shortcutStartIndex = startIndex
+
+                        print("Extracted \(elements.count) elements -> \(filteredElements.count) after filtering")
+                        debugLog("   Context: bundle=\(context.bundleIdentifier ?? "nil"), url=\(context.url ?? "nil")")
+                        debugLog("   Shortcut start index: \(startIndex)")
+                        self.updateResults()
+
+                        // Log overlay shown event with target app and element count
+                        let targetBundleID = self.currentTargetApp?.bundleIdentifier ?? "unknown"
+                        EventLogger.shared.log(.overlayShown(targetApp: targetBundleID, elementsCount: filteredElements.count))
+
+                    case .failure(let error):
+                        self.currentError = error
+                    }
+                }
+                PerformanceProfiler.shared.end("6_ui_update")
+
+                PerformanceProfiler.shared.end("4_overlay_show_total")
+                debugLog(PerformanceProfiler.shared.report())
+            }
+        }
     }
 
     func hide() {

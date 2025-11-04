@@ -47,11 +47,17 @@ High-impact, low-risk improvements that provide immediate benefits.
 ## Phase 2: Structural Improvements (Week 2-3)
 
 ### 2.1 God Object Refactoring
-- [ ] **#7 HIGH: Break down AccessibilityExtractor** (900+ lines)
-  - Extract: `ElementTreeTraversal.swift` (recursive logic)
-  - Extract: `ElementPropertyExtractor.swift` (attribute extraction)
-  - Extract: `SpecialCaseHandlers.swift` (Finder/browser special cases)
-  - Keep: Core coordination logic only
+- [ ] **#7 HIGH: Break down AccessibilityExtractor** (880 lines)
+  - ✅ Phase A Complete: Low-risk extractions (commits: 988ed63, 0ddf81c, 29a0972)
+    - ✅ Extract: `ElementPropertyExtractor` class (~100 lines) - attribute extraction
+    - ✅ Extract: `SpecialCaseHandlers` class (~115 lines) - Finder/browser special cases
+    - ✅ Extract: `AccessibilityCache` class (~68 lines) - cache management
+  - 🔄 Phase B Pending: Medium-risk extractions
+    - Extract: Deduplication logic
+    - Simplify: `extractElementsRecursive` helper methods
+  - 🔄 Phase C Pending: High-risk extraction
+    - Extract: `ElementTreeTraversal` class (recursive logic)
+  - Result: Main class reduced from 788 to ~597 lines of core logic
 
 - [ ] **#8 HIGH: Break down OverlayWindow** (900+ lines)
   - Extract: `LabelRenderer.swift` (label positioning/rendering)
@@ -233,17 +239,20 @@ High-impact, low-risk improvements that provide immediate benefits.
   - ✅ SupportedApps extraction
   - ✅ Performance metric formatting (already done)
   - ✅ URL validation extraction (already done)
-- 🔄 **Phase 2**: 2/7 complete (Type Safety complete!)
+- 🔄 **Phase 2**: 2.5/7 complete (Type Safety + God Object Phase A!)
   - ✅ AXRole enum created and implemented
   - ✅ BundleIdentifier constants centralized
-  - ⏳ God Object refactoring (pending)
+  - 🔄 God Object refactoring (Phase A complete, Phase B/C pending)
+    - ✅ Phase A: ElementPropertyExtractor, SpecialCaseHandlers, AccessibilityCache
+    - ⏳ Phase B: Deduplication, method simplification
+    - ⏳ Phase C: Tree traversal extraction
   - ⏳ Complex method simplification (pending)
 - 📋 **Phase 3**: 0/4 complete
 - 📋 **Phase 4**: 0/6 complete
 - 📋 **Phase 5**: 0/8 complete
 - 📋 **Rust Issues**: 0/8 complete
 
-**Overall Progress**: 8/39 issues resolved (21%)
+**Overall Progress**: 11/39 issues resolved (28%) - Phase A complete!
 
 ---
 

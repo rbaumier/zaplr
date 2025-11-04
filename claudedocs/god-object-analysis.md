@@ -76,36 +76,45 @@
 
 ## Proposed Extraction Strategy
 
-### Phase A: Low-Risk Extractions (Week 1)
+### Phase A: Low-Risk Extractions ✅ COMPLETE
 
-#### A1: Extract Property Extraction Layer
-**Target**: Create `ElementPropertyExtractor.swift`
-- Move: getAttribute, getAttributes, getParameterizedAttribute, createUIElement
+#### A1: Extract Property Extraction Layer ✅
+**Target**: ElementPropertyExtractor class (inline)
+- Moved: getAttribute, getAttributes, getParameterizedAttribute, createUIElement
 - **Risk**: LOW ✅
 - **Dependencies**: None (pure utility methods)
-- **Lines Reduced**: ~87 lines
+- **Lines Extracted**: ~100 lines
 - **Benefit**: Clean interface for AX API access
+- **Commit**: 988ed63
 
-#### A2: Extract Special Case Handlers
-**Target**: Create `SpecialCaseHandlers.swift`
-- Move: extractBrowserURL, findURLInWindow, extractWebAreaElements
+#### A2: Extract Special Case Handlers ✅
+**Target**: SpecialCaseHandlers class (inline)
+- Moved: extractBrowserURL, findURLInWindow, extractWebAreaElements
 - **Risk**: LOW ✅
 - **Dependencies**: ElementPropertyExtractor
-- **Lines Reduced**: ~110 lines
+- **Lines Extracted**: ~115 lines
 - **Benefit**: Isolate app-specific logic
+- **Commit**: 0ddf81c
 
-#### A3: Extract Cache Management
-**Target**: Create `AccessibilityCache.swift`
-- Move: getCachedAppElement, invalidateCache, appElementCache
+#### A3: Extract Cache Management ✅
+**Target**: AccessibilityCache class (inline)
+- Moved: getCachedAppElement, invalidateCache, cache dictionaries
 - **Risk**: LOW ✅
 - **Dependencies**: None
-- **Lines Reduced**: ~28 lines
-- **Benefit**: Reusable cache abstraction
+- **Lines Extracted**: ~68 lines
+- **Benefit**: Reusable cache abstraction with TTL
+- **Commit**: 29a0972
 
-**Expected Result After Phase A**:
-- AccessibilityExtractor: ~563 lines (down from 788)
-- 3 new focused files created
-- All low-risk code isolated
+**Actual Result After Phase A**:
+- AccessibilityExtractor.swift: 880 lines total (was 788 lines)
+- Main AccessibilityExtractor class: ~597 lines (reduced from 788)
+- 3 focused inline classes created: ~283 lines total
+  - ElementPropertyExtractor: ~100 lines
+  - SpecialCaseHandlers: ~115 lines
+  - AccessibilityCache: ~68 lines
+- Net complexity reduction: Main class logic reduced by ~191 lines through delegation
+- All low-risk code isolated with clean delegation pattern
+- Build: SUCCESS ✅
 
 ### Phase B: Medium-Risk Extractions (Week 2)
 

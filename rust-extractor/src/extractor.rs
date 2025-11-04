@@ -24,10 +24,10 @@
 //! let pid = 1234; // Target application PID
 //! match extract_elements(pid) {
 //!     Ok((elements, metrics)) => {
-//!         println!("Extracted {} elements in {:.1}ms",
+//!         debug_println!("Extracted {} elements in {:.1}ms",
 //!                  elements.len(), metrics.total_time);
 //!         for element in elements {
-//!             println!("{}: {} at ({}, {})",
+//!             debug_println!("{}: {} at ({}, {})",
 //!                      element.role, element.title,
 //!                      element.frame_x, element.frame_y);
 //!         }
@@ -52,6 +52,19 @@
 //! - Element deduplication: ~0.1-1ms depending on element count
 //! - Recursive traversal: Limited to MAX_DEPTH (10) to prevent infinite loops
 //! - Memory-efficient: Uses streaming extraction, no large intermediate buffers
+
+// Debug logging macro - only prints when debug-logging feature is enabled
+#[cfg(feature = "debug-logging")]
+macro_rules! debug_println {
+    ($($arg:tt)*) => {
+        debug_println!($($arg)*);
+    };
+}
+
+#[cfg(not(feature = "debug-logging"))]
+macro_rules! debug_println {
+    ($($arg:tt)*) => {{}};
+}
 
 use crate::ax_bindings::*;
 use crate::ax_objc::{AXElement, with_autorelease_pool};
@@ -86,19 +99,19 @@ pub struct Metrics {
 }
 
 pub fn print_metrics(m: &Metrics, count: usize, threads: usize) {
-    println!("┌─────────────────────────────────────────────────┐");
-    println!("│ 🦀 Rust Extraction Metrics                      │");
-    println!("├─────────────────────────────────────────────────┤");
-    println!("│ Total time:        {:8.1} ms                │", m.total_time);
-    println!("│   Get window:      {:8.1} ms ({:5.1}%)      │", m.get_window_time, m.get_window_time / m.total_time * 100.0);
-    println!("│   Get children:    {:8.1} ms ({:5.1}%)      │", m.get_children_time, m.get_children_time / m.total_time * 100.0);
-    println!("│   Extraction:      {:8.1} ms ({:5.1}%)      │", m.extraction_time, m.extraction_time / m.total_time * 100.0);
-    println!("│   Deduplication:   {:8.1} ms ({:5.1}%)      │", m.deduplication_time, m.deduplication_time / m.total_time * 100.0);
-    println!("├─────────────────────────────────────────────────┤");
-    println!("│ Elements extracted: {:6}                      │", count);
-    println!("│ Threads used:       {:6}                      │", threads);
-    println!("│ Throughput:         {:6.0} elem/sec           │", count as f64 / m.total_time * 1000.0);
-    println!("└─────────────────────────────────────────────────┘");
+    debug_println!("┌─────────────────────────────────────────────────┐");
+    debug_println!("│ 🦀 Rust Extraction Metrics                      │");
+    debug_println!("├─────────────────────────────────────────────────┤");
+    debug_println!("│ Total time:        {:8.1} ms                │", m.total_time);
+    debug_println!("│   Get window:      {:8.1} ms ({:5.1}%)      │", m.get_window_time, m.get_window_time / m.total_time * 100.0);
+    debug_println!("│   Get children:    {:8.1} ms ({:5.1}%)      │", m.get_children_time, m.get_children_time / m.total_time * 100.0);
+    debug_println!("│   Extraction:      {:8.1} ms ({:5.1}%)      │", m.extraction_time, m.extraction_time / m.total_time * 100.0);
+    debug_println!("│   Deduplication:   {:8.1} ms ({:5.1}%)      │", m.deduplication_time, m.deduplication_time / m.total_time * 100.0);
+    debug_println!("├─────────────────────────────────────────────────┤");
+    debug_println!("│ Elements extracted: {:6}                      │", count);
+    debug_println!("│ Threads used:       {:6}                      │", threads);
+    debug_println!("│ Throughput:         {:6.0} elem/sec           │", count as f64 / m.total_time * 1000.0);
+    debug_println!("└─────────────────────────────────────────────────┘");
 }
 
 unsafe fn get_focused_window(app_element: &AXElement) -> Option<AXElement> {
@@ -189,11 +202,11 @@ unsafe fn extract_recursive(
 pub fn extract_elements(pid: i32) -> Result<(Vec<UIElement>, Metrics), ExtractionError> {
     // Wrap ENTIRE extraction in autorelease pool to prevent Objective-C leaks
     with_autorelease_pool(|| {
-        println!("🦀 extract_elements: Starting extraction for PID {}", pid);
+        debug_println!("🦀 extract_elements: Starting extraction for PID {}", pid);
         let total_start = Instant::now();
 
         unsafe {
-            println!("🦀 Creating AX element for PID {}", pid);
+            debug_println!("🦀 Creating AX element for PID {}", pid);
             let app_element_ptr = AXUIElementCreateApplication(pid);
             // AXUIElementCreateApplication returns a NEW retained reference
             // Use from_retained() to take ownership without extra retain
@@ -202,16 +215,16 @@ pub fn extract_elements(pid: i32) -> Result<(Vec<UIElement>, Metrics), Extractio
                     pid,
                     reason: "Failed to create AX element".to_string(),
                 })?;
-            println!("🦀 AX element created successfully");
+            debug_println!("🦀 AX element created successfully");
 
-            println!("🦀 Getting focused window...");
+            debug_println!("🦀 Getting focused window...");
             let window_start = Instant::now();
             let window = get_focused_window(&app_element)
                 .ok_or(ExtractionError::NoFocusedWindow { pid })?;
             let window_time = window_start.elapsed().as_secs_f64() * 1000.0;
-            println!("🦀 Got focused window in {:.1}ms", window_time);
+            debug_println!("🦀 Got focused window in {:.1}ms", window_time);
 
-            println!("🦀 Getting window children...");
+            debug_println!("🦀 Getting window children...");
             let children_start = Instant::now();
             let children_ptrs = get_array_attribute(window.as_ptr(), K_AX_CHILDREN_ATTRIBUTE)
                 .ok_or(ExtractionError::ChildrenAccessFailed {
@@ -219,25 +232,25 @@ pub fn extract_elements(pid: i32) -> Result<(Vec<UIElement>, Metrics), Extractio
                     reason: "Failed to get window children attribute".to_string(),
                 })?;
             let children_time = children_start.elapsed().as_secs_f64() * 1000.0;
-            println!("🦀 Got {} children in {:.1}ms", children_ptrs.len(), children_time);
+            debug_println!("🦀 Got {} children in {:.1}ms", children_ptrs.len(), children_time);
 
-            println!("🦀 Starting recursive extraction...");
+            debug_println!("🦀 Starting recursive extraction...");
             let extraction_start = Instant::now();
             let mut elements = Vec::new();
             for (i, child_ptr) in children_ptrs.iter().enumerate() {
                 if i % 10 == 0 {
-                    println!("🦀 Processing child {}/{}", i, children_ptrs.len());
+                    debug_println!("🦀 Processing child {}/{}", i, children_ptrs.len());
                 }
                 extract_recursive(*child_ptr, 0, &mut elements);
             }
             let extraction_time = extraction_start.elapsed().as_secs_f64() * 1000.0;
-            println!("🦀 Recursive extraction complete: {} elements in {:.1}ms", elements.len(), extraction_time);
+            debug_println!("🦀 Recursive extraction complete: {} elements in {:.1}ms", elements.len(), extraction_time);
 
-            println!("🦀 Deduplicating...");
+            debug_println!("🦀 Deduplicating...");
             let dedupe_start = Instant::now();
             let unique = deduplicate(elements);
             let dedupe_time = dedupe_start.elapsed().as_secs_f64() * 1000.0;
-            println!("🦀 Deduplication complete: {} unique elements in {:.1}ms", unique.len(), dedupe_time);
+            debug_println!("🦀 Deduplication complete: {} unique elements in {:.1}ms", unique.len(), dedupe_time);
 
             let total_time = total_start.elapsed().as_secs_f64() * 1000.0;
 
@@ -249,7 +262,7 @@ pub fn extract_elements(pid: i32) -> Result<(Vec<UIElement>, Metrics), Extractio
                 deduplication_time: dedupe_time,
             };
 
-            println!("🦀 Extraction complete! Total time: {:.1}ms", total_time);
+            debug_println!("🦀 Extraction complete! Total time: {:.1}ms", total_time);
             Ok((unique, metrics))
         }
     })
@@ -285,7 +298,7 @@ fn deduplicate(elements: Vec<UIElement>) -> Vec<UIElement> {
     }
 
     if duplicate_count > 0 {
-        println!("🔄 Deduplication: {} -> {} (removed {} duplicates)",
+        debug_println!("🔄 Deduplication: {} -> {} (removed {} duplicates)",
             original_count, unique.len(), duplicate_count);
     }
 

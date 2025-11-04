@@ -7,6 +7,10 @@ edition = "2021"
 crate-type = ["cdylib", "rlib"]
 name = "zaplr_ax"
 
+[features]
+default = []
+debug-logging = []
+
 [dependencies]
 cocoa-foundation = "0.1"
 core-foundation = "0.9"

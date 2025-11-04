@@ -160,6 +160,33 @@ pub extern "C" fn zaplr_extract_elements(
     pid: i32,
     _window_id: i32,
 ) -> *mut ExtractionResult {
+    // Validate PID
+    if pid <= 0 {
+        let error_msg = CString::new(format!("Invalid PID: {}. PID must be positive.", pid)).unwrap();
+        let error_details = CString::new(format!("PID: {}, Validation failed", pid)).unwrap();
+
+        let result = Box::new(ExtractionResult {
+            elements: std::ptr::null_mut(),
+            count: 0,
+            metrics: PerformanceMetrics {
+                total_time_ms: 0.0,
+                get_window_ms: 0.0,
+                get_children_ms: 0.0,
+                parallel_extraction_ms: 0.0,
+                deduplication_ms: 0.0,
+                element_count: 0,
+                thread_count: 0,
+            },
+            error: ExtractionError::InvalidPid,
+            error_message: error_msg.into_raw(),
+            error_severity: ErrorSeverity::Critical,
+            is_recoverable: false,
+            error_details: error_details.into_raw(),
+        });
+
+        return Box::into_raw(result);
+    }
+
     match extract_elements(pid) {
         Ok((elements, metrics)) => {
             let count = elements.len();
@@ -324,6 +351,12 @@ pub struct LabelPositionC {
 
 #[no_mangle]
 pub extern "C" fn zaplr_label_placer_create(screen_width: f64, screen_height: f64) -> *mut LabelPlacerOpaque {
+    // Validate screen dimensions
+    if screen_width <= 0.0 || screen_height <= 0.0 || !screen_width.is_finite() || !screen_height.is_finite() {
+        eprintln!("Invalid screen dimensions: {}x{}. Dimensions must be positive and finite.", screen_width, screen_height);
+        return std::ptr::null_mut();
+    }
+
     let placer = Box::new(LabelPlacer::new(screen_width, screen_height));
     Box::into_raw(placer) as *mut LabelPlacerOpaque
 }
@@ -331,6 +364,19 @@ pub extern "C" fn zaplr_label_placer_create(screen_width: f64, screen_height: f6
 #[no_mangle]
 pub extern "C" fn zaplr_label_placer_add(placer_ptr: *mut LabelPlacerOpaque, label: LabelInputC) {
     if placer_ptr.is_null() {
+        return;
+    }
+
+    // Validate label dimensions
+    if label.icon_width < 0.0 || label.icon_height < 0.0 ||
+       label.label_width < 0.0 || label.label_height < 0.0 ||
+       !label.icon_width.is_finite() || !label.icon_height.is_finite() ||
+       !label.label_width.is_finite() || !label.label_height.is_finite() ||
+       !label.anchor_x.is_finite() || !label.anchor_y.is_finite() {
+        eprintln!("Invalid label dimensions: icon={}x{}, label={}x{}, anchor=({}, {})",
+                  label.icon_width, label.icon_height,
+                  label.label_width, label.label_height,
+                  label.anchor_x, label.anchor_y);
         return;
     }
 

@@ -227,7 +227,7 @@ class AccessibilityExtractor {
 
         PerformanceProfiler.shared.start("5e_recursive_extraction")
         let recursiveStart = CFAbsoluteTimeGetCurrent()
-        let rawElements = await extractElementsRecursive(from: sourceElement, windowFrame: windowFrame, timeout: timeout)
+        let rawElements = await extractElementsRecursive(from: sourceElement, windowFrame: windowFrame, timeout: timeout, bundleIdentifier: focusedApp.bundleIdentifier)
         let recursiveTime = (CFAbsoluteTimeGetCurrent() - recursiveStart) * 1000
         PerformanceProfiler.shared.end("5e_recursive_extraction")
 
@@ -336,7 +336,7 @@ class AccessibilityExtractor {
         return uniqueElements
     }
 
-    private func extractElementsRecursive(from element: AXUIElement, windowFrame: CGRect?, timeout: TimeInterval, depth: Int = 0) async -> [UIElement] {
+    private func extractElementsRecursive(from element: AXUIElement, windowFrame: CGRect?, timeout: TimeInterval, bundleIdentifier: String? = nil, depth: Int = 0) async -> [UIElement] {
         let startTime = Date()
         var elements: [UIElement] = []
 
@@ -530,10 +530,15 @@ class AccessibilityExtractor {
 
                 // Log all elements (even filtered ones)
                 let included = frame.width >= 5 && frame.height >= 5
-                debugLog("📦 Element: '\(title ?? "NO TITLE")' (\(role)) - x:\(String(format: "%.1f", frame.origin.x)) y:\(String(format: "%.1f", frame.origin.y)) w:\(String(format: "%.1f", frame.width)) h:\(String(format: "%.1f", frame.height)) - \(included ? "✅ INCLUDED" : "❌ FILTERED (too small)")")
 
-                // Only add elements that are visible (minimum size 5x5 pixels)
-                if included {
+                // FINDER SPECIFIC: Don't add AXRow or AXOutlineRow elements themselves (but we still recurse into their children)
+                // These are container elements in the sidebar and file list - we want their children (text), not the containers
+                let isFinderRow = bundleIdentifier == "com.apple.finder" && (role == "AXRow" || role == "AXOutlineRow")
+
+                debugLog("📦 Element: '\(title ?? "NO TITLE")' (\(role)) - x:\(String(format: "%.1f", frame.origin.x)) y:\(String(format: "%.1f", frame.origin.y)) w:\(String(format: "%.1f", frame.width)) h:\(String(format: "%.1f", frame.height)) - \(included && !isFinderRow ? "✅ INCLUDED" : "❌ FILTERED (\(isFinderRow ? "Finder AXRow container" : "too small"))")")
+
+                // Only add elements that are visible (minimum size 5x5 pixels) and not Finder AXRow/AXOutlineRow containers
+                if included && !isFinderRow {
                     elements.append(UIElement(title: title!, role: role, frame: frame, axElement: element))
                 }
             }
@@ -557,12 +562,32 @@ class AccessibilityExtractor {
                     }
                 }
             }
+
+            // FINDER SPECIAL CASE: For AXRow elements in Finder, only extract the first AXCell (file name)
+            // Structure: AXRow → [AXCell (name), AXCell (size), AXCell (kind), AXCell (date)]
+            // We only want the name, not the other columns
+            if bundleIdentifier == "com.apple.finder" && role == "AXRow" {
+                debugLog("   🗂️ FINDER ROW: Only extracting first cell (file name)")
+                // Find the first AXCell child
+                if let firstCell = children.first(where: { child in
+                    if let childRole = getAttribute(element: child, attribute: kAXRoleAttribute) as? String {
+                        return childRole == "AXCell"
+                    }
+                    return false
+                }) {
+                    // Only recurse into the first cell (which contains the file name)
+                    elements.append(contentsOf: await extractElementsRecursive(from: firstCell, windowFrame: windowFrame, timeout: timeout - Date().timeIntervalSince(startTime), bundleIdentifier: bundleIdentifier, depth: depth + 1))
+                }
+                // Don't process other children - we're done with this row
+                return elements
+            }
+
             for (index, child) in children.enumerated() {
                 if Date().timeIntervalSince(startTime) > timeout {
                     debugLog("   ⏱️ Timeout reached at depth \(depth)")
                     break
                 }
-                elements.append(contentsOf: await extractElementsRecursive(from: child, windowFrame: windowFrame, timeout: timeout - Date().timeIntervalSince(startTime), depth: depth + 1))
+                elements.append(contentsOf: await extractElementsRecursive(from: child, windowFrame: windowFrame, timeout: timeout - Date().timeIntervalSince(startTime), bundleIdentifier: bundleIdentifier, depth: depth + 1))
             }
         } else {
             if role != "AXStaticText" {  // Don't log for common leaf nodes

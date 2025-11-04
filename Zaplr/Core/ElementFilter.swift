@@ -132,7 +132,7 @@ class ElementFilterEngine {
 
 // MARK: - Finder Strategy
 
-/// Finder-specific filtering: Hide outline rows, keep only file/folder names
+/// Finder-specific filtering: Extraction already handles row filtering, this just adjusts shortcuts
 class FinderFilterStrategy: ElementFilterStrategy {
     let id = "finder.cleanup"
     let name = "Finder Cleanup"
@@ -142,25 +142,14 @@ class FinderFilterStrategy: ElementFilterStrategy {
     }
 
     func filter(_ elements: [UIElement], context: FilterContext) -> [UIElement] {
-        return elements.filter { element in
-            // Hide outline rows (structural containers)
-            if element.role == "AXOutlineRow" {
-                return false
-            }
-
-            // Keep only meaningful content
-            let allowedRoles = [
-                "AXStaticText",  // File/folder names
-                "AXButton",      // Action buttons
-                "AXTextField"    // Search field
-            ]
-
-            return allowedRoles.contains(element.role)
-        }
+        // Extraction already handles Finder AXRow filtering (only first AXCell per row)
+        // No post-processing needed here
+        return elements
     }
 
     func shortcutStartIndex(for elements: [UIElement], context: FilterContext) -> Int {
         // Find first file/folder item (skip toolbar, sidebar)
+        // Look for first AXStaticText in main content area (Y > 100)
         for (index, element) in elements.enumerated() {
             if element.role == "AXStaticText" && element.frame.minY > 100 {
                 return index

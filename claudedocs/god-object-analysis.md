@@ -142,18 +142,26 @@
 
 ### Phase C: High-Risk Extraction (Week 3)
 
-#### C1: Extract Tree Traversal Logic
-**Target**: Create `ElementTreeTraversal.swift`
-- Move: extractElementsRecursive + helpers
+#### C1: Extract Tree Traversal Logic ✅ COMPLETE
+**Target**: Create `ElementTreeTraversal` inline class
+- Moved: extractElementsRecursive + handleFinderRow + tryExtractElement
 - **Risk**: HIGH 🚨
 - **Dependencies**: ElementPropertyExtractor, SpecialCaseHandlers
-- **Lines Reduced**: ~180-200 lines
-- **Testing**: Comprehensive testing required
-- **Validation**:
-  - Finder extraction works correctly
-  - Browser extraction works correctly
-  - Depth limiting still enforced
-  - Timeout handling preserved
+- **Lines Extracted**: ~256 lines total
+  - extractElementsRecursive: ~153 lines
+  - handleFinderRow: ~18 lines
+  - tryExtractElement: ~85 lines
+- **Result**: Main class reduced from 788 → ~308 lines
+- **Commit**: 6ffe091
+- **Testing**: ✅ All validation passed
+  - ✅ Finder extraction works correctly
+  - ✅ Browser extraction functional
+  - ✅ Depth limiting enforced
+  - ✅ Timeout handling preserved
+- **Bug Found & Fixed**: Multi-window extraction (commit 440114c)
+  - Problem: Extracted from all browser windows instead of focused one
+  - Solution: Use focusedWindowElement instead of appElement
+  - Impact: Cleaner overlays, better performance
 
 #### C2: Final Cleanup - extractElements Method
 **Target**: Simplify main orchestration

@@ -102,11 +102,7 @@ class AccessibilityExtractor {
             PerformanceProfiler.shared.end("5c_cache_lookup")
 
             // Create FilterContext for cached elements
-            let filterContext = FilterContext(
-                app: focusedApp,
-                url: currentURL,
-                windowTitle: nil
-            )
+            let filterContext = buildFilterContext(app: focusedApp, url: currentURL)
             return .success((elements: cached.elements, context: filterContext))
         }
 
@@ -254,17 +250,22 @@ class AccessibilityExtractor {
         debugLog("========================")
 
         // Create FilterContext for filtering strategies
-        let filterContext = FilterContext(
-            app: focusedApp,
-            url: currentURL,
-            windowTitle: nil  // Can be added later if needed
-        )
+        let filterContext = buildFilterContext(app: focusedApp, url: currentURL)
 
         return .success((elements: elements, context: filterContext))
     }
 
     private func deduplicateElements(_ elements: [UIElement]) -> [UIElement] {
         return deduplicator.deduplicate(elements)
+    }
+
+    /// Build filter context from app, URL, and optional window title
+    private func buildFilterContext(app: NSRunningApplication, url: String?, windowTitle: String? = nil) -> FilterContext {
+        return FilterContext(
+            app: app,
+            url: url,
+            windowTitle: windowTitle
+        )
     }
 
     /// Main recursive extraction method - delegates to ElementTreeTraversal

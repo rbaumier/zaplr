@@ -20,6 +20,19 @@ struct FilterContext {
 
 // MARK: - Filter Strategy Protocol
 
+/// Priority levels for filter strategies (lower number = higher priority)
+enum FilterPriority: Int, Comparable {
+    case highest = 0
+    case high = 10
+    case medium = 50
+    case low = 100
+    case lowest = 200
+
+    static func < (lhs: FilterPriority, rhs: FilterPriority) -> Bool {
+        return lhs.rawValue < rhs.rawValue
+    }
+}
+
 /// Protocol for context-aware element filtering strategies
 /// Each strategy is completely independent and self-contained
 protocol ElementFilterStrategy {
@@ -28,6 +41,9 @@ protocol ElementFilterStrategy {
 
     /// Human-readable name for this strategy
     var name: String { get }
+
+    /// Priority level (lower = runs first)
+    var priority: FilterPriority { get }
 
     /// Determines if this strategy applies to the given context
     func appliesTo(context: FilterContext) -> Bool
@@ -78,15 +94,20 @@ class ElementFilterEngine {
         debugLog("   Bundle: \(context.bundleIdentifier ?? "nil")")
         debugLog("   URL: \(context.url ?? "nil")")
 
-        // Find and apply all applicable strategies
-        let applicableStrategies = strategies.filter { $0.appliesTo(context: context) }
+        // Find and apply all applicable strategies, sorted by priority
+        let applicableStrategies = strategies
+            .filter { $0.appliesTo(context: context) }
+            .sorted { $0.priority < $1.priority }
 
         if applicableStrategies.isEmpty {
             debugLog("   No applicable strategies found - using default behavior")
             return (filtered, startIndex)
         }
 
-        debugLog("   Applying \(applicableStrategies.count) strategies: \(applicableStrategies.map { $0.name }.joined(separator: ", "))")
+        debugLog("   Applying \(applicableStrategies.count) strategies (priority-ordered):")
+        for strategy in applicableStrategies {
+            debugLog("     • \(strategy.name) (priority: \(strategy.priority.rawValue))")
+        }
 
         for strategy in applicableStrategies {
             let beforeCount = filtered.count
@@ -95,7 +116,7 @@ class ElementFilterEngine {
 
             debugLog("   [\(strategy.name)] \(beforeCount) → \(afterCount) elements")
 
-            // Get shortcut adjustment (first non-zero wins)
+            // Get shortcut adjustment (highest priority non-zero wins)
             let adjustedIndex = strategy.shortcutStartIndex(for: filtered, context: context)
             if adjustedIndex > 0 && startIndex == 0 {
                 startIndex = adjustedIndex
@@ -119,6 +140,7 @@ class ElementFilterEngine {
 class FinderFilterStrategy: ElementFilterStrategy {
     let id = "finder.cleanup"
     let name = "Finder Cleanup"
+    let priority: FilterPriority = .medium
 
     func appliesTo(context: FilterContext) -> Bool {
         return context.bundleIdentifier == Constants.finderBundleID
@@ -148,6 +170,7 @@ class FinderFilterStrategy: ElementFilterStrategy {
 class BrowserContentStrategy: ElementFilterStrategy {
     let id = "browser.content_focus"
     let name = "Browser Content Focus"
+    let priority: FilterPriority = .high
 
     func appliesTo(context: FilterContext) -> Bool {
         guard let bundleID = context.bundleIdentifier else { return false }
@@ -173,12 +196,55 @@ class BrowserContentStrategy: ElementFilterStrategy {
     }
 }
 
+// MARK: - Composite Strategy
+
+/// Composite strategy that combines multiple strategies
+class CompositeFilterStrategy: ElementFilterStrategy {
+    let id: String
+    let name: String
+    let priority: FilterPriority
+    private let strategies: [ElementFilterStrategy]
+
+    init(id: String, name: String, priority: FilterPriority, strategies: [ElementFilterStrategy]) {
+        self.id = id
+        self.name = name
+        self.priority = priority
+        self.strategies = strategies
+    }
+
+    func appliesTo(context: FilterContext) -> Bool {
+        // Composite applies if any child strategy applies
+        return strategies.contains { $0.appliesTo(context: context) }
+    }
+
+    func filter(_ elements: [UIElement], context: FilterContext) -> [UIElement] {
+        // Apply all applicable child strategies in order
+        var filtered = elements
+        for strategy in strategies where strategy.appliesTo(context: context) {
+            filtered = strategy.filter(filtered, context: context)
+        }
+        return filtered
+    }
+
+    func shortcutStartIndex(for elements: [UIElement], context: FilterContext) -> Int {
+        // Return first non-zero shortcut index from applicable strategies
+        for strategy in strategies where strategy.appliesTo(context: context) {
+            let index = strategy.shortcutStartIndex(for: elements, context: context)
+            if index > 0 {
+                return index
+            }
+        }
+        return 0
+    }
+}
+
 // MARK: - Google Search Strategy
 
 /// Google Search strategy: cmd+1 points to first search result
 class GoogleSearchStrategy: ElementFilterStrategy {
     let id = "google.search_results"
     let name = "Google Search Results"
+    let priority: FilterPriority = .highest
 
     func appliesTo(context: FilterContext) -> Bool {
         guard let url = context.url else { return false }

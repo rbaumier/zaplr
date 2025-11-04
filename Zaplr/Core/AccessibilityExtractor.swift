@@ -15,6 +15,9 @@ class AccessibilityExtractor {
     // Cache management for AXUIElements and UI elements
     private let accessibilityCache = AccessibilityCache()
 
+    // Element deduplication
+    private let deduplicator = ElementDeduplicator()
+
     init() {
         setupWorkspaceObserver()
     }
@@ -258,36 +261,7 @@ class AccessibilityExtractor {
     }
 
     private func deduplicateElements(_ elements: [UIElement]) -> [UIElement] {
-        // Remove duplicates where multiple AX elements have the same title, role AND frame
-        var seen = Set<String>()
-        var uniqueElements: [UIElement] = []
-        var duplicateCount = 0
-
-        for element in elements {
-            // Create unique key from title, role and frame
-            // Include role to distinguish between different element types at the same position
-            // Round frame values to avoid floating-point precision issues
-            let x = round(element.frame.origin.x * 10) / 10
-            let y = round(element.frame.origin.y * 10) / 10
-            let w = round(element.frame.width * 10) / 10
-            let h = round(element.frame.height * 10) / 10
-            let key = "\(element.title)|\(element.role)|\(x)|\(y)|\(w)|\(h)"
-
-            if !seen.contains(key) {
-                seen.insert(key)
-                uniqueElements.append(element)
-            } else {
-                duplicateCount += 1
-                debugLog("🔄 Duplicate found: '\(element.title)' [\(element.role)] at \(element.frame)")
-                debugLog("   Key: \(key)")
-            }
-        }
-
-        if duplicateCount > 0 {
-            debugLog("📊 Deduplication: \(elements.count) -> \(uniqueElements.count) (removed \(duplicateCount) duplicates)")
-        }
-
-        return uniqueElements
+        return deduplicator.deduplicate(elements)
     }
 
     private func extractElementsRecursive(from element: AXUIElement, windowFrame: CGRect?, timeout: TimeInterval, bundleIdentifier: String? = nil, depth: Int = 0, isInMainContent: Bool = false) async -> [UIElement] {
@@ -870,6 +844,45 @@ class AccessibilityCache {
     /// Store UI elements in cache
     func setCachedElements(key: String, elements: CachedElements) {
         elementsCache[key] = elements
+    }
+}
+
+// MARK: - Element Deduplicator
+
+/// Handles deduplication of UI elements based on title, role, and frame
+/// Uses rounded frame values to handle floating-point precision
+class ElementDeduplicator {
+    /// Remove duplicates where multiple AX elements have the same title, role AND frame
+    func deduplicate(_ elements: [UIElement]) -> [UIElement] {
+        var seen = Set<String>()
+        var uniqueElements: [UIElement] = []
+        var duplicateCount = 0
+
+        for element in elements {
+            // Create unique key from title, role and frame
+            // Include role to distinguish between different element types at the same position
+            // Round frame values to avoid floating-point precision issues
+            let x = round(element.frame.origin.x * 10) / 10
+            let y = round(element.frame.origin.y * 10) / 10
+            let w = round(element.frame.width * 10) / 10
+            let h = round(element.frame.height * 10) / 10
+            let key = "\(element.title)|\(element.role)|\(x)|\(y)|\(w)|\(h)"
+
+            if !seen.contains(key) {
+                seen.insert(key)
+                uniqueElements.append(element)
+            } else {
+                duplicateCount += 1
+                debugLog("🔄 Duplicate found: '\(element.title)' [\(element.role)] at \(element.frame)")
+                debugLog("   Key: \(key)")
+            }
+        }
+
+        if duplicateCount > 0 {
+            debugLog("📊 Deduplication: \(elements.count) -> \(uniqueElements.count) (removed \(duplicateCount) duplicates)")
+        }
+
+        return uniqueElements
     }
 }
 

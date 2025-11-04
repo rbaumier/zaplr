@@ -2,6 +2,86 @@ import SwiftUI
 import AppKit
 import Combine
 
+// MARK: - Element Cache Repository
+
+/// Repository for element-related caching with TTL support
+class ElementCacheRepository {
+    // Cache entries with timestamps for TTL
+    private struct CacheEntry<T> {
+        let value: T
+        let timestamp: Date
+    }
+
+    private var visibleTextCache: [String: CacheEntry<Bool>] = [:]
+    private var parentRoleCache: [Int: CacheEntry<String?>] = [:]
+    private var lastBundleID: String?
+
+    // Cache TTL (time-to-live) in seconds
+    private let cacheTTL: TimeInterval = 300 // 5 minutes
+
+    // MARK: - Visible Text Cache
+
+    func getVisibleText(key: String) -> Bool? {
+        guard let entry = visibleTextCache[key] else { return nil }
+
+        // Check if entry expired
+        if Date().timeIntervalSince(entry.timestamp) > cacheTTL {
+            visibleTextCache.removeValue(forKey: key)
+            return nil
+        }
+
+        return entry.value
+    }
+
+    func setVisibleText(key: String, value: Bool) {
+        visibleTextCache[key] = CacheEntry(value: value, timestamp: Date())
+    }
+
+    // MARK: - Parent Role Cache
+
+    func getParentRole(key: Int) -> String?? {
+        guard let entry = parentRoleCache[key] else { return nil }
+
+        // Check if entry expired
+        if Date().timeIntervalSince(entry.timestamp) > cacheTTL {
+            parentRoleCache.removeValue(forKey: key)
+            return nil
+        }
+
+        return entry.value
+    }
+
+    func setParentRole(key: Int, value: String?) {
+        parentRoleCache[key] = CacheEntry(value: value, timestamp: Date())
+    }
+
+    // MARK: - Cache Management
+
+    func shouldClearCache(for bundleID: String?) -> Bool {
+        return bundleID != lastBundleID
+    }
+
+    func clearIfNeeded(for bundleID: String?) -> Bool {
+        if shouldClearCache(for: bundleID) {
+            clear()
+            lastBundleID = bundleID
+            return true
+        }
+        return false
+    }
+
+    func clear() {
+        visibleTextCache.removeAll()
+        parentRoleCache.removeAll()
+    }
+
+    func size() -> (visibleText: Int, parentRole: Int) {
+        return (visibleTextCache.count, parentRoleCache.count)
+    }
+}
+
+// MARK: - Overlay Window
+
 class OverlayWindow: NSPanel {
     init() {
         super.init(
@@ -54,10 +134,8 @@ class OverlayWindowController: NSObject, ObservableObject {
     private var cancellables = Set<AnyCancellable>()
     // Changed from private to internal so ZaplrApp can access it for logging and preservation
     internal var currentTargetApp: NSRunningApplication?
-    // Cache for hasVisibleTextChild results (persisted across rescans of same app)
-    private var visibleTextCache: [String: Bool] = [:]
-    private var parentRoleCache: [Int: String?] = [:]  // elementPtr → parent role
-    private var lastTargetAppBundleID: String? = nil
+    // Element cache repository with TTL support
+    private let cacheRepository = ElementCacheRepository()
 
     // Context-aware filtering
     private let filterEngine = ElementFilterEngine()
@@ -118,14 +196,12 @@ class OverlayWindowController: NSObject, ObservableObject {
         let targetForExtraction = targetApp ?? NSWorkspace.shared.frontmostApplication
         let newBundleID = targetForExtraction?.bundleIdentifier
 
-        // Only clear cache if target app changed
-        if newBundleID != lastTargetAppBundleID {
-            debugLog("🗑️ Cache cleared: app changed \(lastTargetAppBundleID ?? "nil") → \(newBundleID ?? "nil")")
-            visibleTextCache.removeAll()
-            parentRoleCache.removeAll()
-            lastTargetAppBundleID = newBundleID
+        // Clear cache if target app changed (using repository)
+        if cacheRepository.clearIfNeeded(for: newBundleID) {
+            debugLog("🗑️ Cache cleared: app changed to \(newBundleID ?? "nil")")
         } else {
-            debugLog("♻️ Cache preserved: same app (\(newBundleID ?? "nil")), cache size: \(visibleTextCache.count)")
+            let size = cacheRepository.size()
+            debugLog("♻️ Cache preserved: same app (\(newBundleID ?? "nil")), size: \(size.visibleText) visible, \(size.parentRole) parent")
         }
         PerformanceProfiler.shared.end("4a_cache_check")
 
@@ -756,14 +832,14 @@ class OverlayWindowController: NSObject, ObservableObject {
         let elementPtr = Unmanaged.passUnretained(element).toOpaque()
         let cacheKey = "\(elementPtr)-\(title)"
 
-        // Check cache first
-        if let cached = visibleTextCache[cacheKey] {
+        // Check cache first (with TTL)
+        if let cached = cacheRepository.getVisibleText(key: cacheKey) {
             return cached
         }
 
         // Compute and cache result
         let result = hasVisibleTextChild(element: element, matchingTitle: title, depth: 0, maxDepth: 2)
-        visibleTextCache[cacheKey] = result
+        cacheRepository.setVisibleText(key: cacheKey, value: result)
         return result
     }
 
@@ -772,15 +848,15 @@ class OverlayWindowController: NSObject, ObservableObject {
         let elementPtr = Unmanaged.passUnretained(element).toOpaque()
         let key = Int(bitPattern: elementPtr)
 
-        // Check cache first
-        if let cached = parentRoleCache[key] {
+        // Check cache first (with TTL)
+        if let cached = cacheRepository.getParentRole(key: key) {
             return cached
         }
 
         // Fetch parent
         var parentValue: AnyObject?
         guard AXUIElementCopyAttributeValue(element, kAXParentAttribute as CFString, &parentValue) == .success else {
-            parentRoleCache[key] = nil
+            cacheRepository.setParentRole(key: key, value: nil)
             return nil
         }
 
@@ -789,11 +865,11 @@ class OverlayWindowController: NSObject, ObservableObject {
         var parentRoleValue: AnyObject?
         if AXUIElementCopyAttributeValue(parent, kAXRoleAttribute as CFString, &parentRoleValue) == .success,
            let parentRole = parentRoleValue as? String {
-            parentRoleCache[key] = parentRole
+            cacheRepository.setParentRole(key: key, value: parentRole)
             return parentRole
         }
 
-        parentRoleCache[key] = nil
+        cacheRepository.setParentRole(key: key, value: nil)
         return nil
     }
 

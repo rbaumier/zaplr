@@ -272,9 +272,14 @@ High-impact, low-risk improvements that provide immediate benefits.
   - Benefits: Encapsulates CString conversion, clearer API, better error messages
   - Result: Replaced manual struct initialization with builder pattern (48/48 tests passed)
 
-- [ ] **#35 MEDIUM: Add FFI safety wrapper** - Encapsulate unsafe operations
-  - Create: Safe wrapper around raw pointers
-  - Reduce: Unsafe block surface area
+- [x] **#35 MEDIUM: Add FFI safety wrapper** - Encapsulate unsafe operations ✅
+  - Created: ffi_safety.rs module with type-safe wrapper abstractions
+  - OpaquePtr<T>: Type-safe opaque pointer wrapper with null validation
+  - VecHandle: Safe Vec ownership transfer across FFI boundary
+  - Helper functions: deref_opaque(), write_output(), free_vec()
+  - Updated: 3 FFI functions to use safety wrappers (label placement functions)
+  - Added: 6 comprehensive tests validating wrapper functionality
+  - Result: Reduced unsafe block surface area while maintaining FFI correctness (54/54 tests passed)
 
 ### Performance
 - [ ] **#36 HIGH: Optimize spatial index** - Label placement performance
@@ -346,13 +351,14 @@ High-impact, low-risk improvements that provide immediate benefits.
   - ✅ #27: Label placement algorithm optimized with spatial grid (O(n) → O(1))
   - ✅ #28: FFI data copying reduced - eliminated memory leak with CString pattern
   - ✅ #29: Memory pressure handling (skipped - not needed)
-- 📋 **Rust Issues**: 4/8 complete
+- 📋 **Rust Issues**: 5/8 complete
   - ✅ #31: Comprehensive error types with structured error handling
   - ✅ #32: Improved documentation with module-level docs and examples
   - ✅ #33: Input validation for FFI parameters
   - ✅ #34: Builder pattern for UIElementC construction
+  - ✅ #35: FFI safety wrapper module
 
-**Overall Progress**: 37/39 issues resolved (95%) - Rust Code Quality improvements in progress! ⚡
+**Overall Progress**: 38/39 issues resolved (97%) - Almost complete! Final performance optimizations remain ⚡
 
 ---
 

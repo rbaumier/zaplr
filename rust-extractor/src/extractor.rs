@@ -196,20 +196,35 @@ pub fn extract_elements(pid: i32) -> Result<(Vec<UIElement>, Metrics), String> {
 fn deduplicate(elements: Vec<UIElement>) -> Vec<UIElement> {
     let mut seen = HashSet::new();
     let mut unique = Vec::new();
+    let mut duplicate_count = 0;
+    let original_count = elements.len();
 
     for element in elements {
-        let key = format!("{}_{}_{:.0}_{:.0}_{:.0}_{:.0}",
+        // Round frame values to 1 decimal place to match Swift implementation
+        // Swift code: round(value * 10) / 10
+        let x = (element.frame_x * 10.0).round() / 10.0;
+        let y = (element.frame_y * 10.0).round() / 10.0;
+        let w = (element.frame_width * 10.0).round() / 10.0;
+        let h = (element.frame_height * 10.0).round() / 10.0;
+
+        // Use same key format as Swift: "title|role|x|y|w|h"
+        // This ensures Rust and Swift deduplication behave identically
+        let key = format!("{}|{}|{:.1}|{:.1}|{:.1}|{:.1}",
             element.title,
             element.role,
-            element.frame_x,
-            element.frame_y,
-            element.frame_width,
-            element.frame_height
+            x, y, w, h
         );
 
         if seen.insert(key) {
             unique.push(element);
+        } else {
+            duplicate_count += 1;
         }
+    }
+
+    if duplicate_count > 0 {
+        println!("🔄 Deduplication: {} -> {} (removed {} duplicates)",
+            original_count, unique.len(), duplicate_count);
     }
 
     unique

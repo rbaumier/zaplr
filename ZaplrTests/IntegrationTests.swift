@@ -137,10 +137,10 @@ final class IntegrationTests: XCTestCase {
     func testFilterEngineAppliesStrategiesInPipeline() {
         let filterEngine = ElementFilterEngine()
 
-        // Create mock elements
+        // Create mock elements (using Rust initializer without axElement)
         let elements = [
-            UIElement(title: "Button", role: "AXButton", frame: CGRect(x: 0, y: 0, width: 100, height: 50), axElement: nil, isFromMainContent: false),
-            UIElement(title: "Link", role: "AXLink", frame: CGRect(x: 0, y: 300, width: 100, height: 50), axElement: nil, isFromMainContent: true)
+            UIElement(title: "Button", role: "AXButton", frame: CGRect(x: 0, y: 0, width: 100, height: 50), isFromMainContent: false),
+            UIElement(title: "Link", role: "AXLink", frame: CGRect(x: 0, y: 300, width: 100, height: 50), isFromMainContent: true)
         ]
 
         // Create context

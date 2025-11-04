@@ -63,12 +63,31 @@ enum AXAttribute: String {
     case controlSearchKey = "AXControlSearchKey"
 }
 
+// MARK: - Element Source
+
+/// Tracks whether a UIElement was extracted via Swift or Rust
+enum ElementSource {
+    case swift(AXUIElement)
+    case rust
+
+    var axElement: AXUIElement? {
+        switch self {
+        case .swift(let element): return element
+        case .rust: return nil
+        }
+    }
+}
+
 struct UIElement {
     let title: String
-    let role: String  // Keep as String for Rust compatibility
+    let role: String  // Keep String for Rust FFI compatibility
     let frame: CGRect
-    let axElement: AXUIElement?  // Optional - nil for Rust extraction
-    let isFromMainContent: Bool  // True if element is from main content area (e.g., web content in browsers)
+    let source: ElementSource
+    let isFromMainContent: Bool
+
+    var axElement: AXUIElement? {
+        return source.axElement
+    }
 
     var searchableText: String {
         "\(title) \(role)"
@@ -84,5 +103,25 @@ struct UIElement {
     /// Check if this element's role matches any of the specified roles
     func hasAnyRole(_ roles: [AXRole]) -> Bool {
         return roles.contains { role == $0.rawValue }
+    }
+
+    // MARK: - Initializers
+
+    /// Initialize from Swift AX extraction
+    init(title: String, role: String, frame: CGRect, axElement: AXUIElement, isFromMainContent: Bool) {
+        self.title = title
+        self.role = role
+        self.frame = frame
+        self.source = .swift(axElement)
+        self.isFromMainContent = isFromMainContent
+    }
+
+    /// Initialize from Rust extraction
+    init(title: String, role: String, frame: CGRect, isFromMainContent: Bool) {
+        self.title = title
+        self.role = role
+        self.frame = frame
+        self.source = .rust
+        self.isFromMainContent = isFromMainContent
     }
 }

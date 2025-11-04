@@ -150,10 +150,8 @@ class RustExtractor {
                 height: elementC.frameHeight
             )
 
-            // axElement will be nil for Rust extraction
-            // Swift extraction will still provide axElement for clicking
             // Rust extraction doesn't track main content context yet, so default to false
-            return UIElement(title: title, role: role, frame: frame, axElement: nil, isFromMainContent: false)
+            return UIElement(title: title, role: role, frame: frame, isFromMainContent: false)
         }
 
         // Log metrics

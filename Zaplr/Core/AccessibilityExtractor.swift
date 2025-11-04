@@ -325,21 +325,8 @@ class AccessibilityExtractor {
             }
         }
 
-        // Debug: write to custom log file (imported from ZaplrApp.swift)
-        let logPath = "/tmp/zaplr-debug.log"
-        let timestamp = DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium)
-        let logMessage = "[\(timestamp)] 📦 Extracting elements from: \(focusedApp.localizedName ?? "Unknown") (Bundle: \(focusedApp.bundleIdentifier ?? "unknown"), PID: \(pid))\n"
-        if let data = logMessage.data(using: .utf8) {
-            if FileManager.default.fileExists(atPath: logPath) {
-                if let fileHandle = FileHandle(forWritingAtPath: logPath) {
-                    fileHandle.seekToEndOfFile()
-                    fileHandle.write(data)
-                    fileHandle.closeFile()
-                }
-            } else {
-                try? data.write(to: URL(fileURLWithPath: logPath))
-            }
-        }
+        // Debug logging
+        Logger.shared.log("📦 Extracting elements from: \(focusedApp.localizedName ?? "Unknown") (Bundle: \(focusedApp.bundleIdentifier ?? "unknown"), PID: \(pid))")
 
         // Enhanced logging: Track target app for investigation
         debugLog("🎯 Target app: \(focusedApp.bundleIdentifier ?? "unknown") (\(focusedApp.localizedName ?? "Unknown"))")
@@ -396,27 +383,9 @@ class AccessibilityExtractor {
             }
             windowFrame = CGRect(origin: point, size: rectSize)
 
-            let logMessage = "[\(DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium))] ✅ Found focused window for PID \(pid) at \(windowFrame!)\n"
-            if let data = logMessage.data(using: .utf8) {
-                if FileManager.default.fileExists(atPath: "/tmp/zaplr-debug.log") {
-                    if let fileHandle = FileHandle(forWritingAtPath: "/tmp/zaplr-debug.log") {
-                        fileHandle.seekToEndOfFile()
-                        fileHandle.write(data)
-                        fileHandle.closeFile()
-                    }
-                }
-            }
+            Logger.shared.log("✅ Found focused window for PID \(pid) at \(windowFrame!)")
         } else {
-            let logMessage = "[\(DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium))] ⚠️ No focused window found for PID \(pid), extracting from entire app\n"
-            if let data = logMessage.data(using: .utf8) {
-                if FileManager.default.fileExists(atPath: "/tmp/zaplr-debug.log") {
-                    if let fileHandle = FileHandle(forWritingAtPath: "/tmp/zaplr-debug.log") {
-                        fileHandle.seekToEndOfFile()
-                        fileHandle.write(data)
-                        fileHandle.closeFile()
-                    }
-                }
-            }
+            Logger.shared.log("⚠️ No focused window found for PID \(pid), extracting from entire app")
         }
 
         // Extract from focused window if available, otherwise fall back to entire app

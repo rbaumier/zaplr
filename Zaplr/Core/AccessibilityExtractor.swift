@@ -11,6 +11,7 @@ enum ExtractionProgressEvent {
     case extractionCompleted(elementCount: Int, duration: TimeInterval)
     case filteringCompleted(originalCount: Int, filteredCount: Int)
     case extractionFailed(error: AccessibilityError)
+    case extractionRetrying(attempt: Int, error: AccessibilityError, delay: TimeInterval)
 }
 
 /// Observer protocol for extraction progress
@@ -24,6 +25,41 @@ struct FilteredExtractionResult {
     let startIndex: Int
     let context: FilterContext
     let originalCount: Int
+}
+
+/// Retry configuration for error recovery
+struct RetryConfig {
+    let maxAttempts: Int
+    let initialDelay: TimeInterval
+    let backoffMultiplier: Double
+    let shouldRetry: (AccessibilityError) -> Bool
+
+    static var `default`: RetryConfig {
+        RetryConfig(
+            maxAttempts: 3,
+            initialDelay: 0.1, // 100ms initial delay
+            backoffMultiplier: 2.0, // Exponential backoff: 100ms, 200ms, 400ms
+            shouldRetry: { $0.isRecoverable }
+        )
+    }
+
+    static var aggressive: RetryConfig {
+        RetryConfig(
+            maxAttempts: 5,
+            initialDelay: 0.05,
+            backoffMultiplier: 1.5,
+            shouldRetry: { $0.isRecoverable }
+        )
+    }
+
+    static var conservative: RetryConfig {
+        RetryConfig(
+            maxAttempts: 2,
+            initialDelay: 0.25,
+            backoffMultiplier: 3.0,
+            shouldRetry: { $0.isRecoverable && $0.severity != .critical }
+        )
+    }
 }
 
 /// Coordinates the extraction pipeline: extraction → filtering
@@ -105,6 +141,110 @@ class ExtractionCoordinator {
             notifyObservers(.extractionFailed(error: error))
             return .failure(error)
         }
+    }
+
+    /// Extract with automatic retry for recoverable errors
+    func extractAndFilterWithRetry(
+        targetApp: NSRunningApplication?,
+        timeout: TimeInterval = 5.0,
+        retryConfig: RetryConfig = .default
+    ) async -> Result<FilteredExtractionResult, AccessibilityError> {
+        var attempt = 0
+        var delay = retryConfig.initialDelay
+
+        while attempt < retryConfig.maxAttempts {
+            attempt += 1
+
+            let result = await extractAndFilter(targetApp: targetApp, timeout: timeout)
+
+            switch result {
+            case .success:
+                if attempt > 1 {
+                    debugLog("✅ Extraction succeeded after \(attempt) attempts")
+                }
+                return result
+
+            case .failure(let error):
+                let shouldRetry = retryConfig.shouldRetry(error) && attempt < retryConfig.maxAttempts
+
+                if shouldRetry {
+                    debugLog("⚠️ Extraction attempt \(attempt) failed: \(error.localizedDescription)")
+                    debugLog("   Severity: \(error.severity), Recoverable: \(error.isRecoverable)")
+                    debugLog("   Retrying in \(Int(delay * 1000))ms...")
+
+                    // Notify observers about retry
+                    notifyObservers(.extractionRetrying(attempt: attempt, error: error, delay: delay))
+
+                    // Exponential backoff
+                    try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+                    delay *= retryConfig.backoffMultiplier
+                } else {
+                    if !error.isRecoverable {
+                        debugLog("❌ Non-recoverable error, not retrying: \(error.localizedDescription)")
+                    } else {
+                        debugLog("❌ Max retry attempts (\(retryConfig.maxAttempts)) reached")
+                    }
+                    return result
+                }
+            }
+        }
+
+        // Should never reach here, but handle gracefully
+        debugLog("⚠️ Retry loop exhausted, returning final attempt")
+        return await extractAndFilter(targetApp: targetApp, timeout: timeout)
+    }
+
+    /// Extract with cascading fallback strategies for maximum reliability
+    /// Tries progressively degraded extraction modes to ensure we get some data
+    func extractAndFilterWithFallback(
+        targetApp: NSRunningApplication?,
+        retryConfig: RetryConfig = .default
+    ) async -> Result<FilteredExtractionResult, AccessibilityError> {
+        // Primary strategy: Full extraction with retry
+        debugLog("🎯 Strategy 1: Full extraction with retry (timeout: 5s)")
+        let primaryResult = await extractAndFilterWithRetry(
+            targetApp: targetApp,
+            timeout: 5.0,
+            retryConfig: retryConfig
+        )
+
+        if case .success = primaryResult {
+            debugLog("✅ Primary strategy succeeded")
+            return primaryResult
+        }
+
+        // Fallback 1: Reduced timeout for faster response
+        debugLog("🔄 Strategy 2 (Fallback): Reduced timeout extraction (2s)")
+        let fastResult = await extractAndFilterWithRetry(
+            targetApp: targetApp,
+            timeout: 2.0,
+            retryConfig: RetryConfig(
+                maxAttempts: 2,
+                initialDelay: 0.05,
+                backoffMultiplier: 2.0,
+                shouldRetry: { $0.isRecoverable }
+            )
+        )
+
+        if case .success = fastResult {
+            debugLog("✅ Fallback strategy 1 succeeded")
+            return fastResult
+        }
+
+        // Fallback 2: Minimal extraction with very short timeout
+        debugLog("🔄 Strategy 3 (Final Fallback): Minimal extraction (1s timeout, no retry)")
+        let minimalResult = await extractAndFilter(
+            targetApp: targetApp,
+            timeout: 1.0
+        )
+
+        if case .success = minimalResult {
+            debugLog("✅ Minimal extraction succeeded")
+        } else {
+            debugLog("❌ All extraction strategies failed")
+        }
+
+        return minimalResult
     }
 
     /// Invalidate extraction cache

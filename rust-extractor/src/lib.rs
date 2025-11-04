@@ -55,6 +55,7 @@ mod ax_bindings;
 mod ax_objc;
 mod errors;
 mod extractor;
+mod ffi_safety;
 mod fuzzy_matcher;
 pub mod label_placement;
 
@@ -462,10 +463,6 @@ pub extern "C" fn zaplr_label_placer_create(screen_width: f64, screen_height: f6
 
 #[no_mangle]
 pub extern "C" fn zaplr_label_placer_add(placer_ptr: *mut LabelPlacerOpaque, label: LabelInputC) {
-    if placer_ptr.is_null() {
-        return;
-    }
-
     // Validate label dimensions
     if label.icon_width < 0.0 || label.icon_height < 0.0 ||
        label.label_width < 0.0 || label.label_height < 0.0 ||
@@ -479,8 +476,15 @@ pub extern "C" fn zaplr_label_placer_add(placer_ptr: *mut LabelPlacerOpaque, lab
         return;
     }
 
+    // Use safety wrapper for opaque pointer dereferencing
     unsafe {
-        let placer = &mut *(placer_ptr as *mut LabelPlacer);
+        let placer = match ffi_safety::deref_opaque::<LabelPlacer>(placer_ptr as *mut std::ffi::c_void) {
+            Some(p) => p,
+            None => {
+                eprintln!("Null placer pointer in zaplr_label_placer_add");
+                return;
+            }
+        };
 
         let text = if label.text_ptr.is_null() {
             String::new()
@@ -506,16 +510,22 @@ pub extern "C" fn zaplr_label_placer_compute(
     placer_ptr: *mut LabelPlacerOpaque,
     out_count: *mut usize
 ) -> *mut LabelPositionC {
-    if placer_ptr.is_null() || out_count.is_null() {
-        return std::ptr::null_mut();
-    }
-
+    // Use safety wrapper for opaque pointer dereferencing
     unsafe {
-        let placer = &mut *(placer_ptr as *mut LabelPlacer);
+        let placer = match ffi_safety::deref_opaque::<LabelPlacer>(placer_ptr as *mut std::ffi::c_void) {
+            Some(p) => p,
+            None => {
+                eprintln!("Null placer pointer in zaplr_label_placer_compute");
+                return std::ptr::null_mut();
+            }
+        };
+
         let positions = placer.compute_positions();
 
-        unsafe {
-            *out_count = positions.len();
+        // Use safety wrapper for writing to output pointer
+        if let Err(e) = ffi_safety::write_output(out_count, positions.len()) {
+            eprintln!("Failed to write output count: {}", e);
+            return std::ptr::null_mut();
         }
 
         let c_positions: Vec<LabelPositionC> = positions
@@ -540,10 +550,8 @@ pub extern "C" fn zaplr_label_placer_free(placer_ptr: *mut LabelPlacerOpaque) {
 
 #[no_mangle]
 pub extern "C" fn zaplr_label_positions_free(positions: *mut LabelPositionC, count: usize) {
-    if positions.is_null() {
-        return;
-    }
+    // Use safety wrapper for freeing Vec
     unsafe {
-        let _ = Vec::from_raw_parts(positions, count, count);
+        ffi_safety::free_vec(positions, count);
     }
 }

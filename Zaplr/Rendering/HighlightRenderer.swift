@@ -27,12 +27,35 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
 
     private var highlightWindow: NSWindow?
     private var metalView: MTKView?
-    private var labelLayers: [CALayer] = []  // Stores both CATextLayer (labels) and CAShapeLayer (arrows)
+
+    // Structure to group all layers for a single highlight
+    struct HighlightLayers {
+        let iconBorder: CAShapeLayer
+        var textLayer: CATextLayer?
+        var arrowLayer: CAShapeLayer?
+    }
+    private var highlightLayers: [HighlightLayers] = []  // Index matches highlights array
+
+    // Helper struct to pass highlights with their global index
+    struct HighlightWithIndex {
+        let highlight: Highlight
+        let globalIndex: Int
+    }
 
     private var highlights: [Highlight] = []
     private var lastFrameTime: CFAbsoluteTime = 0
     private var frameCount = 0
     private var isEnabled: Bool = false
+    private var currentSelectedIndex: Int = 0
+
+    // Centralized style logic - single source of truth
+    static func styleForSelection(isSelected: Bool) -> (red: CGFloat, green: CGFloat, blue: CGFloat, lineWidth: CGFloat, fillAlpha: CGFloat) {
+        if isSelected {
+            return (0.0, 0.788, 0.318, 3.0, 0.5)  // Green
+        } else {
+            return (0.941, 0.694, 0.0, 2.0, 0.0)  // Yellow
+        }
+    }
 
     // OPTIMIZATION: Buffer pool to avoid allocating new buffers every frame (2-3ms improvement)
     private var vertexBufferPool: [MTLBuffer] = []
@@ -238,11 +261,14 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         print("✨ HighlightRenderer.show() called with \(highlights.count) highlights")
         logToFile("✨ Showing \(highlights.count) highlights")
 
-        // Clean up old label layers
-        for layer in labelLayers {
-            layer.removeFromSuperlayer()
+        // Clean up old highlight layers
+        for hlLayers in highlightLayers {
+            hlLayers.iconBorder.removeFromSuperlayer()
+            hlLayers.textLayer?.removeFromSuperlayer()
+            hlLayers.arrowLayer?.removeFromSuperlayer()
         }
-        labelLayers.removeAll()
+        highlightLayers.removeAll()
+        currentSelectedIndex = 0  // Reset selection tracking
 
         // Create label layers for highlights with labels
         guard let metalView = metalView else { return }
@@ -254,8 +280,11 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
 
         debugLog("🖥️ Using screen: \(screen?.localizedName ?? "unknown") - \(screenWidth)x\(screenHeight)")
 
-        // Filter highlights with labels
-        let highlightsWithLabels = highlights.filter { $0.label != nil }
+        // Filter highlights with labels and track their global indices
+        let highlightsWithLabels: [HighlightWithIndex] = highlights.enumerated().compactMap { index, highlight in
+            guard highlight.label != nil else { return nil }
+            return HighlightWithIndex(highlight: highlight, globalIndex: index)
+        }
 
         guard !highlightsWithLabels.isEmpty else {
             metalView.setNeedsDisplay(metalView.bounds)
@@ -263,12 +292,18 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
             return
         }
 
-        // PHASE 1: Show icon borders IMMEDIATELY (instant visual feedback)
-        debugLog("⚡ PHASE 1: Showing \(highlightsWithLabels.count) icon borders instantly")
-        for highlight in highlightsWithLabels {
+        // PHASE 1: Show icon borders IMMEDIATELY for ALL highlights (instant visual feedback)
+        debugLog("⚡ PHASE 1: Showing \(highlights.count) icon borders instantly")
+        for highlight in highlights {
             let iconBorderLayer = createIconBorderLayer(for: highlight, screenHeight: screenHeight)
             metalView.layer?.addSublayer(iconBorderLayer)
-            labelLayers.append(iconBorderLayer)
+
+            // Create HighlightLayers entry (text and arrow will be added in PHASE 2 if label exists)
+            highlightLayers.append(HighlightLayers(
+                iconBorder: iconBorderLayer,
+                textLayer: nil,
+                arrowLayer: nil
+            ))
         }
         metalView.setNeedsDisplay(metalView.bounds)
         highlightWindow?.orderFront(nil)
@@ -291,7 +326,7 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
     }
 
     private func computeAndShowLabelsAsync(
-        highlightsWithLabels: [Highlight],
+        highlightsWithLabels: [HighlightWithIndex],
         screenWidth: CGFloat,
         screenHeight: CGFloat,
         metalView: MTKView
@@ -305,12 +340,13 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
 
         // Calculate label sizes and add to placer
         struct ValidLabel {
-            let originalIndex: Int
+            let globalIndex: Int  // Index in highlights array
             let labelSize: CGSize
         }
         var validLabels: [ValidLabel] = []
 
-        for (index, highlight) in highlightsWithLabels.enumerated() {
+        for item in highlightsWithLabels {
+            let highlight = item.highlight
             guard let labelText = highlight.label else { continue }
             let labelSize = calculateLabelSize(for: labelText)
 
@@ -320,36 +356,36 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
 
             // Validate values before passing to Rust
             if anchor.x.isNaN || anchor.x.isInfinite {
-                debugLog("❌ ERROR: Label #\(index) '\(labelText)' has invalid anchor.x: \(anchor.x)")
+                debugLog("❌ ERROR: Label #\(item.globalIndex) '\(labelText)' has invalid anchor.x: \(anchor.x)")
                 debugLog("   highlight.frame: \(highlight.frame)")
                 continue
             }
             if anchor.y.isNaN || anchor.y.isInfinite {
-                debugLog("❌ ERROR: Label #\(index) '\(labelText)' has invalid anchor.y: \(anchor.y)")
+                debugLog("❌ ERROR: Label #\(item.globalIndex) '\(labelText)' has invalid anchor.y: \(anchor.y)")
                 debugLog("   highlight.frame: \(highlight.frame)")
                 continue
             }
             if iconSize.width.isNaN || iconSize.width.isInfinite || iconSize.width <= 0 {
-                debugLog("❌ ERROR: Label #\(index) '\(labelText)' has invalid iconSize.width: \(iconSize.width)")
+                debugLog("❌ ERROR: Label #\(item.globalIndex) '\(labelText)' has invalid iconSize.width: \(iconSize.width)")
                 debugLog("   highlight.frame: \(highlight.frame)")
                 continue
             }
             if iconSize.height.isNaN || iconSize.height.isInfinite || iconSize.height <= 0 {
-                debugLog("❌ ERROR: Label #\(index) '\(labelText)' has invalid iconSize.height: \(iconSize.height)")
+                debugLog("❌ ERROR: Label #\(item.globalIndex) '\(labelText)' has invalid iconSize.height: \(iconSize.height)")
                 debugLog("   highlight.frame: \(highlight.frame)")
                 continue
             }
             if labelSize.width.isNaN || labelSize.width.isInfinite || labelSize.width <= 0 {
-                debugLog("❌ ERROR: Label #\(index) '\(labelText)' has invalid labelSize.width: \(labelSize.width)")
+                debugLog("❌ ERROR: Label #\(item.globalIndex) '\(labelText)' has invalid labelSize.width: \(labelSize.width)")
                 continue
             }
             if labelSize.height.isNaN || labelSize.height.isInfinite || labelSize.height <= 0 {
-                debugLog("❌ ERROR: Label #\(index) '\(labelText)' has invalid labelSize.height: \(labelSize.height)")
+                debugLog("❌ ERROR: Label #\(item.globalIndex) '\(labelText)' has invalid labelSize.height: \(labelSize.height)")
                 continue
             }
 
             // Label is valid, add to placer and track it
-            validLabels.append(ValidLabel(originalIndex: index, labelSize: labelSize))
+            validLabels.append(ValidLabel(globalIndex: item.globalIndex, labelSize: labelSize))
 
             placer.addLabel(
                 anchor: anchor,
@@ -371,13 +407,14 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
 
             let layerStart = CFAbsoluteTimeGetCurrent()
 
-            // Create label layers at computed positions
+            // Create label layers at computed positions and add to highlightLayers
             for (placerIndex, validLabel) in validLabels.enumerated() {
                 guard placerIndex < positions.count else { continue }
 
                 let position = positions[placerIndex]
                 let labelSize = validLabel.labelSize
-                let highlight = highlightsWithLabels[validLabel.originalIndex]
+                let globalIndex = validLabel.globalIndex
+                let highlight = self.highlights[globalIndex]
 
                 let labelLayer = self.createLabelLayer(
                     for: highlight,
@@ -387,14 +424,17 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
                 )
 
                 // Add arrow pointing to icon (only if not at default position)
+                var arrowLayer: CAShapeLayer? = nil
                 if !position.isDefaultPosition {
-                    let arrowLayer = self.createArrowLayer(from: labelLayer.frame, to: highlight, screenHeight: screenHeight)
-                    metalView.layer?.addSublayer(arrowLayer)
-                    self.labelLayers.append(arrowLayer)
+                    arrowLayer = self.createArrowLayer(from: labelLayer.frame, to: highlight, screenHeight: screenHeight)
+                    metalView.layer?.addSublayer(arrowLayer!)
                 }
 
                 metalView.layer?.addSublayer(labelLayer)
-                self.labelLayers.append(labelLayer)
+
+                // Update HighlightLayers with text and arrow
+                self.highlightLayers[globalIndex].textLayer = labelLayer
+                self.highlightLayers[globalIndex].arrowLayer = arrowLayer
             }
 
             metalView.setNeedsDisplay(metalView.bounds)
@@ -410,16 +450,53 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         }
     }
 
+    func updateSelectionStyle(selectedIndex: Int) {
+        // Optimized: Update only visual styles without recalculating positions
+        guard isEnabled, selectedIndex < highlights.count else { return }
+
+        // Update the stored selected index
+        let oldIndex = currentSelectedIndex
+        currentSelectedIndex = selectedIndex
+
+        // Update only the 2 affected highlights (old and new selection)
+        for index in [oldIndex, selectedIndex] {
+            guard index < highlightLayers.count else { continue }
+
+            let isSelected = index == selectedIndex
+            let style = HighlightRenderer.styleForSelection(isSelected: isSelected)
+            let layers = highlightLayers[index]
+
+            // Update icon border style
+            layers.iconBorder.strokeColor = NSColor(red: style.red, green: style.green, blue: style.blue, alpha: 0.9).cgColor
+            layers.iconBorder.lineWidth = style.lineWidth
+            layers.iconBorder.fillColor = isSelected ? NSColor(red: style.red, green: style.green, blue: style.blue, alpha: style.fillAlpha).cgColor : NSColor.clear.cgColor
+
+            // Update text label background color (if exists)
+            if let textLayer = layers.textLayer {
+                textLayer.backgroundColor = CGColor(
+                    red: style.red,
+                    green: style.green,
+                    blue: style.blue,
+                    alpha: 0.8
+                )
+            }
+        }
+
+        metalView?.setNeedsDisplay(metalView?.bounds ?? .zero)
+    }
+
     func hide() {
         guard isEnabled else { return }
 
         highlightWindow?.orderOut(nil)
 
-        // Clean up label layers
-        for layer in labelLayers {
-            layer.removeFromSuperlayer()
+        // Clean up all highlight layers
+        for hlLayers in highlightLayers {
+            hlLayers.iconBorder.removeFromSuperlayer()
+            hlLayers.textLayer?.removeFromSuperlayer()
+            hlLayers.arrowLayer?.removeFromSuperlayer()
         }
-        labelLayers.removeAll()
+        highlightLayers.removeAll()
 
         highlights = []
     }

@@ -73,10 +73,10 @@ class OverlayWindowController: NSObject, ObservableObject {
             }
             .store(in: &cancellables)
 
-        // React to selected index changes
+        // React to selected index changes - only update selection style, not full re-render
         $selectedIndex
-            .sink { [weak self] _ in
-                self?.updateHighlights()
+            .sink { [weak self] newIndex in
+                self?.updateSelection(to: newIndex)
             }
             .store(in: &cancellables)
     }
@@ -502,6 +502,19 @@ class OverlayWindowController: NSObject, ObservableObject {
         updateHighlights()
     }
 
+    private func updateSelection(to newIndex: Int) {
+        // Optimized: Just move cursor and update visual selection, no full re-render
+        guard !results.isEmpty, newIndex < results.count else { return }
+
+        debugLog("⚡ updateSelection() - fast path, no re-render (index: \(newIndex))")
+
+        // Move cursor to the newly selected element
+        moveCursorToElement(results[newIndex].element)
+
+        // Update highlight styles without recalculating label positions
+        highlightRenderer.updateSelectionStyle(selectedIndex: newIndex)
+    }
+
     private func updateHighlights() {
         let startTime = CFAbsoluteTimeGetCurrent()
         print("🎨 updateHighlights() called - \(results.count) results, selectedIndex: \(selectedIndex)")
@@ -538,10 +551,9 @@ class OverlayWindowController: NSObject, ObservableObject {
                 label = truncatedTitle
             }
 
-            // Green for selected rgb(0, 201, 81), yellow for others rgb(240, 177, 0)
-            let (red, green, blue) = isSelected ? (0.0, 0.788, 0.318) : (0.941, 0.694, 0.0)
-            let lineWidth: CGFloat = isSelected ? 3.0 : 2.0
-            let fillAlpha: CGFloat = isSelected ? 0.5 : 0.0  // Green fill for selected only
+            // Use centralized style logic from HighlightRenderer
+            let style = HighlightRenderer.styleForSelection(isSelected: isSelected)
+            let (red, green, blue, lineWidth, fillAlpha) = (style.red, style.green, style.blue, style.lineWidth, style.fillAlpha)
 
             if isSelected {
                 debugLog("  ✅ Selected element \(index): '\(title)' at \(result.element.frame)")
@@ -831,8 +843,8 @@ class OverlayWindowController: NSObject, ObservableObject {
             in: direction
         ) {
             selectedIndex = nextIndex
-            updateHighlights()
-            moveCursorToElement(results[selectedIndex].element)
+            // Observer on $selectedIndex automatically calls updateSelection()
+            // which handles both visual update and cursor movement
 
             debugLog("🎯 Spatial nav \(direction): moved to index \(nextIndex)")
         } else {

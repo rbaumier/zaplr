@@ -44,6 +44,17 @@ class KeyboardEventRouter {
             return nil
         }
 
+        // Option+I - toggle input filter mode
+        if event.keyCode == 34 && // I key
+           event.modifierFlags.contains(.option) &&
+           !event.modifierFlags.contains(.command) &&
+           !event.modifierFlags.contains(.control) &&
+           !event.modifierFlags.contains(.shift) {
+            debugLog("🔍 Option+I: Toggle input filter mode")
+            overlay.toggleInputFilterMode()
+            return nil
+        }
+
         // Only handle other keys if overlay has results
         guard overlay.results.count > 0 else { return event }
 

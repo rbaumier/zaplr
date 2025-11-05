@@ -534,6 +534,31 @@ class SearchInputWindowController: NSObject, ObservableObject {
         // DON'T clear currentTargetApp - preserve it for next hotkey press
     }
 
+    func toggleInputFilterMode() {
+        filterMode = (filterMode == .all) ? .input : .all
+        debugLog("🔍 Filter mode changed to: \(filterMode.rawValue)")
+
+        // Re-filter results with new mode
+        applyFilterMode()
+    }
+
+    private func applyFilterMode() {
+        // Filter existing results based on mode
+        let filteredResults = allResults.filter { result in
+            filterMode.shouldShow(element: result.element)
+        }
+
+        // Update results
+        self.results = filteredResults
+
+        // Reset selection if needed
+        if selectedIndex >= filteredResults.count {
+            selectedIndex = max(0, filteredResults.count - 1)
+        }
+
+        debugLog("🔍 Applied filter mode: \(filterMode.rawValue), \(allResults.count) -> \(filteredResults.count) results")
+    }
+
     func updateResults() {
         let startTime = CFAbsoluteTimeGetCurrent()
 
@@ -547,9 +572,12 @@ class SearchInputWindowController: NSObject, ObservableObject {
         // Use search service for fuzzy matching
         debugLog("🔍 updateResults() - Searching with query: '\(searchQuery)'")
         let matchStart = CFAbsoluteTimeGetCurrent()
-        results = searchService.search(query: searchQuery, limit: 9)
+        allResults = searchService.search(query: searchQuery, limit: 9)
         let matchTime = (CFAbsoluteTimeGetCurrent() - matchStart) * 1000
-        debugLog("🔍 updateResults() - Found \(results.count) results in \(String(format: "%.1f", matchTime))ms")
+        debugLog("🔍 updateResults() - Found \(allResults.count) results in \(String(format: "%.1f", matchTime))ms")
+
+        // Apply filter mode
+        applyFilterMode()
 
         // When no filter: select top-left element using spatial navigation
         // When filtering: select best match (index 0)

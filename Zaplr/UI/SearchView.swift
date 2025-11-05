@@ -1,10 +1,33 @@
 import SwiftUI
 import AppKit
 
+struct FilterModeTag: View {
+    let filterMode: FilterMode
+
+    var body: some View {
+        if filterMode != .all {
+            HStack(spacing: 4) {
+                Image(systemName: "line.3.horizontal.decrease.circle.fill")
+                    .font(.system(size: 12))
+                Text(filterMode.displayName)
+                    .font(.system(size: 12, weight: .medium))
+            }
+            .foregroundColor(.white)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(
+                Capsule()
+                    .fill(Color.blue.opacity(0.8))
+            )
+        }
+    }
+}
+
 struct SearchView: View {
     @Binding var searchQuery: String
     @Binding var results: [SearchResult]
     @Binding var selectedIndex: Int
+    @Binding var filterMode: FilterMode
 
     var onSelect: (SearchResult) -> Void
     var onSelectWithModifiers: ((SearchResult, NSEvent.ModifierFlags) -> Void)?
@@ -22,32 +45,37 @@ struct SearchView: View {
     var body: some View {
         VStack(spacing: 0) {
             // Search input - at TOP now (normal order)
-            FocusableTextField(
-                text: $searchQuery,
-                onSubmit: {
-                    if TestingEnvironment.shared.isTestMode {
-                        ActionLogger.shared.log("key_pressed", context: ["key": "return"])
+            HStack(spacing: 8) {
+                FocusableTextField(
+                    text: $searchQuery,
+                    onSubmit: {
+                        if TestingEnvironment.shared.isTestMode {
+                            ActionLogger.shared.log("key_pressed", context: ["key": "return"])
+                        }
+                        if !results.isEmpty {
+                            onSelect(results[selectedIndex])
+                        }
+                    },
+                    onSubmitWithModifiers: { modifiers in
+                        if !results.isEmpty {
+                            onSelectWithModifiers?(results[selectedIndex], modifiers)
+                        }
+                    },
+                    onNumberKey: { number in
+                        onNumberKey?(number)
+                    },
+                    onPassthroughShortcut: {
+                        onPassthroughShortcut?()
+                    },
+                    onPreferencesRequested: {
+                        onPreferencesRequested?()
                     }
-                    if !results.isEmpty {
-                        onSelect(results[selectedIndex])
-                    }
-                },
-                onSubmitWithModifiers: { modifiers in
-                    if !results.isEmpty {
-                        onSelectWithModifiers?(results[selectedIndex], modifiers)
-                    }
-                },
-                onNumberKey: { number in
-                    onNumberKey?(number)
-                },
-                onPassthroughShortcut: {
-                    onPassthroughShortcut?()
-                },
-                onPreferencesRequested: {
-                    onPreferencesRequested?()
-                }
-            )
-            .focused($focusedField, equals: .searchInput)
+                )
+                .focused($focusedField, equals: .searchInput)
+
+                FilterModeTag(filterMode: filterMode)
+                    .padding(.trailing, 8)
+            }
             .frame(height: 44)
             .background(
                 VisualEffectBlur(material: .hudWindow, blendingMode: .behindWindow)

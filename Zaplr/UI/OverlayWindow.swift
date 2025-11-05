@@ -924,6 +924,7 @@ struct MainContentView: View {
                     searchQuery: $controller.searchQuery,
                     results: $controller.results,
                     selectedIndex: $controller.selectedIndex,
+                    filterMode: $controller.filterMode,
                     onSelect: { result in
                         controller.selectElement(result, keepOpen: false)
                     },

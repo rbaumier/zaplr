@@ -139,6 +139,80 @@ struct UIElement {
         return childRole == AXRole.heading.rawValue
     }
 
+    /// Get the first child heading element if it exists
+    /// Returns a UIElement for the heading child
+    func getHeadingChild() -> UIElement? {
+        guard let element = axElement else { return nil }
+
+        // Get children array
+        var children: AnyObject?
+        let result = AXUIElementCopyAttributeValue(
+            element,
+            kAXChildrenAttribute as CFString,
+            &children
+        )
+
+        guard result == .success,
+              let childrenArray = children as? [AXUIElement],
+              let firstChild = childrenArray.first else {
+            return nil
+        }
+
+        // Check first child's role
+        var roleValue: AnyObject?
+        guard AXUIElementCopyAttributeValue(
+            firstChild,
+            kAXRoleAttribute as CFString,
+            &roleValue
+        ) == .success,
+              let childRole = roleValue as? String,
+              childRole == AXRole.heading.rawValue else {
+            return nil
+        }
+
+        // Get heading's title
+        var titleValue: AnyObject?
+        AXUIElementCopyAttributeValue(
+            firstChild,
+            kAXTitleAttribute as CFString,
+            &titleValue
+        )
+        let title = (titleValue as? String) ?? ""
+
+        // Get heading's frame
+        var positionValue: AnyObject?
+        var sizeValue: AnyObject?
+        AXUIElementCopyAttributeValue(
+            firstChild,
+            kAXPositionAttribute as CFString,
+            &positionValue
+        )
+        AXUIElementCopyAttributeValue(
+            firstChild,
+            kAXSizeAttribute as CFString,
+            &sizeValue
+        )
+
+        var point = CGPoint.zero
+        var size = CGSize.zero
+        if let positionValue = positionValue {
+            AXValueGetValue(positionValue as! AXValue, .cgPoint, &point)
+        }
+        if let sizeValue = sizeValue {
+            AXValueGetValue(sizeValue as! AXValue, .cgSize, &size)
+        }
+
+        let frame = CGRect(origin: point, size: size)
+
+        return UIElement(
+            title: title,
+            role: AXRole.heading.rawValue,
+            frame: frame,
+            axElement: firstChild,
+            isFromMainContent: self.isFromMainContent
+        )
+    }
+
     // MARK: - Initializers
 
     /// Initialize from Swift AX extraction

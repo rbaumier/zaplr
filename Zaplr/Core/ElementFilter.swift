@@ -252,24 +252,69 @@ class GoogleSearchStrategy: ElementFilterStrategy {
     }
 
     func filter(_ elements: [UIElement], context: FilterContext) -> [UIElement] {
-        // Don't filter elements
-        return elements
+        // Replace result link parents with their heading children
+        // Google Search result structure: <a><h3>Title</h3><div>Translate</div><div>About</div></a>
+        // We want to keep the <h3> heading, not the parent <a> link
+
+        // First pass: find all result links
+        let resultLinks = elements.filter { element in
+            element.hasRole(.link) && element.hasHeadingAsFirstChild()
+        }
+
+        if resultLinks.isEmpty {
+            return elements
+        }
+
+        var filtered: [UIElement] = []
+        var headingCount = 0
+
+        for element in elements {
+            // Check if this is a result link
+            if resultLinks.contains(where: { $0.frame == element.frame && $0.title == element.title }) {
+                // Replace with the heading child
+                if let heading = element.getHeadingChild() {
+                    filtered.append(heading)
+                    headingCount += 1
+                    debugLog("✅ GoogleSearchStrategy: Replaced link with heading '\(heading.title.prefix(50))'")
+                } else {
+                    // Fallback: keep the link
+                    filtered.append(element)
+                }
+            } else {
+                // Check if element is inside any result link
+                var isInsideResultLink = false
+                for resultLink in resultLinks {
+                    if resultLink.frame.contains(element.frame) {
+                        isInsideResultLink = true
+                        debugLog("🗑️ GoogleSearchStrategy: Filtering element '\(element.title.prefix(30))' inside result link")
+                        break
+                    }
+                }
+
+                if !isInsideResultLink {
+                    filtered.append(element)
+                }
+            }
+        }
+
+        debugLog("🔍 GoogleSearchStrategy: Replaced \(headingCount) result links with headings, \(elements.count) -> \(filtered.count) elements")
+        return filtered
     }
 
     func shortcutStartIndex(for elements: [UIElement], context: FilterContext) -> Int {
-        // Strategy: Find first search result link
-        // Google search results are typically AXLink elements below the search bar
+        // Strategy: Find first heading (result links have been replaced with headings in filter())
+        // Google Search main results are now heading elements
 
         for (index, element) in elements.enumerated() {
-            // Search results appear below search bar and filters in the main content column
-            if element.hasRole(.link) &&
-               element.frame.minY > Constants.googleSearchResultsMinY &&
-               element.frame.minX > Constants.googleSearchMainContentMinX &&
-               element.frame.minX < Constants.googleSearchMainContentMaxX {
+            // Look for heading elements (we replaced links with headings in filter())
+            if element.hasRole(.heading) {
+                debugLog("🔍 GoogleSearchStrategy: Found first result heading at index \(index)")
+                debugLog("   Title: '\(element.title.prefix(50))'")
                 return index
             }
         }
 
+        debugLog("⚠️ GoogleSearchStrategy: No result heading found, falling back to 0")
         return 0
     }
 }

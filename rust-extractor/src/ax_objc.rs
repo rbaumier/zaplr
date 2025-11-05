@@ -33,6 +33,7 @@ impl AXElement {
 
     /// Creates an AXElement from an unretained pointer
     /// Calls CFRetain to create a new ownership
+    #[allow(dead_code)]
     pub fn from_unretained(ptr: *const c_void) -> Option<Self> {
         if ptr.is_null() {
             return None;

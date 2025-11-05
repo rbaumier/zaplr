@@ -25,11 +25,13 @@ use std::ptr;
 /// - The pointer was created by `into_opaque()` or `Box::into_raw()`
 /// - The pointer has not been freed
 /// - The pointer points to valid memory of type T
+#[allow(dead_code)]
 pub struct OpaquePtr<T> {
     ptr: *mut T,
     _marker: PhantomData<T>,
 }
 
+#[allow(dead_code)]
 impl<T> OpaquePtr<T> {
     /// Create an opaque pointer wrapper from a raw pointer
     ///
@@ -94,12 +96,14 @@ impl<T> OpaquePtr<T> {
 ///
 /// Encapsulates the unsafe operations required to transfer ownership of a Vec
 /// to C code and later reclaim it for cleanup.
+#[allow(dead_code)]
 pub struct VecHandle<T> {
     ptr: *mut T,
     len: usize,
     cap: usize,
 }
 
+#[allow(dead_code)]
 impl<T> VecHandle<T> {
     /// Create a VecHandle from a Vec, transferring ownership
     ///

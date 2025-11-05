@@ -59,7 +59,6 @@ mod ffi_safety;
 mod fuzzy_matcher;
 pub mod label_placement;
 
-use errors::ExtractionError as ExtractorError;
 use extractor::{extract_elements, print_metrics};
 use std::os::raw::c_char;
 use std::ffi::CString;
@@ -425,7 +424,7 @@ pub extern "C" fn zaplr_free_result(result: *mut ExtractionResult) {
 // Label Placement FFI
 // ============================================================================
 
-use label_placement::{LabelPlacer, LabelInput, LabelPosition};
+use label_placement::{LabelPlacer, LabelInput};
 
 /// Opaque pointer to LabelPlacer
 pub enum LabelPlacerOpaque {}

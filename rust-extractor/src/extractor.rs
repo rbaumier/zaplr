@@ -98,19 +98,19 @@ pub struct Metrics {
     pub deduplication_time: f64,
 }
 
-pub fn print_metrics(m: &Metrics, count: usize, threads: usize) {
+pub fn print_metrics(_m: &Metrics, _count: usize, _threads: usize) {
     debug_println!("┌─────────────────────────────────────────────────┐");
     debug_println!("│ 🦀 Rust Extraction Metrics                      │");
     debug_println!("├─────────────────────────────────────────────────┤");
-    debug_println!("│ Total time:        {:8.1} ms                │", m.total_time);
-    debug_println!("│   Get window:      {:8.1} ms ({:5.1}%)      │", m.get_window_time, m.get_window_time / m.total_time * 100.0);
-    debug_println!("│   Get children:    {:8.1} ms ({:5.1}%)      │", m.get_children_time, m.get_children_time / m.total_time * 100.0);
-    debug_println!("│   Extraction:      {:8.1} ms ({:5.1}%)      │", m.extraction_time, m.extraction_time / m.total_time * 100.0);
-    debug_println!("│   Deduplication:   {:8.1} ms ({:5.1}%)      │", m.deduplication_time, m.deduplication_time / m.total_time * 100.0);
+    debug_println!("│ Total time:        {:8.1} ms                │", _m.total_time);
+    debug_println!("│   Get window:      {:8.1} ms ({:5.1}%)      │", _m.get_window_time, _m.get_window_time / _m.total_time * 100.0);
+    debug_println!("│   Get children:    {:8.1} ms ({:5.1}%)      │", _m.get_children_time, _m.get_children_time / _m.total_time * 100.0);
+    debug_println!("│   Extraction:      {:8.1} ms ({:5.1}%)      │", _m.extraction_time, _m.extraction_time / _m.total_time * 100.0);
+    debug_println!("│   Deduplication:   {:8.1} ms ({:5.1}%)      │", _m.deduplication_time, _m.deduplication_time / _m.total_time * 100.0);
     debug_println!("├─────────────────────────────────────────────────┤");
-    debug_println!("│ Elements extracted: {:6}                      │", count);
-    debug_println!("│ Threads used:       {:6}                      │", threads);
-    debug_println!("│ Throughput:         {:6.0} elem/sec           │", count as f64 / m.total_time * 1000.0);
+    debug_println!("│ Elements extracted: {:6}                      │", _count);
+    debug_println!("│ Threads used:       {:6}                      │", _threads);
+    debug_println!("│ Throughput:         {:6.0} elem/sec           │", _count as f64 / _m.total_time * 1000.0);
     debug_println!("└─────────────────────────────────────────────────┘");
 }
 
@@ -272,7 +272,6 @@ fn deduplicate(elements: Vec<UIElement>) -> Vec<UIElement> {
     let mut seen = HashSet::new();
     let mut unique = Vec::new();
     let mut duplicate_count = 0;
-    let original_count = elements.len();
 
     for element in elements {
         // Round frame values to 1 decimal place to match Swift implementation

@@ -13,6 +13,7 @@ pub const K_AX_DESCRIPTION_ATTRIBUTE: &str = "AXDescription";
 
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
+#[allow(dead_code)]
 pub enum AXValueType {
     CGPoint = 1,
     CGSize = 2,
@@ -21,12 +22,14 @@ pub enum AXValueType {
 
 pub type AXUIElementRef = *const c_void;
 pub type CFStringRef = *const c_void;
+#[allow(dead_code)]
 pub type CFArrayRef = *const c_void;
 pub type CFBooleanRef = *const c_void;
 pub type AXValueRef = *const c_void;
 
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(dead_code)]
 pub enum AXError {
     Success = 0,
     Failure = -25200,
@@ -56,11 +59,13 @@ extern "C" {
         value: *mut *const c_void,
     ) -> i32;
 
+    #[allow(dead_code)]
     pub fn AXUIElementCopyAttributeNames(
         element: AXUIElementRef,
         names: *mut CFArrayRef,
     ) -> i32;
 
+    #[allow(dead_code)]
     pub fn AXIsProcessTrusted() -> bool;
 
     pub fn AXValueGetValue(

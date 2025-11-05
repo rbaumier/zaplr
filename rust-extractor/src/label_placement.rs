@@ -125,20 +125,6 @@ impl SpatialGrid {
         false
     }
 
-    fn has_collision_except(&self, rect: Rect, except_rect: Rect) -> bool {
-        // Check collision with all rects except the specified one
-        for cell_key in self.cells_intersecting(&rect) {
-            if let Some(rects) = self.grid.get(&cell_key) {
-                for existing_rect in rects {
-                    if existing_rect != &except_rect && existing_rect.intersects(&rect) {
-                        return true;
-                    }
-                }
-            }
-        }
-        false
-    }
-
     fn cells_intersecting(&self, rect: &Rect) -> Vec<(i32, i32)> {
         let min_cell_x = (rect.x / self.cell_size).floor() as i32;
         let max_cell_x = ((rect.x + rect.width) / self.cell_size).floor() as i32;
@@ -188,59 +174,6 @@ pub struct LabelPosition {
     pub x: f64,
     pub y: f64,
     pub is_default_position: bool,  // true si le label est au centre de l'icône
-}
-
-#[derive(Debug, Clone, Copy)]
-enum Direction {
-    North,
-    NorthEast,
-    East,
-    SouthEast,
-    South,
-    SouthWest,
-    West,
-    NorthWest,
-}
-
-impl Direction {
-    fn all() -> Vec<Direction> {
-        vec![
-            Direction::East,      // Best: 100 (position par défaut - à droite, centré verticalement)
-            Direction::North,     // 90
-            Direction::NorthEast, // 85
-            Direction::South,     // 80
-            Direction::SouthEast, // 70
-            Direction::NorthWest, // 60
-            Direction::West,      // 50
-            Direction::SouthWest, // 40
-        ]
-    }
-
-    fn position_bonus(&self) -> f64 {
-        match self {
-            Direction::East => 100.0,       // Position par défaut préférée (à droite, centré verticalement)
-            Direction::North => 90.0,
-            Direction::NorthEast => 85.0,
-            Direction::South => 80.0,
-            Direction::SouthEast => 70.0,
-            Direction::NorthWest => 60.0,
-            Direction::West => 50.0,
-            Direction::SouthWest => 40.0,
-        }
-    }
-
-    fn name(&self) -> &str {
-        match self {
-            Direction::North => "North",
-            Direction::NorthEast => "NorthEast",
-            Direction::East => "East",
-            Direction::SouthEast => "SouthEast",
-            Direction::South => "South",
-            Direction::SouthWest => "SouthWest",
-            Direction::West => "West",
-            Direction::NorthWest => "NorthWest",
-        }
-    }
 }
 
 pub struct LabelPlacer {
@@ -330,7 +263,6 @@ impl LabelPlacer {
         let max_offset = 100.0;
         let max_acceptable_distance = 50.0;
 
-        let icon_rect = icon_rects[icon_index];
         let overlaps_other_icon = |test_rect: &Rect| -> bool {
             for (i, other_rect) in icon_rects.iter().enumerate() {
                 if i != icon_index && other_rect.intersects(test_rect) {
@@ -528,104 +460,5 @@ impl LabelPlacer {
         log_to_file(&format!("🦀 [Summary] Placed {} labels", self.labels.len()));
 
         positions
-    }
-
-    fn generate_candidates(
-        &self,
-        label: &LabelInput,
-        icon_rect: &Rect,
-        padding: f64,
-    ) -> Vec<(Direction, LabelPosition)> {
-        Direction::all()
-            .into_iter()
-            .map(|direction| {
-                let position = match direction {
-                    Direction::North => LabelPosition {
-                        x: label.anchor_x - label.label_width / 2.0,
-                        y: icon_rect.y - label.label_height - padding,
-                        is_default_position: false,
-                    },
-                    Direction::NorthEast => LabelPosition {
-                        x: icon_rect.x + icon_rect.width + padding,
-                        y: icon_rect.y - label.label_height - padding,
-                        is_default_position: false,
-                    },
-                    Direction::East => LabelPosition {
-                        x: icon_rect.x + icon_rect.width + padding,
-                        y: label.anchor_y - label.label_height / 2.0,
-                        is_default_position: false,
-                    },
-                    Direction::SouthEast => LabelPosition {
-                        x: icon_rect.x + icon_rect.width + padding,
-                        y: icon_rect.y + icon_rect.height + padding,
-                        is_default_position: false,
-                    },
-                    Direction::South => LabelPosition {
-                        x: label.anchor_x - label.label_width / 2.0,
-                        y: icon_rect.y + icon_rect.height + padding,
-                        is_default_position: false,
-                    },
-                    Direction::SouthWest => LabelPosition {
-                        x: icon_rect.x - label.label_width - padding,
-                        y: icon_rect.y + icon_rect.height + padding,
-                        is_default_position: false,
-                    },
-                    Direction::West => LabelPosition {
-                        x: icon_rect.x - label.label_width - padding,
-                        y: label.anchor_y - label.label_height / 2.0,
-                        is_default_position: false,
-                    },
-                    Direction::NorthWest => LabelPosition {
-                        x: icon_rect.x - label.label_width - padding,
-                        y: icon_rect.y - label.label_height - padding,
-                        is_default_position: false,
-                    },
-                };
-                (direction, position)
-            })
-            .collect()
-    }
-
-    fn calculate_score(
-        &self,
-        label: &LabelInput,
-        position: LabelPosition,
-        direction: &Direction,
-        label_grid: &SpatialGrid,
-        collision_margin: f64,
-        c1: f64,
-    ) -> f64 {
-        let label_rect = Rect {
-            x: position.x,
-            y: position.y,
-            width: label.label_width,
-            height: label.label_height,
-        };
-
-        // Check collision
-        if label_grid.has_collision(label_rect, collision_margin) {
-            return f64::NEG_INFINITY;
-        }
-
-        // Check bounds
-        if position.x < 0.0
-            || position.y < 0.0
-            || position.x + label.label_width > self.screen_width
-            || position.y + label.label_height > self.screen_height
-        {
-            return f64::NEG_INFINITY;
-        }
-
-        // Calculate distance from icon center to label center
-        let label_center_x = position.x + label.label_width / 2.0;
-        let label_center_y = position.y + label.label_height / 2.0;
-        let distance = ((label_center_x - label.anchor_x).powi(2) + (label_center_y - label.anchor_y).powi(2)).sqrt();
-
-        // Score = position_bonus - distance_penalty
-        let position_bonus = direction.position_bonus();
-        let distance_penalty = distance * c1;
-        let score = position_bonus - distance_penalty;
-
-        score
     }
 }

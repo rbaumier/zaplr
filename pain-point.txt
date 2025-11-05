@@ -8,9 +8,7 @@ behavior
 [x] si je fais cmd+return pour effacer le texte, ça ferme l'overlay, pareil cmd+v
 [x] enlever input/overlay quand on dé-focus l'app
 [x] l'overlay n'apparait pas au centre de la fenetre focus
-[ ] quand je suis sur écran mac, que je rebranche la TV, les labels s'affichent au mauvais endroit
-[ ] ajouter une entrée dans les préférences "shortcuts" pour lister tous les shortcuts (meme les non modifiables)
-
+[ ] si des éléments se chevauchent on ne peut pas selectionner l'autre (  a [ ) b   ]
 ----
 apps
 [ ] twitter: cliquer sur un tweet

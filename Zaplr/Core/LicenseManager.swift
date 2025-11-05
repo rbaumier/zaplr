@@ -101,8 +101,8 @@ extension LicenseManager {
     }
 
     func validateLicenseKeyFormat(_ key: String) -> Bool {
-        // Format: Zaplr_xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
-        let pattern = "^Zaplr_[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+        // Format: ZAPLR-xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
+        let pattern = "^ZAPLR-[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$"
         guard let regex = try? NSRegularExpression(pattern: pattern) else {
             return false
         }

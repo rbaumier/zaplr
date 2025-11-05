@@ -528,17 +528,6 @@ class SearchInputWindowController: NSObject, ObservableObject {
         // DON'T clear currentTargetApp - preserve it for next hotkey press
     }
 
-    // Helper function to check if an element is an icon (no visible text child)
-    private func isIconElement(_ element: UIElement) -> Bool {
-        if let axElement = element.axElement {
-            // Swift extraction - can check children
-            return !hasVisibleTextChildCached(element: axElement, matchingTitle: element.title)
-        } else {
-            // Rust extraction - assume icon if title is short (heuristic)
-            return element.title.count <= 3
-        }
-    }
-
     func updateResults() {
         let startTime = CFAbsoluteTimeGetCurrent()
 
@@ -730,116 +719,6 @@ class SearchInputWindowController: NSObject, ObservableObject {
             }
         }
     }
-
-    // Cached wrapper for hasVisibleTextChild
-    private func hasVisibleTextChildCached(element: AXUIElement, matchingTitle title: String) -> Bool {
-        // Create cache key from element pointer and title
-        let elementPtr = Unmanaged.passUnretained(element).toOpaque()
-        let cacheKey = "\(elementPtr)-\(title)"
-
-        // Check cache first (with TTL)
-        if let cached = cacheRepository.getVisibleText(key: cacheKey) {
-            return cached
-        }
-
-        // Compute and cache result
-        let result = hasVisibleTextChild(element: element, matchingTitle: title, depth: 0, maxDepth: 2)
-        cacheRepository.setVisibleText(key: cacheKey, value: result)
-        return result
-    }
-
-    // Get parent role with caching
-    private func getParentRole(_ element: AXUIElement) -> String? {
-        let elementPtr = Unmanaged.passUnretained(element).toOpaque()
-        let key = Int(bitPattern: elementPtr)
-
-        // Check cache first (with TTL)
-        if let cached = cacheRepository.getParentRole(key: key) {
-            return cached
-        }
-
-        // Fetch parent
-        var parentValue: AnyObject?
-        guard AXUIElementCopyAttributeValue(element, kAXParentAttribute as CFString, &parentValue) == .success else {
-            cacheRepository.setParentRole(key: key, value: nil)
-            return nil
-        }
-
-        // Fetch parent role
-        let parent = parentValue as! AXUIElement
-        var parentRoleValue: AnyObject?
-        if AXUIElementCopyAttributeValue(parent, kAXRoleAttribute as CFString, &parentRoleValue) == .success,
-           let parentRole = parentRoleValue as? String {
-            cacheRepository.setParentRole(key: key, value: parentRole)
-            return parentRole
-        }
-
-        cacheRepository.setParentRole(key: key, value: nil)
-        return nil
-    }
-
-    // Check if element has a child with visible text matching the title
-    private func hasVisibleTextChild(element: AXUIElement, matchingTitle title: String, depth: Int = 0, maxDepth: Int = 2) -> Bool {
-        // FAST PATH: Check if element is in a list/table/outline context using cached parent role
-        // These typically have text labels next to icons, so we should skip them
-        if let parentRole = getParentRole(element) {
-            // If parent is a Row, Table, Outline, or List, assume this has visible text
-            // (e.g., file name next to icon in Finder, email subject in Mail)
-            if parentRole == "AXRow" || parentRole == "AXTable" ||
-               parentRole == "AXOutline" || parentRole == "AXList" ||
-               parentRole == "AXScrollArea" {
-                debugLog("    hasVisibleTextChild('\(title)'): ✅ In list context (parent: \(parentRole))")
-                return true
-            }
-        }
-
-        // Get children
-        var childrenValue: AnyObject?
-        let result = AXUIElementCopyAttributeValue(element, kAXChildrenAttribute as CFString, &childrenValue)
-
-        guard result == .success, let children = childrenValue as? [AXUIElement] else {
-            return false
-        }
-
-        // Limit recursion depth for performance
-        if depth >= maxDepth {
-            return false
-        }
-
-        // Check each child recursively (max depth 2 levels for performance)
-        for child in children {
-            // Check if this child is AXStaticText with matching value
-            var roleValue: AnyObject?
-            if AXUIElementCopyAttributeValue(child, kAXRoleAttribute as CFString, &roleValue) == .success,
-               let role = roleValue as? String {
-
-                // Skip images, graphics - they're not text
-                if role == "AXImage" || role == "AXGraphic" {
-                    continue
-                }
-
-                if role == "AXStaticText" {
-                    // Check if value matches title
-                    var textValue: AnyObject?
-                    if AXUIElementCopyAttributeValue(child, kAXValueAttribute as CFString, &textValue) == .success,
-                       let text = textValue as? String,
-                       !text.isEmpty {
-                        if text.trimmingCharacters(in: .whitespacesAndNewlines) == title.trimmingCharacters(in: .whitespacesAndNewlines) {
-                            return true  // Found visible text child matching title
-                        }
-                    }
-                }
-            }
-
-            // Recursively check descendants with incremented depth
-            if hasVisibleTextChild(element: child, matchingTitle: title, depth: depth + 1, maxDepth: maxDepth) {
-                return true
-            }
-        }
-
-        return false
-    }
-
 
     /// Spatial navigation using 2D position
     func moveSelectionSpatial(direction: NavigationDirection) {

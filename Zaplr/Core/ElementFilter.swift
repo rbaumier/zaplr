@@ -265,7 +265,8 @@ class GoogleSearchStrategy: ElementFilterStrategy {
             return elements
         }
 
-        var filtered: [UIElement] = []
+        var headings: [UIElement] = []
+        var others: [UIElement] = []
         var headingCount = 0
 
         for element in elements {
@@ -273,12 +274,12 @@ class GoogleSearchStrategy: ElementFilterStrategy {
             if resultLinks.contains(where: { $0.frame == element.frame && $0.title == element.title }) {
                 // Replace with the heading child
                 if let heading = element.getHeadingChild() {
-                    filtered.append(heading)
+                    headings.append(heading)
                     headingCount += 1
                     debugLog("✅ GoogleSearchStrategy: Replaced link with heading '\(heading.title.prefix(50))'")
                 } else {
                     // Fallback: keep the link
-                    filtered.append(element)
+                    others.append(element)
                 }
             } else {
                 // Check if element is inside any result link
@@ -292,12 +293,18 @@ class GoogleSearchStrategy: ElementFilterStrategy {
                 }
 
                 if !isInsideResultLink {
-                    filtered.append(element)
+                    others.append(element)
                 }
             }
         }
 
-        debugLog("🔍 GoogleSearchStrategy: Replaced \(headingCount) result links with headings, \(elements.count) -> \(filtered.count) elements")
+        // Sort headings by vertical position (top to bottom)
+        headings.sort { $0.frame.minY < $1.frame.minY }
+
+        // Return headings first, then other elements
+        let filtered = headings + others
+        debugLog("🔍 GoogleSearchStrategy: Replaced \(headingCount) result links with headings, sorted headings first")
+        debugLog("   Total: \(elements.count) -> \(filtered.count) elements (\(headings.count) headings)")
         return filtered
     }
 

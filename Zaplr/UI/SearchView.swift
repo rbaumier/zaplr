@@ -340,10 +340,11 @@ struct FocusableTextField: NSViewRepresentable {
                     }
                 }
 
-                // ===== ALLOW Option/Control + arrow keys for text navigation =====
+                // ===== Arrow keys handling =====
                 let arrowKeyCodes: Set<UInt16> = [123, 124, 125, 126]  // left, right, down, up
                 if arrowKeyCodes.contains(event.keyCode) {
-                    // Allow arrow keys with ANY modifiers (Opt/Ctrl for word navigation, Cmd for line navigation)
+                    // Let ALL arrow keys through - doCommandBy will block bare arrows for spatial nav
+                    // and allow modified arrows (Opt/Ctrl/Cmd) for text navigation
                     return event
                 }
 
@@ -377,6 +378,15 @@ struct FocusableTextField: NSViewRepresentable {
                 debugLog("⚠️ doCommandBy called for Return (fallback) - event monitor should have handled this")
                 parent.onSubmit()
                 return true
+            }
+
+            // Block arrow keys without modifiers - they're used for spatial navigation
+            if commandSelector == #selector(NSResponder.moveUp(_:)) ||
+               commandSelector == #selector(NSResponder.moveDown(_:)) ||
+               commandSelector == #selector(NSResponder.moveLeft(_:)) ||
+               commandSelector == #selector(NSResponder.moveRight(_:)) {
+                debugLog("🔑 Arrow key blocked in doCommandBy - used for spatial navigation")
+                return true // Block - let global event monitor handle it
             }
 
             return false

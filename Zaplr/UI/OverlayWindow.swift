@@ -128,7 +128,6 @@ class SearchInputWindowController: NSObject, ObservableObject {
     @Published var isVisible: Bool = false
     @Published var isLoading: Bool = false
     @Published var filterMode: FilterMode = .all
-    private var allResults: [SearchResult] = []
 
     // Services
     private let searchService: ElementSearchService
@@ -379,7 +378,7 @@ class SearchInputWindowController: NSObject, ObservableObject {
 
         // Extract and filter elements using coordinator
         Task {
-            let result = await searchService.extractAndFilter(targetApp: targetForRescan)
+            let result = await searchService.extractAndFilter(targetApp: targetForRescan, filterMode: filterMode)
 
             await MainActor.run {
                 switch result {
@@ -453,7 +452,7 @@ class SearchInputWindowController: NSObject, ObservableObject {
             Task.detached(priority: .userInitiated) { [weak self] in
                 guard let self = self else { return }
                 PerformanceProfiler.shared.start("5_extraction_async")
-                let result = await self.searchService.extractAndFilter(targetApp: targetApp)
+                let result = await self.searchService.extractAndFilter(targetApp: targetApp, filterMode: self.filterMode)
                 PerformanceProfiler.shared.end("5_extraction_async")
 
                 PerformanceProfiler.shared.start("6_ui_update")
@@ -531,6 +530,10 @@ class SearchInputWindowController: NSObject, ObservableObject {
         results = []
         // Note: allElements is now read-only from searchService
 
+        // Reset filter mode when closing
+        filterMode = .all
+        debugLog("🔍 Reset filter mode to .all on close")
+
         // DON'T clear currentTargetApp - preserve it for next hotkey press
     }
 
@@ -538,25 +541,8 @@ class SearchInputWindowController: NSObject, ObservableObject {
         filterMode = (filterMode == .all) ? .input : .all
         debugLog("🔍 Filter mode changed to: \(filterMode.rawValue)")
 
-        // Re-filter results with new mode
-        applyFilterMode()
-    }
-
-    private func applyFilterMode() {
-        // Filter existing results based on mode
-        let filteredResults = allResults.filter { result in
-            filterMode.shouldShow(element: result.element)
-        }
-
-        // Update results
-        self.results = filteredResults
-
-        // Reset selection if needed
-        if selectedIndex >= filteredResults.count {
-            selectedIndex = max(0, filteredResults.count - 1)
-        }
-
-        debugLog("🔍 Applied filter mode: \(filterMode.rawValue), \(allResults.count) -> \(filteredResults.count) results")
+        // Re-extract with new filter mode
+        rescan()
     }
 
     func updateResults() {
@@ -572,12 +558,9 @@ class SearchInputWindowController: NSObject, ObservableObject {
         // Use search service for fuzzy matching
         debugLog("🔍 updateResults() - Searching with query: '\(searchQuery)'")
         let matchStart = CFAbsoluteTimeGetCurrent()
-        allResults = searchService.search(query: searchQuery, limit: 9)
+        results = searchService.search(query: searchQuery, limit: 9)
         let matchTime = (CFAbsoluteTimeGetCurrent() - matchStart) * 1000
-        debugLog("🔍 updateResults() - Found \(allResults.count) results in \(String(format: "%.1f", matchTime))ms")
-
-        // Apply filter mode
-        applyFilterMode()
+        debugLog("🔍 updateResults() - Found \(results.count) results in \(String(format: "%.1f", matchTime))ms")
 
         // When no filter: select top-left element using spatial navigation
         // When filtering: select best match (index 0)
@@ -733,7 +716,7 @@ class SearchInputWindowController: NSObject, ObservableObject {
 
         // Extract and filter elements using coordinator
         Task {
-            let result = await searchService.extractAndFilter(targetApp: targetForRescan)
+            let result = await searchService.extractAndFilter(targetApp: targetForRescan, filterMode: filterMode)
 
             await MainActor.run {
                 isLoading = false

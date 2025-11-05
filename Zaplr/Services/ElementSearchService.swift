@@ -16,24 +16,34 @@ class ElementSearchService {
     }
 
     /// Extract and filter elements for target app
-    func extractAndFilter(targetApp: NSRunningApplication?) async -> Result<FilteredExtractionResult, AccessibilityError> {
+    func extractAndFilter(targetApp: NSRunningApplication?, filterMode: FilterMode = .all) async -> Result<FilteredExtractionResult, AccessibilityError> {
         let result = await coordinator.extractAndFilter(targetApp: targetApp)
 
         if case .success(let filtered) = result {
-            self.allElements = filtered.elements
+            // Apply filter mode to extracted elements
+            let filteredElements = filtered.elements.filter { element in
+                filterMode.shouldShow(element: element)
+            }
+            self.allElements = filteredElements
             self.shortcutStartIndex = filtered.startIndex
+            debugLog("🔍 ElementSearchService: Applied filterMode.\(filterMode.rawValue), \(filtered.elements.count) -> \(filteredElements.count) elements")
         }
 
         return result
     }
 
     /// Extract with retry logic
-    func extractAndFilterWithRetry(targetApp: NSRunningApplication?, retryConfig: RetryConfig = .default) async -> Result<FilteredExtractionResult, AccessibilityError> {
+    func extractAndFilterWithRetry(targetApp: NSRunningApplication?, filterMode: FilterMode = .all, retryConfig: RetryConfig = .default) async -> Result<FilteredExtractionResult, AccessibilityError> {
         let result = await coordinator.extractAndFilterWithRetry(targetApp: targetApp, retryConfig: retryConfig)
 
         if case .success(let filtered) = result {
-            self.allElements = filtered.elements
+            // Apply filter mode to extracted elements
+            let filteredElements = filtered.elements.filter { element in
+                filterMode.shouldShow(element: element)
+            }
+            self.allElements = filteredElements
             self.shortcutStartIndex = filtered.startIndex
+            debugLog("🔍 ElementSearchService: Applied filterMode.\(filterMode.rawValue), \(filtered.elements.count) -> \(filteredElements.count) elements")
         }
 
         return result

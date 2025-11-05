@@ -127,6 +127,8 @@ class SearchInputWindowController: NSObject, ObservableObject {
     @Published var currentError: AccessibilityError?
     @Published var isVisible: Bool = false
     @Published var isLoading: Bool = false
+    @Published var filterMode: FilterMode = .all
+    private var allResults: [SearchResult] = []
 
     // Services
     private let searchService: ElementSearchService

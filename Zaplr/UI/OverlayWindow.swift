@@ -745,20 +745,33 @@ class SearchInputWindowController: NSObject, ObservableObject {
 
     /// Select element directly by number (CMD+1 to CMD+5)
     func selectElementByNumber(_ number: Int) {
+        debugLog("🔢 selectElementByNumber(\(number)) CALLED")
+        debugLog("   results.count: \(results.count)")
+        debugLog("   shortcutStartIndex: \(searchService.shortcutStartIndex)")
+
         if TestingEnvironment.shared.isTestMode {
             ActionLogger.shared.log("key_pressed", context: ["key": "cmd+\(number)"])
         }
 
         // Calculate actual index: shortcutStartIndex + (number - 1)
         // This ensures cmd+1 points to first "shortcutable" element, not first in list
-        let index = shortcutStartIndex + (number - 1)
+        let index = searchService.shortcutStartIndex + (number - 1)
+        debugLog("   Computed index: \(index) = shortcutStartIndex(\(searchService.shortcutStartIndex)) + (number(\(number)) - 1)")
+
         guard index >= 0 && index < results.count else {
-            debugLog("⚠️ Number \(number) out of range (shortcutStartIndex: \(shortcutStartIndex), results: \(results.count))")
+            debugLog("❌ Number \(number) out of range (shortcutStartIndex: \(searchService.shortcutStartIndex), results: \(results.count))")
             return
         }
 
-        debugLog("🔢 Selecting element \(number) at index \(index) (shortcutStartIndex: \(shortcutStartIndex))")
+        let element = results[index]
+        debugLog("✅ Selecting element \(number) at index \(index)")
+        debugLog("   Element title: '\(element.element.title.prefix(50))'")
+        debugLog("   Element role: \(element.element.role)")
+        debugLog("   Calling selectElement()")
+
         selectElement(results[index], keepOpen: false)
+
+        debugLog("   ✅ selectElement() completed")
     }
 
     private func logElementPositions(results: [SearchResult]) {

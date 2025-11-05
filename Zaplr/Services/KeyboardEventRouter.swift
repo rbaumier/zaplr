@@ -6,7 +6,15 @@ class KeyboardEventRouter {
 
     /// Handle key event, return nil if consumed
     func handleKeyEvent(_ event: NSEvent) -> NSEvent? {
-        guard let overlay = overlayController else { return event }
+        guard let overlay = overlayController else {
+            debugLog("❌ handleKeyEvent: overlayController is nil")
+            return event
+        }
+
+        // Log ALL key events with cmd modifier for debugging
+        if event.modifierFlags.contains(.command) {
+            debugLog("⌨️ handleKeyEvent: keyCode=\(event.keyCode), cmd=true")
+        }
 
         // Escape key - always close overlay if visible
         if event.keyCode == 53 {
@@ -93,9 +101,14 @@ class KeyboardEventRouter {
     }
 
     private func handleCmdShortcut(event: NSEvent) -> NSEvent? {
-        guard let overlay = overlayController else { return event }
+        guard let overlay = overlayController else {
+            debugLog("❌ handleCmdShortcut: overlayController is nil")
+            return event
+        }
 
         debugLog("🔑 ZaplrApp: Cmd shortcut keyCode=\(event.keyCode)")
+        debugLog("   Overlay visible: \(overlay.isVisible)")
+        debugLog("   Results count: \(overlay.results.count)")
 
         let numberKeyMap: [UInt16: Int] = [
             18: 0, 19: 1, 20: 2, 21: 3, 23: 4,
@@ -103,21 +116,20 @@ class KeyboardEventRouter {
         ]
 
         if let numberIndex = numberKeyMap[event.keyCode] {
-            let targetIndex = overlay.shortcutStartIndex + numberIndex
+            let number = numberIndex + 1  // Convert 0-based to 1-based (cmd+1, cmd+2, etc.)
 
-            debugLog("🔢 Number shortcut: cmd+\(numberIndex + 1) → index \(targetIndex)")
+            debugLog("🔑 CMD+\(number) detected in KeyboardEventRouter")
+            debugLog("   numberIndex: \(numberIndex), number: \(number)")
+            debugLog("   Calling overlay.selectElementByNumber(\(number))")
 
-            guard targetIndex < overlay.results.count else {
-                debugLog("   ⚠️ Index out of bounds")
-                return nil
-            }
+            // Use selectElementByNumber which has the correct logic
+            overlay.selectElementByNumber(number)
 
-            let result = overlay.results[targetIndex]
-            let keepOpen = event.modifierFlags.contains(.shift)
-            overlay.onElementSelected?(result.element, .normal, keepOpen)
+            debugLog("   ✅ overlay.selectElementByNumber(\(number)) completed")
             return nil
         }
 
+        debugLog("   ⚠️ keyCode \(event.keyCode) not in numberKeyMap")
         return event
     }
 }

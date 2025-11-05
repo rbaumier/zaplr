@@ -35,6 +35,7 @@ enum AXRole: String {
     case textArea = "AXTextArea"
     case document = "AXDocument"
     case splitter = "AXSplitter"
+    case heading = "AXHeading"
 
     // Special buttons
     case closeButton = "AXCloseButton"
@@ -103,6 +104,39 @@ struct UIElement {
     /// Check if this element's role matches any of the specified roles
     func hasAnyRole(_ roles: [AXRole]) -> Bool {
         return roles.contains { role == $0.rawValue }
+    }
+
+    /// Check if this element's first child is a heading
+    /// Used for Google Search: main result links have structure <a><h3>Title</h3></a>
+    func hasHeadingAsFirstChild() -> Bool {
+        guard let element = axElement else { return false }
+
+        // Get children array
+        var children: AnyObject?
+        let result = AXUIElementCopyAttributeValue(
+            element,
+            kAXChildrenAttribute as CFString,
+            &children
+        )
+
+        guard result == .success,
+              let childrenArray = children as? [AXUIElement],
+              let firstChild = childrenArray.first else {
+            return false
+        }
+
+        // Check first child's role
+        var roleValue: AnyObject?
+        guard AXUIElementCopyAttributeValue(
+            firstChild,
+            kAXRoleAttribute as CFString,
+            &roleValue
+        ) == .success,
+              let childRole = roleValue as? String else {
+            return false
+        }
+
+        return childRole == AXRole.heading.rawValue
     }
 
     // MARK: - Initializers

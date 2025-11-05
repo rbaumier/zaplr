@@ -749,13 +749,15 @@ class SearchInputWindowController: NSObject, ObservableObject {
             ActionLogger.shared.log("key_pressed", context: ["key": "cmd+\(number)"])
         }
 
-        let index = number - 1 // Convert 1-based to 0-based
+        // Calculate actual index: shortcutStartIndex + (number - 1)
+        // This ensures cmd+1 points to first "shortcutable" element, not first in list
+        let index = shortcutStartIndex + (number - 1)
         guard index >= 0 && index < results.count else {
-            debugLog("⚠️ Number \(number) out of range (0-\(results.count))")
+            debugLog("⚠️ Number \(number) out of range (shortcutStartIndex: \(shortcutStartIndex), results: \(results.count))")
             return
         }
 
-        debugLog("🔢 Selecting element \(number) at index \(index)")
+        debugLog("🔢 Selecting element \(number) at index \(index) (shortcutStartIndex: \(shortcutStartIndex))")
         selectElement(results[index], keepOpen: false)
     }
 

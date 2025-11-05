@@ -2,7 +2,7 @@ import AppKit
 
 /// Routes keyboard events to appropriate handlers
 class KeyboardEventRouter {
-    weak var overlayController: OverlayWindowController?
+    weak var overlayController: SearchInputWindowController?
 
     /// Handle key event, return nil if consumed
     func handleKeyEvent(_ event: NSEvent) -> NSEvent? {

@@ -213,6 +213,10 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         window.ignoresMouseEvents = true
         window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
 
+        // Set accessibility identifier for testing (don't hide from AX API)
+        window.setAccessibilityIdentifier("highlight_window")
+        window.setAccessibilityValue("false")  // Initially hidden
+
         let metalView = MTKView(frame: screen.frame, device: device)
         metalView.clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
         metalView.layer?.isOpaque = false
@@ -257,6 +261,9 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
             return
         }
 
+        // Set accessibility value to indicate highlights are shown
+        highlightWindow?.setAccessibilityValue("true")
+
         self.highlights = highlights
         print("✨ HighlightRenderer.show() called with \(highlights.count) highlights")
         logToFile("✨ Showing \(highlights.count) highlights")
@@ -287,6 +294,8 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         }
 
         guard !highlightsWithLabels.isEmpty else {
+            // Restore window level before showing
+            highlightWindow?.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.floatingWindow)) - 1)
             metalView.setNeedsDisplay(metalView.bounds)
             highlightWindow?.orderFront(nil)
             return
@@ -305,6 +314,9 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
                 arrowLayer: nil
             ))
         }
+
+        // Restore window level before showing
+        highlightWindow?.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.floatingWindow)) - 1)
         metalView.setNeedsDisplay(metalView.bounds)
         highlightWindow?.orderFront(nil)
 
@@ -487,10 +499,19 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
     }
 
     func hide() {
-        guard isEnabled else { return }
+        debugLog("🎨 HighlightRenderer.hide() called - isEnabled: \(isEnabled), highlightLayers count: \(highlightLayers.count)")
+        debugLog("   highlightWindow exists: \(highlightWindow != nil)")
+        debugLog("   highlightWindow.isVisible: \(highlightWindow?.isVisible ?? false)")
 
-        highlightWindow?.orderOut(nil)
+        guard isEnabled else {
+            debugLog("   ⚠️ Renderer not enabled - returning")
+            return
+        }
 
+        // Set accessibility value to indicate highlights are hidden
+        highlightWindow?.setAccessibilityValue("false")
+
+        debugLog("   → Removing \(highlightLayers.count) layers")
         // Clean up all highlight layers
         for hlLayers in highlightLayers {
             hlLayers.iconBorder.removeFromSuperlayer()
@@ -498,8 +519,14 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
             hlLayers.arrowLayer?.removeFromSuperlayer()
         }
         highlightLayers.removeAll()
-
         highlights = []
+
+        debugLog("   → Hiding highlight window with orderOut()")
+        // Just hide the window - keep it alive to avoid autorelease crashes
+        highlightWindow?.orderOut(nil)
+        debugLog("   → Window hidden")
+
+        debugLog("   ✅ HighlightRenderer.hide() completed")
     }
 
     private func createIconBorderLayer(for highlight: Highlight, screenHeight: CGFloat) -> CAShapeLayer {

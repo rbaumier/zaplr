@@ -180,7 +180,7 @@ enum ClickType {
 class AppDelegate: NSObject, NSApplicationDelegate {
     let menuBarManager = MenuBarManager()
     let hotkeyManager = HotkeyManager()
-    let overlayController = OverlayWindowController()
+    let overlayController = SearchInputWindowController()
 
     // Services
     private let clickHandler = ClickHandler()
@@ -319,39 +319,39 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func showOverlay(targetApp: NSRunningApplication?) {
-        TestingEnvironment.shared.execute(
-            actionName: "show_overlay",
-            context: ["targetApp": targetApp?.bundleIdentifier ?? "nil"]
-        ) {
-            PerformanceProfiler.shared.start("3_showOverlay_total")
-
-            // Debug: write to custom log file
-            debugLog("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
-            debugLog("🚀 showOverlay() called")
-            debugLog("   Provided targetApp: \(targetApp?.bundleIdentifier ?? "nil")")
-            debugLog("   Frontmost app now: \(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "nil")")
-
-            PerformanceProfiler.shared.start("3a_target_resolution")
-            // If the captured app is Zaplr itself, use the stored currentTargetApp instead
-            var actualTargetApp = targetApp
-            if targetApp?.bundleIdentifier == "com.rbaumier.Zaplr" {
-                actualTargetApp = self.overlayController.currentTargetApp
-                debugLog("⚠️ Captured app is Zaplr itself, using stored target: \(actualTargetApp?.bundleIdentifier ?? "nil")")
-            }
-
-            if let bundleId = actualTargetApp?.bundleIdentifier, let pid = actualTargetApp?.processIdentifier {
-                debugLog("🎯 Target app: \(bundleId) (PID: \(pid))")
-            } else {
-                debugLog("⚠️ No target app available!")
-            }
-            PerformanceProfiler.shared.end("3a_target_resolution")
-
-            PerformanceProfiler.shared.start("3b_overlay_show_call")
-            self.overlayController.show(targetApp: actualTargetApp)
-            PerformanceProfiler.shared.end("3b_overlay_show_call")
-
-            PerformanceProfiler.shared.end("3_showOverlay_total")
+        // In test mode, log the action but also execute it (we want to test the real overlay)
+        if TestingEnvironment.shared.isTestMode {
+            ActionLogger.shared.log("show_overlay", context: ["targetApp": targetApp?.bundleIdentifier ?? "nil"])
         }
+
+        PerformanceProfiler.shared.start("3_showOverlay_total")
+
+        // Debug: write to custom log file
+        debugLog("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
+        debugLog("🚀 showOverlay() called")
+        debugLog("   Provided targetApp: \(targetApp?.bundleIdentifier ?? "nil")")
+        debugLog("   Frontmost app now: \(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "nil")")
+
+        PerformanceProfiler.shared.start("3a_target_resolution")
+        // If the captured app is Zaplr itself, use the stored currentTargetApp instead
+        var actualTargetApp = targetApp
+        if targetApp?.bundleIdentifier == "com.rbaumier.Zaplr" {
+            actualTargetApp = self.overlayController.currentTargetApp
+            debugLog("⚠️ Captured app is Zaplr itself, using stored target: \(actualTargetApp?.bundleIdentifier ?? "nil")")
+        }
+
+        if let bundleId = actualTargetApp?.bundleIdentifier, let pid = actualTargetApp?.processIdentifier {
+            debugLog("🎯 Target app: \(bundleId) (PID: \(pid))")
+        } else {
+            debugLog("⚠️ No target app available!")
+        }
+        PerformanceProfiler.shared.end("3a_target_resolution")
+
+        PerformanceProfiler.shared.start("3b_overlay_show_call")
+        self.overlayController.show(targetApp: actualTargetApp)
+        PerformanceProfiler.shared.end("3b_overlay_show_call")
+
+        PerformanceProfiler.shared.end("3_showOverlay_total")
     }
 
     private func clickElement(_ element: UIElement, clickType: ClickType, keepOpen: Bool) {
@@ -496,17 +496,31 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
 
-        let triggerKeyCode = UInt32(UserDefaults.standard.integer(forKey: "triggerHotkeyKeyCode"))
-        let triggerModifiers = UInt32(UserDefaults.standard.integer(forKey: "triggerHotkeyModifiers"))
-        let refreshKeyCode = UInt32(UserDefaults.standard.integer(forKey: "refreshHotkeyKeyCode"))
-        let refreshModifiers = UInt32(UserDefaults.standard.integer(forKey: "refreshHotkeyModifiers"))
+        // In test mode, use test hotkey: Cmd+Alt+Ctrl+Shift+F (keyCode 3)
+        let finalTriggerKeyCode: UInt32?
+        let finalTriggerModifiers: UInt32
+        let finalRefreshKeyCode: UInt32
+        let finalRefreshModifiers: UInt32
 
-        // Use defaults if not set (from HotkeyManager constants)
-        // For trigger hotkey: auto-detect 'z' keyCode if not set (works for any layout)
-        let finalTriggerKeyCode: UInt32? = triggerKeyCode != 0 ? triggerKeyCode : nil
-        let finalTriggerModifiers = triggerModifiers != 0 ? triggerModifiers : HotkeyManager.defaultTriggerModifiers
-        let finalRefreshKeyCode = refreshKeyCode != 0 ? refreshKeyCode : HotkeyManager.defaultRefreshKeyCode
-        let finalRefreshModifiers = refreshModifiers != 0 ? refreshModifiers : HotkeyManager.defaultRefreshModifiers
+        if TestingEnvironment.shared.isTestMode {
+            debugLog("🧪 Test mode detected - using test hotkey Cmd+Alt+Ctrl+Shift+F")
+            finalTriggerKeyCode = 3  // F key
+            finalTriggerModifiers = UInt32(cmdKey | optionKey | controlKey | shiftKey)
+            finalRefreshKeyCode = 15  // R key
+            finalRefreshModifiers = UInt32(cmdKey)
+        } else {
+            let triggerKeyCode = UInt32(UserDefaults.standard.integer(forKey: "triggerHotkeyKeyCode"))
+            let triggerModifiers = UInt32(UserDefaults.standard.integer(forKey: "triggerHotkeyModifiers"))
+            let refreshKeyCode = UInt32(UserDefaults.standard.integer(forKey: "refreshHotkeyKeyCode"))
+            let refreshModifiers = UInt32(UserDefaults.standard.integer(forKey: "refreshHotkeyModifiers"))
+
+            // Use defaults if not set (from HotkeyManager constants)
+            // For trigger hotkey: auto-detect 'z' keyCode if not set (works for any layout)
+            finalTriggerKeyCode = triggerKeyCode != 0 ? triggerKeyCode : nil
+            finalTriggerModifiers = triggerModifiers != 0 ? triggerModifiers : HotkeyManager.defaultTriggerModifiers
+            finalRefreshKeyCode = refreshKeyCode != 0 ? refreshKeyCode : HotkeyManager.defaultRefreshKeyCode
+            finalRefreshModifiers = refreshModifiers != 0 ? refreshModifiers : HotkeyManager.defaultRefreshModifiers
+        }
 
         if hotkeyManager.registerHotkey(keyCode: finalTriggerKeyCode, modifiers: finalTriggerModifiers) {
             debugLog("✅ Trigger hotkey registered")

@@ -70,7 +70,9 @@ class HighlightCoordinator {
 
     /// Hide highlights
     func hide() {
+        debugLog("🎨 HighlightCoordinator.hide() called")
         renderer.hide()
+        debugLog("   ✅ renderer.hide() completed")
     }
 
     /// Move cursor to element

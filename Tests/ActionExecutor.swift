@@ -48,8 +48,14 @@ class ActionExecutor {
             // Selection happens via Return key after typing search
             try pressKey(.enter)
 
-        case .verifyOverlayShown, .verifyOverlayHidden, .verifyElementCount, .verifySearchResults:
-            // Verification actions don't execute, they're checked by WALComparator
+        case .verifyOverlayShown:
+            try verifyOverlayIsVisible()
+
+        case .verifyOverlayHidden:
+            try verifyOverlayIsHidden()
+
+        case .verifyElementCount, .verifySearchResults:
+            // These are still checked by WALComparator
             break
         }
     }
@@ -196,5 +202,71 @@ class ActionExecutor {
         5. Restart this test
 
         """)
+    }
+
+    /// Verify that Zaplr overlay window is visible using Accessibility API
+    private static func verifyOverlayIsVisible() throws {
+        let zaplrApp = getZaplrApplication()
+        guard let zaplrApp = zaplrApp else {
+            throw ExecutionError.timeout(action: "find Zaplr app")
+        }
+
+        var windows: CFArray?
+        let result = AXUIElementCopyAttributeValue(zaplrApp, kAXWindowsAttribute as CFString, &windows)
+        guard result == .success, let windowList = windows as? [AXUIElement] else {
+            throw ExecutionError.timeout(action: "get Zaplr windows")
+        }
+
+        // Check if any window is visible
+        var foundVisibleWindow = false
+        for window in windowList {
+            var visible: CFTypeRef?
+            let visResult = AXUIElementCopyAttributeValue(window, "AXFrame" as CFString, &visible)
+            if visResult == .success {
+                foundVisibleWindow = true
+                break
+            }
+        }
+
+        if !foundVisibleWindow {
+            throw ExecutionError.timeout(action: "overlay window not visible")
+        }
+
+        print("  ✅ Overlay window IS visible")
+    }
+
+    /// Verify that Zaplr overlay window is hidden using Accessibility API
+    private static func verifyOverlayIsHidden() throws {
+        let zaplrApp = getZaplrApplication()
+        guard let zaplrApp = zaplrApp else {
+            // If app not found, overlay is definitely hidden
+            print("  ✅ Overlay window IS hidden (app not found)")
+            return
+        }
+
+        var windows: CFArray?
+        let result = AXUIElementCopyAttributeValue(zaplrApp, kAXWindowsAttribute as CFString, &windows)
+
+        if result != .success || (windows as? [AXUIElement])?.isEmpty ?? true {
+            print("  ✅ Overlay window IS hidden (no windows)")
+            return
+        }
+
+        // If windows exist, check they're not visible
+        if let windowList = windows as? [AXUIElement], !windowList.isEmpty {
+            throw ExecutionError.timeout(action: "overlay window still visible - found \(windowList.count) window(s)")
+        }
+
+        print("  ✅ Overlay window IS hidden")
+    }
+
+    /// Get Zaplr application AXUIElement
+    private static func getZaplrApplication() -> AXUIElement? {
+        let runningApps = NSWorkspace.shared.runningApplications
+        guard let zaplrApp = runningApps.first(where: { $0.bundleIdentifier == "com.rbaumier.Zaplr" }) else {
+            return nil
+        }
+
+        return AXUIElementCreateApplication(zaplrApp.processIdentifier)
     }
 }

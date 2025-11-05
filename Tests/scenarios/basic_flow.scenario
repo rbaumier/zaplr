@@ -8,7 +8,7 @@ wait 2.0
 
 # Open the overlay
 hotkey
-wait 0.5
+wait 3.0
 
 # Verify overlay appeared with elements
 verify_overlay_shown
@@ -25,4 +25,8 @@ press Return
 wait 0.5
 
 # Verify overlay closed after selection
+verify_overlay_hidden
+
+# Wait a bit more and verify it stays closed (doesn't reopen)
+wait 1.0
 verify_overlay_hidden

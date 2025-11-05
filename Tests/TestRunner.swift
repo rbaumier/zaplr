@@ -141,6 +141,7 @@ launchEnv["Zaplr_TEST_MODE"] = "1"
 
 let task = Process()
 task.launchPath = "\(appPath)/Contents/MacOS/Zaplr"
+task.arguments = ["-isTesting"]
 task.environment = launchEnv
 
 // Redirect output to log file
@@ -204,8 +205,16 @@ for (index, actionLine) in scenario.lines.enumerated() {
                 try simulateKeyPress(String(parts[1]))
             }
 
-        case "verify_overlay_shown", "verify_overlay_hidden", "verify_element_count", "verify_results":
-            // Verification actions don't execute, just note them
+        case "verify_overlay_shown":
+            // Verify overlay is actually visible via Accessibility API
+            try verifyOverlayVisible()
+
+        case "verify_overlay_hidden":
+            // Verify overlay is actually hidden via Accessibility API
+            try verifyOverlayHidden()
+
+        case "verify_element_count", "verify_results":
+            // These are still checked by WALComparator
             print("   → Will verify via WAL")
 
         default:
@@ -440,6 +449,73 @@ func simulateKeyPress(_ key: String) throws {
     keyUp.flags = flags
     keyUp.post(tap: .cghidEventTap)
     Thread.sleep(forTimeInterval: 0.1)
+}
+
+/// Verify Zaplr overlay window is visible using Accessibility API
+func verifyOverlayVisible() throws {
+    guard let zaplrApp = getZaplrApp() else {
+        throw NSError(domain: "TestRunner", code: 4, userInfo: [NSLocalizedDescriptionKey: "Zaplr app not found"])
+    }
+
+    var windows: CFTypeRef?
+    let result = AXUIElementCopyAttributeValue(zaplrApp, kAXWindowsAttribute as CFString, &windows)
+    guard result == .success, let windowList = windows as? [AXUIElement], !windowList.isEmpty else {
+        throw NSError(domain: "TestRunner", code: 4, userInfo: [NSLocalizedDescriptionKey: "No overlay windows found"])
+    }
+
+    print("   ✅ Overlay window IS visible (\(windowList.count) window(s))")
+}
+
+/// Verify Zaplr overlay window is hidden using Accessibility API
+func verifyOverlayHidden() throws {
+    guard let zaplrApp = getZaplrApp() else {
+        // If app not found, that's a CRASH - test should FAIL
+        throw NSError(domain: "TestRunner", code: 5, userInfo: [NSLocalizedDescriptionKey: "❌ App CRASHED - Zaplr is not running"])
+    }
+
+    var windows: CFTypeRef?
+    let result = AXUIElementCopyAttributeValue(zaplrApp, kAXWindowsAttribute as CFString, &windows)
+
+    if result == .success, let windowList = windows as? [AXUIElement], !windowList.isEmpty {
+        var visibleElements: [String] = []
+
+        for window in windowList {
+            // Check for search_input_window
+            var identifier: CFTypeRef?
+            AXUIElementCopyAttributeValue(window, kAXIdentifierAttribute as CFString, &identifier)
+            let identifierStr = identifier as? String ?? ""
+
+            if identifierStr == "search_input_window" || identifierStr == "highlight_window" {
+                // Check the accessibility value attribute
+                var value: CFTypeRef?
+                AXUIElementCopyAttributeValue(window, kAXValueAttribute as CFString, &value)
+                let valueStr = value as? String ?? ""
+
+                if valueStr == "true" {
+                    visibleElements.append("\(identifierStr) has value='true' (should be 'false' or hidden)")
+                }
+            }
+        }
+
+        if !visibleElements.isEmpty {
+            print("   🔍 Found visible elements:")
+            for desc in visibleElements {
+                print("      \(desc)")
+            }
+            throw NSError(domain: "TestRunner", code: 4, userInfo: [NSLocalizedDescriptionKey: "Overlay or highlights STILL VISIBLE - found \(visibleElements.count) element(s) with visibility='true'"])
+        }
+    }
+
+    print("   ✅ Overlay IS hidden")
+}
+
+/// Get Zaplr application AXUIElement
+func getZaplrApp() -> AXUIElement? {
+    let runningApps = NSWorkspace.shared.runningApplications
+    guard let zaplrApp = runningApps.first(where: { $0.bundleIdentifier == "com.rbaumier.Zaplr" }) else {
+        return nil
+    }
+    return AXUIElementCreateApplication(zaplrApp.processIdentifier)
 }
 
 // Verification functions

@@ -80,9 +80,9 @@ class ElementCacheRepository {
     }
 }
 
-// MARK: - Overlay Window
+// MARK: - Search Input Window
 
-class OverlayWindow: NSPanel {
+class SearchInputWindow: NSPanel {
     init() {
         super.init(
             contentRect: NSRect(x: 0, y: 0, width: 600, height: 500),
@@ -97,6 +97,9 @@ class OverlayWindow: NSPanel {
         self.isOpaque = false
         self.hasShadow = true
         self.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+
+        // Set accessibility identifier for testing
+        self.setAccessibilityIdentifier("search_input_window")
 
         // Center on screen
         self.center()
@@ -113,8 +116,8 @@ class OverlayWindow: NSPanel {
     }
 }
 
-class OverlayWindowController: NSObject, ObservableObject {
-    private var window: OverlayWindow?
+class SearchInputWindowController: NSObject, ObservableObject {
+    private var window: SearchInputWindow?
     private var hostingView: NSHostingView<MainContentView>?
     private var clickOutsideMonitor: Any?
 
@@ -161,7 +164,8 @@ class OverlayWindowController: NSObject, ObservableObject {
         $searchQuery
             .debounce(for: .milliseconds(10), scheduler: DispatchQueue.main)
             .sink { [weak self] _ in
-                self?.updateResults()
+                guard let self = self, self.isVisible else { return }
+                self.updateResults()
             }
             .store(in: &cancellables)
 
@@ -185,13 +189,13 @@ class OverlayWindowController: NSObject, ObservableObject {
     }
 
     func show(targetApp: NSRunningApplication? = nil) {
-        // In test mode, just log the action and set visibility state
+        // In test mode, log the action but also execute the real show logic
         if TestingEnvironment.shared.isTestMode {
             ActionLogger.shared.log("overlay_show", context: ["targetApp": targetApp?.bundleIdentifier ?? "nil"])
-            isVisible = true
-            KeyboardEventManager.shared.setOverlayVisible(true)
-            return
         }
+
+        // Set accessibility value to indicate window is shown
+        window?.setAccessibilityValue("true")
 
         PerformanceProfiler.shared.start("4_overlay_show_total")
 
@@ -339,7 +343,7 @@ class OverlayWindowController: NSObject, ObservableObject {
     }
 
     private func createWindow() {
-        window = OverlayWindow()
+        window = SearchInputWindow()
 
         let mainView = MainContentView(controller: self)
 
@@ -476,22 +480,33 @@ class OverlayWindowController: NSObject, ObservableObject {
     }
 
     func hide() {
-        // In test mode, just log the action and set visibility state
-        if TestingEnvironment.shared.isTestMode {
-            ActionLogger.shared.log("overlay_hide", context: ["targetApp": currentTargetApp?.bundleIdentifier ?? "nil"])
-            ActionLogger.shared.log("overlay_hidden")
-            isVisible = false
-            KeyboardEventManager.shared.setOverlayVisible(false)
-            return
-        }
+        debugLog("🪟 OverlayWindow.hide() called")
+        debugLog("   window exists: \(window != nil)")
+        debugLog("   window.isVisible: \(window?.isVisible ?? false)")
+        debugLog("   window.isKeyWindow: \(window?.isKeyWindow ?? false)")
+
+        // Set accessibility value to indicate window is hidden
+        window?.setAccessibilityValue("false")
 
         // Log overlay hidden event (reason needs to be determined by caller context)
         EventLogger.shared.log(.overlayHidden(reason: "manual"))
 
+        // In test mode, also log with ActionLogger for legacy test compatibility
+        if TestingEnvironment.shared.isTestMode {
+            ActionLogger.shared.log("overlay_hide", context: ["targetApp": currentTargetApp?.bundleIdentifier ?? "nil"])
+            ActionLogger.shared.log("overlay_hidden")
+        }
+
         isVisible = false
         KeyboardEventManager.shared.setOverlayVisible(false)
+
+        debugLog("   → Calling window.orderOut(nil)")
         window?.orderOut(nil)
+        debugLog("   → After orderOut - window.isVisible: \(window?.isVisible ?? false)")
+
+        debugLog("   → Calling highlightCoordinator.hide()")
         highlightCoordinator.hide()
+        debugLog("   → highlightCoordinator.hide() completed")
 
         // Remove click monitor
         if let monitor = clickOutsideMonitor {
@@ -961,7 +976,7 @@ class OverlayWindowController: NSObject, ObservableObject {
 }
 
 struct MainContentView: View {
-    @ObservedObject var controller: OverlayWindowController
+    @ObservedObject var controller: SearchInputWindowController
 
     var body: some View {
         Group {

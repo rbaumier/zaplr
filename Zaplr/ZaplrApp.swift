@@ -280,6 +280,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // Setup keyboard router
         keyboardRouter.overlayController = overlayController
 
+        // Connect click handler to overlay controller for overlap detection
+        overlayController.clickHandler = clickHandler
+
         // PRE-WARM: Create overlay window immediately (hidden)
         overlayController.prewarmWindow()
         debugLog("✅ Overlay window pre-warmed")

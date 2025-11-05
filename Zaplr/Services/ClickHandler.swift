@@ -4,6 +4,15 @@ import ApplicationServices
 /// Handles element clicking with different click types
 class ClickHandler {
 
+    // Store all elements for overlap detection
+    private var allElements: [UIElement] = []
+
+    /// Update the list of all elements for overlap detection
+    func setAllElements(_ elements: [UIElement]) {
+        allElements = elements
+        debugLog("🎯 ClickHandler: Updated elements list, count = \(elements.count)")
+    }
+
     /// Click element with specified type
     func clickElement(_ element: UIElement, clickType: ClickType, targetApp: NSRunningApplication?) {
         debugLog("🖱️ clickElement() called")
@@ -16,12 +25,9 @@ class ClickHandler {
             debugLog("   ✅ Activated target app: \(targetApp.bundleIdentifier ?? "unknown")")
         }
 
-        // Use stored frame for click position
-        let clickPoint = CGPoint(
-            x: element.frame.origin.x + element.frame.width / 2,
-            y: element.frame.origin.y + element.frame.height / 2
-        )
-        debugLog("   Clicking at center: \(clickPoint)")
+        // Find a safe click point that avoids overlapping elements
+        let clickPoint = findSafeClickPoint(for: element)
+        debugLog("   Clicking at: \(clickPoint)")
 
         // Always use mouse simulation for consistent behavior
         debugLog("   Using mouse simulation for consistent click behavior")
@@ -102,5 +108,68 @@ class ClickHandler {
         event?.post(tap: .cghidEventTap)
 
         debugLog("   Right-click sent")
+    }
+
+    /// Find a safe click point that avoids overlapping elements
+    private func findSafeClickPoint(for targetElement: UIElement) -> CGPoint {
+        let targetFrame = targetElement.frame
+
+        // Find overlapping elements (excluding self)
+        let overlaps = allElements.filter { other in
+            // Skip self (same frame and title)
+            guard other.frame != targetElement.frame || other.title != targetElement.title else {
+                return false
+            }
+            // Check if frames intersect
+            return targetFrame.intersects(other.frame)
+        }
+
+        if overlaps.isEmpty {
+            // No overlaps - use center
+            debugLog("   No overlaps detected, using center")
+            return CGPoint(
+                x: targetFrame.midX,
+                y: targetFrame.midY
+            )
+        }
+
+        debugLog("   ⚠️ Found \(overlaps.count) overlapping elements")
+        for overlap in overlaps.prefix(3) {
+            debugLog("      - '\(overlap.title.prefix(30))' at \(overlap.frame)")
+        }
+
+        // Try to find a point in the target that's NOT in any overlap
+        // Strategy: try multiple points - corners and edges
+        let padding: CGFloat = 5.0  // Stay 5px from edges
+        let testPoints = [
+            // Left edge (vertical center)
+            CGPoint(x: targetFrame.minX + padding, y: targetFrame.midY),
+            // Top-left corner
+            CGPoint(x: targetFrame.minX + padding, y: targetFrame.minY + padding),
+            // Bottom-left corner
+            CGPoint(x: targetFrame.minX + padding, y: targetFrame.maxY - padding),
+            // Top edge (horizontal center)
+            CGPoint(x: targetFrame.midX, y: targetFrame.minY + padding),
+            // Right edge (vertical center)
+            CGPoint(x: targetFrame.maxX - padding, y: targetFrame.midY),
+            // Bottom edge (horizontal center)
+            CGPoint(x: targetFrame.midX, y: targetFrame.maxY - padding),
+        ]
+
+        for point in testPoints {
+            // Check if point is in target frame
+            guard targetFrame.contains(point) else { continue }
+
+            // Check if point is NOT in any overlap frame
+            let inOverlap = overlaps.contains { $0.frame.contains(point) }
+            if !inOverlap {
+                debugLog("   ✅ Found safe point at \(point) (avoiding \(overlaps.count) overlaps)")
+                return point
+            }
+        }
+
+        // Fallback: use center anyway (shouldn't happen often)
+        debugLog("   ⚠️ Could not find safe point, using center as fallback")
+        return CGPoint(x: targetFrame.midX, y: targetFrame.midY)
     }
 }

@@ -131,6 +131,7 @@ class SearchInputWindowController: NSObject, ObservableObject {
     // Services
     private let searchService: ElementSearchService
     private let highlightCoordinator: HighlightCoordinator
+    internal weak var clickHandler: ClickHandler?
 
     private var cancellables = Set<AnyCancellable>()
     // Changed from private to internal so ZaplrApp can access it for logging and preservation
@@ -462,6 +463,9 @@ class SearchInputWindowController: NSObject, ObservableObject {
                         self.currentError = nil
                         // searchService already updated allElements and shortcutStartIndex
                         self.updateResults()
+
+                        // Update click handler with all elements for overlap detection
+                        self.clickHandler?.setAllElements(filtered.elements)
 
                         // Log overlay shown event with target app and element count
                         let targetBundleID = self.currentTargetApp?.bundleIdentifier ?? "unknown"

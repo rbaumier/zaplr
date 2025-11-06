@@ -925,6 +925,14 @@ struct MainContentView: View {
                     },
                     onPreferencesRequested: {
                         controller.onPreferencesRequested?()
+                    },
+                    onBackspaceOnEmpty: {
+                        // Exit input mode when backspace on empty text
+                        if controller.filterMode == .input {
+                            debugLog("🔍 Backspace on empty text - switching to .all mode")
+                            controller.filterMode = .all
+                            controller.rescan()
+                        }
                     }
                 )
             }

@@ -9,7 +9,8 @@ struct FilterModeTag: View {
             Text("input")
                 .font(.system(size: 14, weight: .medium))
                 .foregroundColor(.white)
-                .padding(.horizontal, 10)
+                .padding(.leading, 10)
+                .padding(.trailing, 6)
                 .padding(.vertical, 6)
                 .background(
                     ZStack {
@@ -36,6 +37,7 @@ struct SearchView: View {
     var onNumberKey: ((Int) -> Void)?
     var onPassthroughShortcut: (() -> Void)?
     var onPreferencesRequested: (() -> Void)?
+    var onBackspaceOnEmpty: (() -> Void)?
 
     // Focus management
     private enum Field: Hashable {
@@ -46,7 +48,10 @@ struct SearchView: View {
     var body: some View {
         VStack(spacing: 0) {
             // Search input - at TOP now (normal order)
-            HStack(spacing: 8) {
+            HStack(spacing: 0) {
+                FilterModeTag(filterMode: filterMode)
+                    .padding(.leading, 8)
+
                 FocusableTextField(
                     text: $searchQuery,
                     onSubmit: {
@@ -70,13 +75,13 @@ struct SearchView: View {
                     },
                     onPreferencesRequested: {
                         onPreferencesRequested?()
+                    },
+                    onBackspaceOnEmpty: {
+                        onBackspaceOnEmpty?()
                     }
                 )
-                .frame(width: 200)
+                .frame(width: filterMode == .all ? 258 : 200)
                 .focused($focusedField, equals: .searchInput)
-
-                FilterModeTag(filterMode: filterMode)
-                    .padding(.trailing, 8)
             }
             .frame(height: 44)
             .background(
@@ -257,6 +262,7 @@ struct FocusableTextField: NSViewRepresentable {
     var onNumberKey: ((Int) -> Void)?
     var onPassthroughShortcut: (() -> Void)?
     var onPreferencesRequested: (() -> Void)?
+    var onBackspaceOnEmpty: (() -> Void)?
 
     func makeNSView(context: Context) -> InsetTextField {
         let textField = InsetTextField()
@@ -269,7 +275,7 @@ struct FocusableTextField: NSViewRepresentable {
 
         textField.focusRingType = .none
         textField.delegate = context.coordinator
-        textField.textInset = 12  // Set the inset amount
+        textField.textInset = 7  // Set the inset amount
 
         // Install local event monitor for Return key with modifiers
         // This captures events BEFORE SwiftUI processes them
@@ -366,6 +372,15 @@ struct FocusableTextField: NSViewRepresentable {
                             ActionLogger.shared.log("key_pressed", context: ["key": "cmd+backspace"])
                             ActionLogger.shared.log("search_text_cleared")
                         }
+                        return nil // Consume
+                    }
+                }
+
+                // ===== INTERCEPT Backspace on empty text =====
+                if event.keyCode == 51 && deviceIndependentFlags.isEmpty {
+                    if self.parent.text.isEmpty {
+                        debugLog("🔑 Backspace on empty text - calling onBackspaceOnEmpty")
+                        self.parent.onBackspaceOnEmpty?()
                         return nil // Consume
                     }
                 }

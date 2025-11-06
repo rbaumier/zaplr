@@ -248,7 +248,14 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 return
             }
 
-            self.showOverlay(targetApp: capturedApp)
+            // If overlay is visible in input mode, switch to all mode
+            if self.overlayController.isVisible && self.overlayController.filterMode == .input {
+                debugLog("🔍 Overlay visible in input mode, switching to all mode")
+                self.overlayController.filterMode = .all
+                self.overlayController.rescan()
+            } else {
+                self.showOverlay(targetApp: capturedApp)
+            }
         }
 
         hotkeyManager.onRefreshPressed = { [weak self] in

@@ -145,17 +145,31 @@
             margin-bottom: 20px;
         }
 
-        input[type="text"] {
+        .input-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: #4a5568;
+            font-weight: 500;
+            font-size: 14px;
+        }
+
+        input[type="text"], textarea {
             width: 100%;
             padding: 12px;
             border: 2px solid #e2e8f0;
             border-radius: 6px;
             font-size: 16px;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            box-sizing: border-box;
         }
 
-        input[type="text"]:focus {
+        input[type="text"]:focus, textarea:focus {
             outline: none;
             border-color: #667eea;
+        }
+
+        textarea {
+            resize: vertical;
         }
     </style>
 </head>
@@ -224,11 +238,37 @@
         <div class="section">
             <h2>Form Elements</h2>
             <div class="input-group">
+                <label>Search documents</label>
                 <input type="text" placeholder="Search documents...">
             </div>
+            <div class="input-group">
+                <label>Email address</label>
+                <input type="text" placeholder="your.email@example.com">
+            </div>
+            <div class="input-group">
+                <label>Full name</label>
+                <input type="text" placeholder="John Doe">
+            </div>
+            <div class="input-group">
+                <label>Company name</label>
+                <input type="text" placeholder="Acme Corp">
+            </div>
+            <div class="input-group">
+                <label>Phone number</label>
+                <input type="text" placeholder="+1 (555) 123-4567">
+            </div>
+            <div class="input-group">
+                <label>Address</label>
+                <textarea rows="3" placeholder="123 Main Street&#10;City, State 12345"></textarea>
+            </div>
+            <div class="input-group">
+                <label>Message</label>
+                <textarea rows="5" placeholder="Enter your message here..."></textarea>
+            </div>
             <div class="button-grid">
-                <button class="primary">Search</button>
-                <button class="secondary">Clear</button>
+                <button class="primary">Submit Form</button>
+                <button class="secondary">Clear All</button>
+                <button class="warning">Reset</button>
             </div>
         </div>
     </div>

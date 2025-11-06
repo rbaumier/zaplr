@@ -6,19 +6,20 @@ struct FilterModeTag: View {
 
     var body: some View {
         if filterMode != .all {
-            HStack(spacing: 4) {
-                Image(systemName: "line.3.horizontal.decrease.circle.fill")
-                    .font(.system(size: 12))
-                Text(filterMode.displayName)
-                    .font(.system(size: 12, weight: .medium))
-            }
-            .foregroundColor(.white)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .background(
-                Capsule()
-                    .fill(Color.blue.opacity(0.8))
-            )
+            Text("input")
+                .font(.system(size: 14, weight: .medium))
+                .foregroundColor(.white)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(
+                    ZStack {
+                        VisualEffectBlur(material: .hudWindow, blendingMode: .behindWindow)
+                        Color(red: 10/255, green: 17/255, blue: 32/255)
+                            .opacity(0.6)
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 4))
+                )
+                .fixedSize()
         }
     }
 }
@@ -71,6 +72,7 @@ struct SearchView: View {
                         onPreferencesRequested?()
                     }
                 )
+                .frame(width: 200)
                 .focused($focusedField, equals: .searchInput)
 
                 FilterModeTag(filterMode: filterMode)

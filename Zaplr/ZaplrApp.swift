@@ -269,6 +269,30 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             return isZaplrActive || isOverlayVisible
         }
 
+        hotkeyManager.onInputFilterPressed = { [weak self] capturedApp in
+            debugLog("🔍 Input filter hotkey pressed")
+
+            // Block hotkey if license is expired or invalid
+            guard let self = self else { return }
+            if self.licenseStatus.isBlocked {
+                debugLog("🚫 Input filter hotkey blocked - license expired/invalid")
+                self.showTrialExpiredPopup = true
+                self.showTrialExpiredPopupWindow()
+                return
+            }
+
+            // If overlay is already visible, toggle filter mode
+            if self.overlayController.isVisible {
+                debugLog("🔍 Overlay visible, toggling filter mode")
+                self.overlayController.toggleInputFilterMode()
+            } else {
+                // Show overlay in input filter mode
+                debugLog("🔍 Showing overlay in input filter mode")
+                self.overlayController.filterMode = .input
+                self.showOverlay(targetApp: capturedApp)
+            }
+        }
+
         overlayController.onElementSelected = { [weak self] element, clickType, keepOpen in
             self?.clickElement(element, clickType: clickType, keepOpen: keepOpen)
         }
@@ -535,6 +559,18 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             debugLog("✅ Refresh hotkey registered")
         } else {
             debugLog("❌ Refresh hotkey registration failed")
+        }
+
+        // Option+I for input filter mode
+        let inputFilterKeyCode = UInt32(UserDefaults.standard.integer(forKey: "inputFilterHotkeyKeyCode"))
+        let inputFilterModifiers = UInt32(UserDefaults.standard.integer(forKey: "inputFilterHotkeyModifiers"))
+        let finalInputFilterKeyCode = inputFilterKeyCode != 0 ? inputFilterKeyCode : HotkeyManager.defaultInputFilterKeyCode
+        let finalInputFilterModifiers = inputFilterModifiers != 0 ? inputFilterModifiers : HotkeyManager.defaultInputFilterModifiers
+
+        if hotkeyManager.registerInputFilterHotkey(keyCode: finalInputFilterKeyCode, modifiers: finalInputFilterModifiers) {
+            debugLog("✅ Input filter hotkey registered")
+        } else {
+            debugLog("❌ Input filter hotkey registration failed")
         }
 
         // CMD+comma for preferences - use CGEventTap for system-wide interception

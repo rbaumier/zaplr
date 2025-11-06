@@ -60,15 +60,36 @@ class ElementPropertyExtractor {
         var title = ""
         var foundAttribute = ""
 
-        if let titleStr = getAttribute(element: axElement, attribute: kAXTitleAttribute) as? String, !titleStr.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            title = titleStr.trimmingCharacters(in: .whitespacesAndNewlines)
-            foundAttribute = "title"
-        } else if let descStr = getAttribute(element: axElement, attribute: kAXDescriptionAttribute) as? String, !descStr.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            title = descStr.trimmingCharacters(in: .whitespacesAndNewlines)
-            foundAttribute = "desc"
-        } else if let valueStr = getAttribute(element: axElement, attribute: kAXValueAttribute) as? String, !valueStr.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            title = valueStr.trimmingCharacters(in: .whitespacesAndNewlines)
-            foundAttribute = "value"
+        // Special handling for text fields and text areas - prioritize label sibling over placeholder
+        let isInputField = role == AXRole.textField.rawValue || role == AXRole.textArea.rawValue
+
+        if isInputField {
+            // For input fields: check label sibling FIRST, before title/placeholder
+            if let labelSibling = findLabelSibling(for: axElement), !labelSibling.isEmpty {
+                title = labelSibling
+                foundAttribute = "label-sibling"
+                debugLog("✅ Input field: using label-sibling '\(title)'")
+            } else if let titleStr = getAttribute(element: axElement, attribute: kAXTitleAttribute) as? String, !titleStr.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                title = titleStr.trimmingCharacters(in: .whitespacesAndNewlines)
+                foundAttribute = "title"
+                debugLog("✅ Input field: using title '\(title)'")
+            } else if let placeholderStr = getAttribute(element: axElement, attribute: "AXPlaceholderValue" as String) as? String, !placeholderStr.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                title = placeholderStr.trimmingCharacters(in: .whitespacesAndNewlines)
+                foundAttribute = "placeholder"
+                debugLog("✅ Input field: using placeholder '\(title)'")
+            }
+        } else {
+            // For non-input elements: use standard priority
+            if let titleStr = getAttribute(element: axElement, attribute: kAXTitleAttribute) as? String, !titleStr.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                title = titleStr.trimmingCharacters(in: .whitespacesAndNewlines)
+                foundAttribute = "title"
+            } else if let descStr = getAttribute(element: axElement, attribute: kAXDescriptionAttribute) as? String, !descStr.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                title = descStr.trimmingCharacters(in: .whitespacesAndNewlines)
+                foundAttribute = "desc"
+            } else if let valueStr = getAttribute(element: axElement, attribute: kAXValueAttribute) as? String, !valueStr.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                title = valueStr.trimmingCharacters(in: .whitespacesAndNewlines)
+                foundAttribute = "value"
+            }
         }
 
         if title.isEmpty {
@@ -91,6 +112,95 @@ class ElementPropertyExtractor {
 
         // Web elements are always from main content
         return UIElement(title: title, role: role, frame: frame, axElement: axElement, isFromMainContent: true)
+    }
+
+    /// Find a label sibling for an input element
+    /// Searches parent's children for AXStaticText elements near the input
+    private func findLabelSibling(for element: AXUIElement) -> String? {
+        // Get parent element
+        guard let parentValue = getAttribute(element: element, attribute: kAXParentAttribute),
+              CFGetTypeID(parentValue) == AXUIElementGetTypeID() else {
+            debugLog("🔍 findLabelSibling: no parent found")
+            return nil
+        }
+        let parent = parentValue as! AXUIElement
+
+        // Get all children of the parent
+        guard let siblings = getAttribute(element: parent, attribute: kAXChildrenAttribute) as? [AXUIElement] else {
+            debugLog("🔍 findLabelSibling: no siblings found")
+            return nil
+        }
+
+        debugLog("🔍 findLabelSibling: found \(siblings.count) siblings")
+
+        // Find the index of our element by comparing hashes
+        let elementHash = CFHash(element)
+        var elementIndex: Int?
+        for (index, sibling) in siblings.enumerated() {
+            if CFHash(sibling) == elementHash {
+                elementIndex = index
+                break
+            }
+        }
+
+        guard let index = elementIndex else {
+            debugLog("🔍 findLabelSibling: element not found in siblings")
+            return nil
+        }
+
+        debugLog("🔍 findLabelSibling: element at index \(index)")
+
+        // Look for label in previous sibling (common pattern: <label>Text</label><input>)
+        if index > 0 {
+            let prevSibling = siblings[index - 1]
+            if let role = getAttribute(element: prevSibling, attribute: kAXRoleAttribute) as? String {
+                debugLog("🔍 findLabelSibling: prev sibling role = \(role)")
+
+                // If prev sibling is AXStaticText, use its value directly
+                if role == AXRole.staticText.rawValue || role == "AXLabel" {
+                    if let text = getAttribute(element: prevSibling, attribute: kAXValueAttribute) as? String {
+                        debugLog("🔍 findLabelSibling: prev sibling value = '\(text)'")
+                        if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            return text.trimmingCharacters(in: .whitespacesAndNewlines)
+                        }
+                    }
+                }
+
+                // If prev sibling is a Group, search for AXStaticText inside it
+                if role == AXRole.group.rawValue {
+                    if let groupChildren = getAttribute(element: prevSibling, attribute: kAXChildrenAttribute) as? [AXUIElement] {
+                        debugLog("🔍 findLabelSibling: prev sibling is group with \(groupChildren.count) children")
+                        for groupChild in groupChildren {
+                            if let childRole = getAttribute(element: groupChild, attribute: kAXRoleAttribute) as? String,
+                               (childRole == AXRole.staticText.rawValue || childRole == "AXLabel"),
+                               let text = getAttribute(element: groupChild, attribute: kAXValueAttribute) as? String,
+                               !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                debugLog("🔍 findLabelSibling: found label in group: '\(text)'")
+                                return text.trimmingCharacters(in: .whitespacesAndNewlines)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Also check for AXStaticText children of the parent (label might be parent's first child)
+        for (sibIndex, sibling) in siblings.enumerated() where CFHash(sibling) != elementHash {
+            if let role = getAttribute(element: sibling, attribute: kAXRoleAttribute) as? String {
+                debugLog("🔍 findLabelSibling: sibling[\(sibIndex)] role = \(role)")
+                if role == AXRole.staticText.rawValue || role == "AXLabel" {
+                    if let text = getAttribute(element: sibling, attribute: kAXValueAttribute) as? String {
+                        debugLog("🔍 findLabelSibling: sibling[\(sibIndex)] value = '\(text)'")
+                        if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            return text.trimmingCharacters(in: .whitespacesAndNewlines)
+                        }
+                    }
+                }
+            }
+        }
+
+        debugLog("🔍 findLabelSibling: no label found")
+        return nil
     }
 }
 

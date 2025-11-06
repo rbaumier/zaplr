@@ -56,21 +56,26 @@ class HotkeyManager {
     static let defaultTriggerModifiers: UInt32 = UInt32(optionKey) // Option only
     static let defaultRefreshKeyCode: UInt32 = 15 // R
     static let defaultRefreshModifiers: UInt32 = UInt32(cmdKey | shiftKey | optionKey | controlKey)
+    static let defaultInputFilterKeyCode: UInt32 = 34 // I
+    static let defaultInputFilterModifiers: UInt32 = UInt32(optionKey) // Option only
 
     private var hotKeyRef: EventHotKeyRef?
     private var refreshHotKeyRef: EventHotKeyRef?
     private var preferencesHotKeyRef: EventHotKeyRef?
+    private var inputFilterHotKeyRef: EventHotKeyRef?
     private var eventHandler: EventHandlerRef?
     private var eventTap: CFMachPort?
     private var eventTapCallbackCount = 0
     var onHotkeyPressed: ((NSRunningApplication?) -> Void)?
     var onRefreshPressed: (() -> Void)?
     var onPreferencesPressed: (() -> Void)?
+    var onInputFilterPressed: ((NSRunningApplication?) -> Void)?
     var shouldInterceptPreferences: (() -> Bool)?
 
     private let hotkeyID = EventHotKeyID(signature: OSType(0x48545459), id: 1) // 'HTKY'
     private let refreshHotkeyID = EventHotKeyID(signature: OSType(0x48544B52), id: 2) // 'HTKR'
     private let preferencesHotkeyID = EventHotKeyID(signature: OSType(0x50524546), id: 3) // 'PREF'
+    private let inputFilterHotkeyID = EventHotKeyID(signature: OSType(0x494E5054), id: 4) // 'INPT'
 
     func setupEventHandler() -> Bool {
         // Install event handler ONCE - handles all hotkeys
@@ -112,6 +117,12 @@ class HotkeyManager {
                 // Preferences hotkey
                 DispatchQueue.main.async {
                     manager.onPreferencesPressed?()
+                }
+            } else if hotkeyID.id == 4 {
+                // Input filter hotkey
+                let capturedApp = NSWorkspace.shared.frontmostApplication
+                DispatchQueue.main.async {
+                    manager.onInputFilterPressed?(capturedApp)
                 }
             }
 
@@ -223,6 +234,26 @@ class HotkeyManager {
         return true
     }
 
+    func registerInputFilterHotkey(keyCode: UInt32, modifiers: UInt32) -> Bool {
+        debugLog("🔧 Registering input filter hotkey: keyCode=\(keyCode), modifiers=\(modifiers) (Option+I)")
+        let registerStatus = RegisterEventHotKey(
+            keyCode,
+            modifiers,
+            inputFilterHotkeyID,
+            GetApplicationEventTarget(),
+            0,
+            &inputFilterHotKeyRef
+        )
+
+        guard registerStatus == noErr else {
+            debugLog("❌ Failed to register input filter hotkey: status=\(registerStatus)")
+            return false
+        }
+
+        debugLog("✅ Input filter hotkey registered: keyCode=\(keyCode), modifiers=\(modifiers)")
+        return true
+    }
+
     func updateTriggerHotkey(keyCode: UInt32, modifiers: UInt32) -> Bool {
         unregisterTriggerHotkey()
         return registerHotkey(keyCode: keyCode, modifiers: modifiers)
@@ -251,6 +282,13 @@ class HotkeyManager {
         if let preferencesHotKeyRef = preferencesHotKeyRef {
             UnregisterEventHotKey(preferencesHotKeyRef)
             self.preferencesHotKeyRef = nil
+        }
+    }
+
+    private func unregisterInputFilterHotkey() {
+        if let inputFilterHotKeyRef = inputFilterHotKeyRef {
+            UnregisterEventHotKey(inputFilterHotKeyRef)
+            self.inputFilterHotKeyRef = nil
         }
     }
 
@@ -381,6 +419,7 @@ class HotkeyManager {
         unregisterTriggerHotkey()
         unregisterRefreshHotkey()
         unregisterPreferencesHotkey()
+        unregisterInputFilterHotkey()
 
         if let eventHandler = eventHandler {
             RemoveEventHandler(eventHandler)

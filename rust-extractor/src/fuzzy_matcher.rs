@@ -57,6 +57,30 @@ fn calculate_hybrid_score(
     final_score as i64
 }
 
+/// FFI-compatible rectangle (matches CGRect from Swift)
+#[repr(C)]
+#[derive(Copy, Clone, Debug)]
+pub struct Rect {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
+impl Rect {
+    fn area(&self) -> f64 {
+        self.width * self.height
+    }
+
+    fn min_y(&self) -> f64 {
+        self.y
+    }
+
+    fn min_x(&self) -> f64 {
+        self.x
+    }
+}
+
 /// FFI-compatible match result
 /// Swift allocates an array of these, Rust fills it
 #[repr(C)]
@@ -65,7 +89,7 @@ pub struct MatchResult {
     pub score: i32,             // Final hybrid score
 }
 
-/// FFI function: Hybrid fuzzy matching (skim + levenshtein)
+/// FFI function: Hybrid fuzzy matching (skim + levenshtein) with tiebreaker
 ///
 /// Memory model: "Client allocates, library fills"
 /// - Swift allocates a buffer of MatchResult
@@ -78,6 +102,8 @@ pub struct MatchResult {
 /// - query: C string query (will be normalized)
 /// - candidates: Array of C string pointers
 /// - candidates_len: Number of candidates
+/// - rects: Array of Rect (element positions/sizes for tiebreaker), can be null
+/// - rects_len: Number of rects (must equal candidates_len if rects is non-null)
 /// - results_out: Pre-allocated buffer (by Swift) to write results
 /// - results_capacity: Max number of results (buffer size)
 ///
@@ -87,6 +113,8 @@ pub extern "C" fn fuzzy_match_hybrid(
     query: *const c_char,
     candidates: *const *const c_char,
     candidates_len: usize,
+    rects: *const Rect,
+    rects_len: usize,
     results_out: *mut MatchResult,
     results_capacity: usize,
 ) -> usize {
@@ -128,6 +156,15 @@ pub extern "C" fn fuzzy_match_hybrid(
     // Create skim matcher
     let skim = SkimMatcherV2::default();
 
+    // Parse rects if provided
+    let rects_vec: Option<Vec<Rect>> = if !rects.is_null() && rects_len == candidates_len {
+        Some(unsafe {
+            std::slice::from_raw_parts(rects, rects_len).to_vec()
+        })
+    } else {
+        None
+    };
+
     // Calculate scores for ALL candidates (universal ranking - never reject)
     let mut results: Vec<(usize, i64)> = candidates_vec
         .iter()
@@ -139,8 +176,33 @@ pub extern "C" fn fuzzy_match_hybrid(
         })
         .collect();
 
-    // Sort by score (descending) - best matches first
-    results.sort_by(|a, b| b.1.cmp(&a.1));
+    // Sort by score with tiebreaker: score desc, then area desc, then top-left position
+    results.sort_by(|a, b| {
+        // Primary: score (descending)
+        let score_cmp = b.1.cmp(&a.1);
+        if score_cmp != std::cmp::Ordering::Equal {
+            return score_cmp;
+        }
+
+        // Tiebreaker 1: larger area first (if rects available)
+        if let Some(ref rects) = rects_vec {
+            let area_a = rects[a.0].area();
+            let area_b = rects[b.0].area();
+            let area_cmp = area_b.partial_cmp(&area_a).unwrap_or(std::cmp::Ordering::Equal);
+            if area_cmp != std::cmp::Ordering::Equal {
+                return area_cmp;
+            }
+
+            // Tiebreaker 2: top-left position (smaller y first, then smaller x)
+            let y_cmp = rects[a.0].min_y().partial_cmp(&rects[b.0].min_y()).unwrap_or(std::cmp::Ordering::Equal);
+            if y_cmp != std::cmp::Ordering::Equal {
+                return y_cmp;
+            }
+            return rects[a.0].min_x().partial_cmp(&rects[b.0].min_x()).unwrap_or(std::cmp::Ordering::Equal);
+        }
+
+        std::cmp::Ordering::Equal
+    });
 
     // Write to Swift's pre-allocated buffer
     // SAFE: Swift guarantees buffer has space for results_capacity items
@@ -165,8 +227,8 @@ pub extern "C" fn fuzzy_match_hybrid(
 mod tests {
     use super::*;
 
-    /// Helper to call the fuzzy matcher for testing
-    fn fuzzy_match(query: &str, candidates: &[&str], limit: usize) -> Vec<(usize, i64)> {
+    /// Helper to call the fuzzy matcher for testing (with optional rects for tiebreaker)
+    fn fuzzy_match_with_rects(query: &str, candidates: &[&str], rects: Option<&[Rect]>, limit: usize) -> Vec<(usize, i64)> {
         // Early exit for empty query (same as FFI function)
         if query.is_empty() {
             return vec![];
@@ -185,8 +247,40 @@ mod tests {
             })
             .collect();
 
-        results.sort_by(|a, b| b.1.cmp(&a.1));
+        // Sort by score with tiebreaker: score desc, then area desc, then top-left position
+        results.sort_by(|a, b| {
+            // Primary: score (descending)
+            let score_cmp = b.1.cmp(&a.1);
+            if score_cmp != std::cmp::Ordering::Equal {
+                return score_cmp;
+            }
+
+            // Tiebreaker 1: larger area first (if rects available)
+            if let Some(rects) = rects {
+                let area_a = rects[a.0].area();
+                let area_b = rects[b.0].area();
+                let area_cmp = area_b.partial_cmp(&area_a).unwrap_or(std::cmp::Ordering::Equal);
+                if area_cmp != std::cmp::Ordering::Equal {
+                    return area_cmp;
+                }
+
+                // Tiebreaker 2: top-left position (smaller y first, then smaller x)
+                let y_cmp = rects[a.0].min_y().partial_cmp(&rects[b.0].min_y()).unwrap_or(std::cmp::Ordering::Equal);
+                if y_cmp != std::cmp::Ordering::Equal {
+                    return y_cmp;
+                }
+                return rects[a.0].min_x().partial_cmp(&rects[b.0].min_x()).unwrap_or(std::cmp::Ordering::Equal);
+            }
+
+            std::cmp::Ordering::Equal
+        });
+
         results.into_iter().take(limit).collect()
+    }
+
+    /// Helper without rects (backward compatibility)
+    fn fuzzy_match(query: &str, candidates: &[&str], limit: usize) -> Vec<(usize, i64)> {
+        fuzzy_match_with_rects(query, candidates, None, limit)
     }
 
     #[test]
@@ -450,6 +544,40 @@ mod tests {
         assert_eq!(normalize("Café"), "cafe");
         assert_eq!(normalize("naïve"), "naive");
         assert_eq!(normalize("HELLO"), "hello");
+    }
+
+    #[test]
+    fn test_tiebreaker_larger_element_wins() {
+        // Regression test: Google Search has multiple "Search" elements with same score
+        // The largest one (main search field) should be returned first
+        let candidates = vec![
+            "Search",  // Index 0: Small element (right side, 50x20)
+            "Search",  // Index 1: Large element (main search field, 500x40)
+            "Search",  // Index 2: Medium element (somewhere else, 100x30)
+        ];
+
+        let rects = vec![
+            Rect { x: 800.0, y: 100.0, width: 50.0, height: 20.0 },   // Small (area: 1000)
+            Rect { x: 100.0, y: 100.0, width: 500.0, height: 40.0 },  // Large (area: 20000)
+            Rect { x: 400.0, y: 200.0, width: 100.0, height: 30.0 },  // Medium (area: 3000)
+        ];
+
+        let results = fuzzy_match_with_rects("Search", &candidates, Some(&rects), 10);
+
+        assert!(!results.is_empty(), "Should find matches");
+
+        // All should have same score (exact match)
+        println!("\n=== Tiebreaker Test: All 'Search' scores ===");
+        for (idx, score) in &results {
+            println!("  [{}] '{}' score: {} area: {}", idx, candidates[*idx], score, rects[*idx].area());
+        }
+
+        // After fix: Index 1 (largest area: 20000) should be first
+        assert_eq!(results[0].0, 1,
+            "Largest 'Search' element (index 1, area 20000) should win tiebreaker, but got index {} (area {})",
+            results[0].0,
+            rects[results[0].0].area()
+        );
     }
 
 }

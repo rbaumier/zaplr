@@ -7,16 +7,17 @@ struct MatchResult {
 }
 
 class FuzzyMatcher {
-    func match(query: String, candidates: [String], limit: Int = 50) -> [MatchResult] {
+    func match(query: String, candidates: [String], rects: [CGRect]? = nil, limit: Int = 50) -> [MatchResult] {
         let startTime = CFAbsoluteTimeGetCurrent()
 
         guard !query.isEmpty else { return [] }
 
-        // Call Rust hybrid fuzzy matcher (skim + levenshtein)
+        // Call Rust hybrid fuzzy matcher (skim + levenshtein) with tiebreaker support
         // Normalization is done in Rust for maximum performance
         let rustResults = RustFuzzyMatcher.fuzzyMatch(
             query: query,
             candidates: candidates,
+            rects: rects,
             limit: limit
         )
 

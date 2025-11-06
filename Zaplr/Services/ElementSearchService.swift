@@ -57,14 +57,16 @@ class ElementSearchService {
                 SearchResult(element: element, score: 100, matchedIndices: [])
             }
         } else {
-            // Fuzzy matching
-            let candidates = allElements.map { $0.searchableText }
-            let matches = matcher.match(query: query, candidates: candidates, limit: limit)
+            // Fuzzy matching with tiebreaker (done in Rust)
+            // Use title only (not searchableText) so elements with same title get same score
+            let candidates = allElements.map { $0.title }
+            let rects = allElements.map { $0.frame }
+            let matches = matcher.match(query: query, candidates: candidates, rects: rects, limit: limit)
 
             var usedIndices = Set<Int>()
             return matches.compactMap { matchResult in
                 for (index, element) in allElements.enumerated() {
-                    if !usedIndices.contains(index) && element.searchableText == matchResult.text {
+                    if !usedIndices.contains(index) && element.title == matchResult.text {
                         usedIndices.insert(index)
                         return SearchResult(element: element, score: matchResult.score, matchedIndices: matchResult.matchedIndices)
                     }

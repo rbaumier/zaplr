@@ -72,11 +72,20 @@ struct RustMatchResult {
     let score: Int32
 }
 
+struct RustRect {
+    let x: Double
+    let y: Double
+    let width: Double
+    let height: Double
+}
+
 @_silgen_name("fuzzy_match_hybrid")
 func fuzzy_match_hybrid(
     _ query: UnsafePointer<CChar>,
     _ candidates: UnsafePointer<UnsafePointer<CChar>?>,
     _ candidatesLen: Int,
+    _ rects: UnsafePointer<RustRect>?,
+    _ rectsLen: Int,
     _ resultsOut: UnsafeMutablePointer<RustMatchResult>,
     _ resultsCapacity: Int
 ) -> Int
@@ -179,15 +188,17 @@ class RustExtractor {
 
 // Swift wrapper for Rust fuzzy matcher
 class RustFuzzyMatcher {
-    /// Fuzzy match using Rust hybrid algorithm (skim + levenshtein)
+    /// Fuzzy match using Rust hybrid algorithm (skim + levenshtein) with tiebreaker
     /// - Parameters:
     ///   - query: Search query
     ///   - candidates: Array of candidate strings
+    ///   - rects: Optional array of CGRect for tiebreaker (larger area wins ties)
     ///   - limit: Maximum number of results (default 50)
     /// - Returns: Array of (index, score) tuples, sorted by score (best first)
     static func fuzzyMatch(
         query: String,
         candidates: [String],
+        rects: [CGRect]? = nil,
         limit: Int = 50
     ) -> [(index: Int, score: Int)] {
         // Early exit for empty query or candidates
@@ -218,6 +229,11 @@ class RustFuzzyMatcher {
             }
         }
 
+        // Convert CGRect to RustRect if provided
+        let rustRects = rects?.map { rect in
+            RustRect(x: rect.origin.x, y: rect.origin.y, width: rect.width, height: rect.height)
+        }
+
         // Create array of pointers
         let numResults = candidatesC.withUnsafeBufferPointer { candidatesBuffer in
             var ptrs: [UnsafePointer<CChar>?] = candidatesBuffer.map { cstr in
@@ -227,13 +243,31 @@ class RustFuzzyMatcher {
             return queryC.withUnsafeBufferPointer { queryPtr in
                 ptrs.withUnsafeMutableBufferPointer { candidatesPtr in
                     resultsBuffer.withUnsafeMutableBufferPointer { resultsPtr in
-                        fuzzy_match_hybrid(
-                            queryPtr.baseAddress!,
-                            candidatesPtr.baseAddress!,
-                            candidates.count,
-                            resultsPtr.baseAddress!,
-                            limit
-                        )
+                        if let rustRects = rustRects {
+                            // Call with rects for tiebreaker
+                            return rustRects.withUnsafeBufferPointer { rectsPtr in
+                                fuzzy_match_hybrid(
+                                    queryPtr.baseAddress!,
+                                    candidatesPtr.baseAddress!,
+                                    candidates.count,
+                                    rectsPtr.baseAddress,
+                                    rustRects.count,
+                                    resultsPtr.baseAddress!,
+                                    limit
+                                )
+                            }
+                        } else {
+                            // Call without rects (backward compatible)
+                            return fuzzy_match_hybrid(
+                                queryPtr.baseAddress!,
+                                candidatesPtr.baseAddress!,
+                                candidates.count,
+                                nil,
+                                0,
+                                resultsPtr.baseAddress!,
+                                limit
+                            )
+                        }
                     }
                 }
             }

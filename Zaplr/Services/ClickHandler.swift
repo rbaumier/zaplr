@@ -25,6 +25,19 @@ class ClickHandler {
             debugLog("   ✅ Activated target app: \(targetApp.bundleIdentifier ?? "unknown")")
         }
 
+        // Try AXPress for elements that have axElement (Swift-extracted elements)
+        // This works better for browser tabs and other AXRadioButton elements
+        if clickType == .normal, let axElement = element.axElement {
+            debugLog("   Trying AXPress action (element has axElement)")
+            let result = AXUIElementPerformAction(axElement, kAXPressAction as CFString)
+            if result == .success {
+                debugLog("   ✅ AXPress succeeded")
+                return
+            } else {
+                debugLog("   ⚠️ AXPress failed (\(result.rawValue)), falling back to mouse simulation")
+            }
+        }
+
         // Find a safe click point that avoids overlapping elements
         let clickPoint = findSafeClickPoint(for: element)
         debugLog("   Clicking at: \(clickPoint)")

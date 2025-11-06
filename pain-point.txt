@@ -8,13 +8,13 @@ behavior
 [x] si je fais cmd+return pour effacer le texte, ça ferme l'overlay, pareil cmd+v
 [x] enlever input/overlay quand on dé-focus l'app
 [x] l'overlay n'apparait pas au centre de la fenetre focus
-[ ] si des éléments se chevauchent on ne peut pas selectionner l'autre (  a [ ) b   ]
+[x] si des éléments se chevauchent on ne peut pas selectionner l'autre (  a [ ) b   ]
 ----
 apps
 [ ] twitter: cliquer sur un tweet
 [ ] twitter: les labels en bas d'un tweet se chevauchent
 [ ] slack: mettre des emojis sur un post
-[ ] google: c'est chaud de pouvoir cliquer sur le premier lien
+[x] google: c'est chaud de pouvoir cliquer sur le premier lien
 
 --------------
 tests 

@@ -64,7 +64,7 @@ class ElementPropertyExtractor {
         let isInputField = role == AXRole.textField.rawValue || role == AXRole.textArea.rawValue
 
         if isInputField {
-            // For input fields: check label sibling FIRST, before title/placeholder
+            // For input fields: check label sibling FIRST, then aria-label, then placeholder
             if let labelSibling = findLabelSibling(for: axElement), !labelSibling.isEmpty {
                 title = labelSibling
                 foundAttribute = "label-sibling"
@@ -73,6 +73,11 @@ class ElementPropertyExtractor {
                 title = titleStr.trimmingCharacters(in: .whitespacesAndNewlines)
                 foundAttribute = "title"
                 debugLog("✅ Input field: using title '\(title)'")
+            } else if let descStr = getAttribute(element: axElement, attribute: kAXDescriptionAttribute) as? String, !descStr.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                // AXDescription often contains aria-label value
+                title = descStr.trimmingCharacters(in: .whitespacesAndNewlines)
+                foundAttribute = "aria-label"
+                debugLog("✅ Input field: using aria-label '\(title)'")
             } else if let placeholderStr = getAttribute(element: axElement, attribute: "AXPlaceholderValue" as String) as? String, !placeholderStr.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 title = placeholderStr.trimmingCharacters(in: .whitespacesAndNewlines)
                 foundAttribute = "placeholder"

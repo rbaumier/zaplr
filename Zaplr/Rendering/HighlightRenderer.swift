@@ -30,7 +30,6 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
 
     // Structure to group all layers for a single highlight
     struct HighlightLayers {
-        let iconBorder: CAShapeLayer
         var textLayer: CATextLayer?
         var arrowLayer: CAShapeLayer?
     }
@@ -272,7 +271,6 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         let timestamp = String(format: "%.3f", CFAbsoluteTimeGetCurrent().truncatingRemainder(dividingBy: 100))
         debugLog("[\(timestamp)] 🗑️ HighlightRenderer.show() - REMOVING \(highlightLayers.count) old layers")
         for hlLayers in highlightLayers {
-            hlLayers.iconBorder.removeFromSuperlayer()
             hlLayers.textLayer?.removeFromSuperlayer()
             hlLayers.arrowLayer?.removeFromSuperlayer()
         }
@@ -307,10 +305,9 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         // PHASE 1: Show icon borders via Metal rendering (not CALayers!)
         // We DON'T create CAShapeLayers here - Metal will render everything
         debugLog("⚡ PHASE 1: Preparing \(highlights.count) highlights for Metal rendering")
-        for highlight in highlights {
+        for _ in highlights {
             // Just create empty HighlightLayers entries (for text labels later)
             highlightLayers.append(HighlightLayers(
-                iconBorder: CAShapeLayer(), // Dummy layer, not used for rendering
                 textLayer: nil,
                 arrowLayer: nil
             ))
@@ -526,7 +523,6 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         debugLog("   → Removing \(highlightLayers.count) layers")
         // Clean up all highlight layers
         for hlLayers in highlightLayers {
-            hlLayers.iconBorder.removeFromSuperlayer()
             hlLayers.textLayer?.removeFromSuperlayer()
             hlLayers.arrowLayer?.removeFromSuperlayer()
         }
@@ -541,36 +537,6 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         debugLog("   ✅ HighlightRenderer.hide() completed")
     }
 
-    private func createIconBorderLayer(for highlight: Highlight, screenHeight: CGFloat) -> CAShapeLayer {
-        // Convert icon position to layer coords (flip Y axis)
-        let iconFrame = CGRect(
-            x: highlight.frame.minX,
-            y: screenHeight - highlight.frame.maxY,
-            width: highlight.frame.width,
-            height: highlight.frame.height
-        )
-
-        // Create path for rectangle border (no radius)
-        let path = CGPath(
-            rect: iconFrame,
-            transform: nil
-        )
-
-        // Create shape layer with border color from highlight (green if selected, yellow otherwise)
-        let borderLayer = CAShapeLayer()
-        borderLayer.path = path
-        borderLayer.strokeColor = NSColor(red: highlight.red, green: highlight.green, blue: highlight.blue, alpha: 0.8).cgColor
-        borderLayer.lineWidth = highlight.lineWidth
-
-        // Set initial fillColor based on highlight's fillAlpha
-        if highlight.fillAlpha > 0 {
-            borderLayer.fillColor = NSColor(red: highlight.red, green: highlight.green, blue: highlight.blue, alpha: highlight.fillAlpha).cgColor
-        } else {
-            borderLayer.fillColor = NSColor.clear.cgColor
-        }
-
-        return borderLayer
-    }
 
     private func createArrowLayer(from labelRect: CGRect, to highlight: Highlight, screenHeight: CGFloat) -> CAShapeLayer {
         // Convert icon position to layer coords

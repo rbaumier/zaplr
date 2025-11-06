@@ -594,50 +594,51 @@ class SearchInputWindowController: NSObject, ObservableObject {
         // Log search query change event
         EventLogger.shared.log(.searchQueryChanged(query: searchQuery, resultsCount: results.count))
 
-        // Update highlights
-        updateHighlights()
-    }
-
-    private func updateSelection(to newIndex: Int) {
-        // Optimized: Just move cursor and update visual selection, no full re-render
-        guard !results.isEmpty, newIndex < results.count else { return }
-
-        debugLog("⚡ updateSelection() - fast path, no re-render (index: \(newIndex))")
-
-        // Move cursor to the newly selected element
-        highlightCoordinator.moveCursorToElement(results[newIndex].element)
-
-        // Update highlight styles without recalculating label positions
-        highlightCoordinator.updateSelectionStyle(selectedIndex: newIndex)
-    }
-
-    private func updateHighlights() {
-        let startTime = CFAbsoluteTimeGetCurrent()
-        print("🎨 updateHighlights() called - \(results.count) results, selectedIndex: \(selectedIndex)")
-        debugLog("🎨 updateHighlights() - \(results.count) results, searchQuery: '\(searchQuery)'")
-
-        // Log element positions for debugging
-        Logger.shared.log("About to log \(results.count) results from updateHighlights")
-        logElementPositions(results: results)
-
-        // Detect the screen that contains the elements
+        // Detect target screen
         let targetScreen: NSScreen? = {
             guard let firstResult = results.first else { return nil }
             let frame = firstResult.element.frame
-
-            // Find screen that contains this point
             return NSScreen.screens.first { screen in
                 screen.frame.contains(frame.origin)
             }
         }()
 
-        // Delegate to highlight coordinator
-        let renderStart = CFAbsoluteTimeGetCurrent()
-        highlightCoordinator.updateHighlights(results: results, selectedIndex: selectedIndex, shortcutStartIndex: shortcutStartIndex, targetScreen: targetScreen)
-        let renderTime = (CFAbsoluteTimeGetCurrent() - renderStart) * 1000
+        // Single call to coordinator - it decides what to do
+        highlightCoordinator.update(
+            results: results,
+            selectedIndex: selectedIndex,
+            shortcutStartIndex: shortcutStartIndex,
+            targetScreen: targetScreen
+        )
+    }
 
-        let totalTime = (CFAbsoluteTimeGetCurrent() - startTime) * 1000
-        debugLog("⏱️ updateHighlights() - render: \(String(format: "%.1f", renderTime))ms, total: \(String(format: "%.1f", totalTime))ms")
+    private func updateSelection(to newIndex: Int) {
+        guard !results.isEmpty, newIndex < results.count else { return }
+
+        let timestamp = String(format: "%.3f", CFAbsoluteTimeGetCurrent().truncatingRemainder(dividingBy: 100))
+        debugLog("[\(timestamp)] ⚡ updateSelection() CALLED (index: \(newIndex))")
+
+        // Move cursor
+        highlightCoordinator.moveCursorToElement(results[newIndex].element)
+
+        // Detect target screen
+        let targetScreen: NSScreen? = {
+            guard let firstResult = results.first else { return nil }
+            let frame = firstResult.element.frame
+            return NSScreen.screens.first { screen in
+                screen.frame.contains(frame.origin)
+            }
+        }()
+
+        // Single call to coordinator - it decides whether to create or update
+        highlightCoordinator.update(
+            results: results,
+            selectedIndex: newIndex,
+            shortcutStartIndex: shortcutStartIndex,
+            targetScreen: targetScreen
+        )
+
+        debugLog("[\(timestamp)] ✅ updateSelection() DONE")
     }
 
     func selectElement(_ result: SearchResult, keepOpen: Bool) {

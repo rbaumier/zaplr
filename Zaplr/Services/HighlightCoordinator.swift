@@ -2,17 +2,62 @@ import Foundation
 import AppKit
 
 /// Coordinates highlight rendering and element selection
+/// Single responsibility: Decide when to create vs update highlights based on state
 class HighlightCoordinator {
     private let renderer: HighlightRenderer
 
-    var selectedIndex: Int = 0
+    // Track current state to diff changes
+    private var currentResults: [SearchResult] = []
+    private var currentSelectedIndex: Int = 0
+    private var currentShortcutStartIndex: Int = 0
+    private var isShowing: Bool = false
 
     init() {
         self.renderer = HighlightRenderer()
     }
 
-    /// Update highlights for current results
-    func updateHighlights(results: [SearchResult], selectedIndex: Int, shortcutStartIndex: Int, targetScreen: NSScreen?) {
+    /// Single entry point: Update highlights based on current vs new state
+    /// Automatically decides whether to create (full render) or update (style only)
+    func update(results: [SearchResult], selectedIndex: Int, shortcutStartIndex: Int, targetScreen: NSScreen?) {
+        let timestamp = String(format: "%.3f", CFAbsoluteTimeGetCurrent().truncatingRemainder(dividingBy: 100))
+
+        // Determine what changed
+        let resultsChanged = !results.elementsEqual(currentResults) { $0.element.frame == $1.element.frame && $0.element.title == $1.element.title }
+        let selectionChanged = selectedIndex != currentSelectedIndex
+        let shortcutIndexChanged = shortcutStartIndex != currentShortcutStartIndex
+
+        debugLog("[\(timestamp)] 🎯 HighlightCoordinator.update() - results: \(results.count), selectedIndex: \(selectedIndex)")
+        debugLog("[\(timestamp)]    Changes: results=\(resultsChanged), selection=\(selectionChanged), shortcutIndex=\(shortcutIndexChanged)")
+
+        if results.isEmpty {
+            // No results → hide everything
+            hide()
+            return
+        }
+
+        if resultsChanged || shortcutIndexChanged || !isShowing {
+            // Full render needed: results changed, shortcuts changed, or first time showing
+            debugLog("[\(timestamp)]    → Full render (creating all layers)")
+            let highlights = createHighlights(results: results, selectedIndex: selectedIndex, shortcutStartIndex: shortcutStartIndex)
+            renderer.show(highlights: highlights, targetScreen: targetScreen)
+
+            // Update state
+            currentResults = results
+            currentSelectedIndex = selectedIndex
+            currentShortcutStartIndex = shortcutStartIndex
+            isShowing = true
+        } else if selectionChanged {
+            // Only selection changed → fast update
+            debugLog("[\(timestamp)]    → Selection only update (updating layer styles)")
+            renderer.updateSelectionStyle(selectedIndex: selectedIndex)
+            currentSelectedIndex = selectedIndex
+        } else {
+            debugLog("[\(timestamp)]    → No changes, skipping")
+        }
+    }
+
+    /// Create highlights from results
+    private func createHighlights(results: [SearchResult], selectedIndex: Int, shortcutStartIndex: Int) -> [HighlightRenderer.Highlight] {
         var highlights: [HighlightRenderer.Highlight] = []
 
         for (index, result) in results.enumerated() {
@@ -56,22 +101,16 @@ class HighlightCoordinator {
             ))
         }
 
-        if highlights.isEmpty {
-            renderer.hide()
-        } else {
-            renderer.show(highlights: highlights, targetScreen: targetScreen)
-        }
-    }
-
-    /// Update selection style only (no re-render)
-    func updateSelectionStyle(selectedIndex: Int) {
-        renderer.updateSelectionStyle(selectedIndex: selectedIndex)
+        return highlights
     }
 
     /// Hide highlights
     func hide() {
         debugLog("🎨 HighlightCoordinator.hide() called")
         renderer.hide()
+        currentResults = []
+        currentSelectedIndex = 0
+        isShowing = false
         debugLog("   ✅ renderer.hide() completed")
     }
 

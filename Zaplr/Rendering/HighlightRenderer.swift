@@ -269,6 +269,8 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         logToFile("✨ Showing \(highlights.count) highlights")
 
         // Clean up old highlight layers
+        let timestamp = String(format: "%.3f", CFAbsoluteTimeGetCurrent().truncatingRemainder(dividingBy: 100))
+        debugLog("[\(timestamp)] 🗑️ HighlightRenderer.show() - REMOVING \(highlightLayers.count) old layers")
         for hlLayers in highlightLayers {
             hlLayers.iconBorder.removeFromSuperlayer()
             hlLayers.textLayer?.removeFromSuperlayer()
@@ -276,6 +278,7 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         }
         highlightLayers.removeAll()
         currentSelectedIndex = 0  // Reset selection tracking
+        debugLog("[\(timestamp)] 🆕 HighlightRenderer.show() - Will create \(highlights.count) NEW layers")
 
         // Create label layers for highlights with labels
         guard let metalView = metalView else { return }
@@ -301,15 +304,13 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
             return
         }
 
-        // PHASE 1: Show icon borders IMMEDIATELY for ALL highlights (instant visual feedback)
-        debugLog("⚡ PHASE 1: Showing \(highlights.count) icon borders instantly")
+        // PHASE 1: Show icon borders via Metal rendering (not CALayers!)
+        // We DON'T create CAShapeLayers here - Metal will render everything
+        debugLog("⚡ PHASE 1: Preparing \(highlights.count) highlights for Metal rendering")
         for highlight in highlights {
-            let iconBorderLayer = createIconBorderLayer(for: highlight, screenHeight: screenHeight)
-            metalView.layer?.addSublayer(iconBorderLayer)
-
-            // Create HighlightLayers entry (text and arrow will be added in PHASE 2 if label exists)
+            // Just create empty HighlightLayers entries (for text labels later)
             highlightLayers.append(HighlightLayers(
-                iconBorder: iconBorderLayer,
+                iconBorder: CAShapeLayer(), // Dummy layer, not used for rendering
                 textLayer: nil,
                 arrowLayer: nil
             ))
@@ -465,26 +466,33 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
 
     func updateSelectionStyle(selectedIndex: Int) {
         // Optimized: Update only visual styles without recalculating positions
-        guard isEnabled, selectedIndex < highlights.count else { return }
+        let timestamp = String(format: "%.3f", CFAbsoluteTimeGetCurrent().truncatingRemainder(dividingBy: 100))
+
+        guard isEnabled, selectedIndex < highlights.count else {
+            debugLog("[\(timestamp)] ⚠️ updateSelectionStyle: guard failed - isEnabled: \(isEnabled), selectedIndex: \(selectedIndex), highlights.count: \(highlights.count)")
+            return
+        }
 
         // Update the stored selected index
         let oldIndex = currentSelectedIndex
         currentSelectedIndex = selectedIndex
 
-        // Update only the 2 affected highlights (old and new selection)
+        debugLog("[\(timestamp)] 🎨 updateSelectionStyle CALLED: oldIndex=\(oldIndex), newIndex=\(selectedIndex), highlightLayers.count=\(highlightLayers.count)")
+
+        // Update text label colors for the affected indices
         for index in [oldIndex, selectedIndex] {
-            guard index < highlightLayers.count else { continue }
+            guard index < highlightLayers.count else {
+                debugLog("   ⚠️ Skipping index \(index) - out of bounds")
+                continue
+            }
 
             let isSelected = index == selectedIndex
             let style = HighlightRenderer.styleForSelection(isSelected: isSelected)
-            let layers = highlightLayers[index]
 
-            // Update icon border style
-            layers.iconBorder.strokeColor = NSColor(red: style.red, green: style.green, blue: style.blue, alpha: 0.9).cgColor
-            layers.iconBorder.lineWidth = style.lineWidth
-            layers.iconBorder.fillColor = isSelected ? NSColor(red: style.red, green: style.green, blue: style.blue, alpha: style.fillAlpha).cgColor : NSColor.clear.cgColor
+            debugLog("   → Updating index \(index): isSelected=\(isSelected), fillAlpha=\(style.fillAlpha)")
 
             // Update text label background color (if exists)
+            let layers = highlightLayers[index]
             if let textLayer = layers.textLayer {
                 textLayer.backgroundColor = CGColor(
                     red: style.red,
@@ -495,7 +503,11 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
             }
         }
 
+        // Trigger Metal redraw - drawHighlights() will use currentSelectedIndex to determine colors
         metalView?.setNeedsDisplay(metalView?.bounds ?? .zero)
+
+        let endTimestamp = String(format: "%.3f", CFAbsoluteTimeGetCurrent().truncatingRemainder(dividingBy: 100))
+        debugLog("[\(endTimestamp)] ✅ updateSelectionStyle DONE")
     }
 
     func hide() {
@@ -548,8 +560,14 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         let borderLayer = CAShapeLayer()
         borderLayer.path = path
         borderLayer.strokeColor = NSColor(red: highlight.red, green: highlight.green, blue: highlight.blue, alpha: 0.8).cgColor
-        borderLayer.lineWidth = 1.0
-        borderLayer.fillColor = nil
+        borderLayer.lineWidth = highlight.lineWidth
+
+        // Set initial fillColor based on highlight's fillAlpha
+        if highlight.fillAlpha > 0 {
+            borderLayer.fillColor = NSColor(red: highlight.red, green: highlight.green, blue: highlight.blue, alpha: highlight.fillAlpha).cgColor
+        } else {
+            borderLayer.fillColor = NSColor.clear.cgColor
+        }
 
         return borderLayer
     }
@@ -699,18 +717,32 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
     }
 
     private func drawHighlights(in renderEncoder: MTLRenderCommandEncoder, screenSize: CGSize) {
-        for highlight in highlights {
-            // Draw fill if fillAlpha > 0
-            if highlight.fillAlpha > 0.0 {
-                drawRect(highlight.frame, red: highlight.red, green: highlight.green, blue: highlight.blue, alpha: highlight.fillAlpha,
+        // Log every 30 frames (0.5 seconds at 60fps)
+        if frameCount % 30 == 0 {
+            debugLog("🎨 Metal drawHighlights() - currentSelectedIndex: \(currentSelectedIndex), highlights.count: \(highlights.count)")
+        }
+
+        for (index, highlight) in highlights.enumerated() {
+            // Determine if this element is selected by checking against currentSelectedIndex
+            let isSelected = index == currentSelectedIndex
+            let style = HighlightRenderer.styleForSelection(isSelected: isSelected)
+
+            // Log fill decisions every 30 frames
+            if frameCount % 30 == 0 && index < 3 {
+                debugLog("   index \(index): isSelected=\(isSelected), fillAlpha=\(style.fillAlpha), WILL_DRAW_FILL=\(style.fillAlpha > 0.0)")
+            }
+
+            // Draw fill if selected (use style.fillAlpha, not highlight.fillAlpha!)
+            if style.fillAlpha > 0.0 {
+                drawRect(highlight.frame, red: style.red, green: style.green, blue: style.blue, alpha: style.fillAlpha,
                         lineWidth: 0.0,
                         filled: true,
                         in: renderEncoder, screenSize: screenSize)
             }
 
-            // Draw border
-            drawRect(highlight.frame, red: highlight.red, green: highlight.green, blue: highlight.blue, alpha: highlight.alpha,
-                    lineWidth: highlight.lineWidth,
+            // Draw border (use style colors and lineWidth)
+            drawRect(highlight.frame, red: style.red, green: style.green, blue: style.blue, alpha: highlight.alpha,
+                    lineWidth: style.lineWidth,
                     filled: false,
                     in: renderEncoder, screenSize: screenSize)
         }

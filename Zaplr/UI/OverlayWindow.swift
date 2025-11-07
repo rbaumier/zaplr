@@ -1,84 +1,5 @@
 import SwiftUI
 import AppKit
-import Combine
-
-// MARK: - Element Cache Repository
-
-/// Repository for element-related caching with TTL support
-class ElementCacheRepository {
-    // Cache entries with timestamps for TTL
-    private struct CacheEntry<T> {
-        let value: T
-        let timestamp: Date
-    }
-
-    private var visibleTextCache: [String: CacheEntry<Bool>] = [:]
-    private var parentRoleCache: [Int: CacheEntry<String?>] = [:]
-    private var lastBundleID: String?
-
-    // Cache TTL (time-to-live) in seconds
-    private let cacheTTL: TimeInterval = 300 // 5 minutes
-
-    // MARK: - Visible Text Cache
-
-    func getVisibleText(key: String) -> Bool? {
-        guard let entry = visibleTextCache[key] else { return nil }
-
-        // Check if entry expired
-        if Date().timeIntervalSince(entry.timestamp) > cacheTTL {
-            visibleTextCache.removeValue(forKey: key)
-            return nil
-        }
-
-        return entry.value
-    }
-
-    func setVisibleText(key: String, value: Bool) {
-        visibleTextCache[key] = CacheEntry(value: value, timestamp: Date())
-    }
-
-    // MARK: - Parent Role Cache
-
-    func getParentRole(key: Int) -> String?? {
-        guard let entry = parentRoleCache[key] else { return nil }
-
-        // Check if entry expired
-        if Date().timeIntervalSince(entry.timestamp) > cacheTTL {
-            parentRoleCache.removeValue(forKey: key)
-            return nil
-        }
-
-        return entry.value
-    }
-
-    func setParentRole(key: Int, value: String?) {
-        parentRoleCache[key] = CacheEntry(value: value, timestamp: Date())
-    }
-
-    // MARK: - Cache Management
-
-    func shouldClearCache(for bundleID: String?) -> Bool {
-        return bundleID != lastBundleID
-    }
-
-    func clearIfNeeded(for bundleID: String?) -> Bool {
-        if shouldClearCache(for: bundleID) {
-            clear()
-            lastBundleID = bundleID
-            return true
-        }
-        return false
-    }
-
-    func clear() {
-        visibleTextCache.removeAll()
-        parentRoleCache.removeAll()
-    }
-
-    func size() -> (visibleText: Int, parentRole: Int) {
-        return (visibleTextCache.count, parentRoleCache.count)
-    }
-}
 
 // MARK: - Search Input Window
 
@@ -103,7 +24,6 @@ class SearchInputWindow: NSPanel {
 
         // Center on screen
         self.center()
-        debugLog("🪟 Overlay window level: \(self.level.rawValue)")
     }
 
     // Override to allow the panel to become key window and receive keyboard input
@@ -134,11 +54,9 @@ class SearchInputWindowController: NSObject, ObservableObject {
     private let highlightCoordinator: HighlightCoordinator
     internal weak var clickHandler: ClickHandler?
 
-    private var cancellables = Set<AnyCancellable>()
     // Changed from private to internal so ZaplrApp can access it for logging and preservation
     internal var currentTargetApp: NSRunningApplication?
-    // Element cache repository with TTL support
-    private let cacheRepository = ElementCacheRepository()
+    private var lastBundleID: String?
 
     internal var shortcutStartIndex: Int {
         return searchService.shortcutStartIndex
@@ -162,63 +80,34 @@ class SearchInputWindowController: NSObject, ObservableObject {
 
         super.init()
 
-        // React to search query changes
-        $searchQuery
-            .debounce(for: .milliseconds(10), scheduler: DispatchQueue.main)
-            .sink { [weak self] _ in
-                guard let self = self, self.isVisible else { return }
-                self.updateResults()
-            }
-            .store(in: &cancellables)
-
-        // React to selected index changes - only update selection style, not full re-render
-        $selectedIndex
-            .sink { [weak self] newIndex in
-                self?.updateSelection(to: newIndex)
-            }
-            .store(in: &cancellables)
+        // REMOVED: Automatic publishers that caused race conditions
+        // updateResults() and updateSelection() are now called MANUALLY
+        // only when needed, with proper isVisible guards
     }
 
     func prewarmWindow() {
         // Create window if not exists
         if window == nil {
             createWindow()
-            debugLog("🪟 Overlay window created (hidden)")
         }
 
         // Pre-allocate highlight renderer
-        debugLog("🎨 Highlight coordinator initialized")
     }
 
     func show(targetApp: NSRunningApplication? = nil) {
-        // In test mode, log the action but also execute the real show logic
-        if TestingEnvironment.shared.isTestMode {
-            ActionLogger.shared.log("overlay_show", context: ["targetApp": targetApp?.bundleIdentifier ?? "nil"])
-        }
-
         // Set accessibility value to indicate window is shown
         window?.setAccessibilityValue("true")
 
-        PerformanceProfiler.shared.start("4_overlay_show_total")
 
-        debugLog("📂 OverlayWindow.show() called")
-        debugLog("   targetApp param: \(targetApp?.bundleIdentifier ?? "nil")")
-        debugLog("   currentTargetApp: \(currentTargetApp?.bundleIdentifier ?? "nil")")
-        debugLog("   isVisible: \(isVisible)")
 
-        PerformanceProfiler.shared.start("4a_cache_check")
         // Determine target app for this show() call
         let targetForExtraction = targetApp ?? NSWorkspace.shared.frontmostApplication
         let newBundleID = targetForExtraction?.bundleIdentifier
 
-        // Clear cache if target app changed (using repository)
-        if cacheRepository.clearIfNeeded(for: newBundleID) {
-            debugLog("🗑️ Cache cleared: app changed to \(newBundleID ?? "nil")")
-        } else {
-            let size = cacheRepository.size()
-            debugLog("♻️ Cache preserved: same app (\(newBundleID ?? "nil")), size: \(size.visibleText) visible, \(size.parentRole) parent")
+        // Track if target app changed
+        if lastBundleID != newBundleID {
+            lastBundleID = newBundleID
         }
-        PerformanceProfiler.shared.end("4a_cache_check")
 
         // If already visible, clear search and rescan
         if isVisible {
@@ -263,15 +152,12 @@ class SearchInputWindowController: NSObject, ObservableObject {
 
                         // Get primary screen height for conversion
                         guard let screenHeight = NSScreen.main?.frame.height ?? NSScreen.screens.first?.frame.height else {
-                            debugLog("⚠️ No screen available for coordinate conversion")
                             return
                         }
                         let convertedY = screenHeight - position.y - size.height
 
-                        debugLog("🔄 Coordinate conversion: AX Y=\(position.y) → NSScreen Y=\(convertedY) (screen height=\(screenHeight))")
 
                         targetFrame = CGRect(x: position.x, y: convertedY, width: size.width, height: size.height)
-                        debugLog("🎯 Target window frame (converted): \(targetFrame!)")
                     }
                 }
             }
@@ -280,46 +166,27 @@ class SearchInputWindowController: NSObject, ObservableObject {
         // Find the screen that contains the target window (important for multi-screen/mirroring)
         var targetScreen: NSScreen?
         if let targetFrame = targetFrame {
-            // Log all available screens
-            debugLog("🖥️ Available screens:")
-            for (index, screen) in NSScreen.screens.enumerated() {
-                debugLog("   Screen \(index): frame=\(screen.frame), visibleFrame=\(screen.visibleFrame)")
-            }
-
-            // Calculate target window center
-            let targetCenter = CGPoint(x: targetFrame.midX, y: targetFrame.midY)
-            debugLog("🎯 Target window center: (\(targetCenter.x), \(targetCenter.y))")
-
             // Find screen with largest intersection area with target window
             var maxIntersection: CGFloat = 0
             for screen in NSScreen.screens {
                 let intersection = screen.frame.intersection(targetFrame)
                 let area = intersection.width * intersection.height
-                debugLog("   Screen \(screen.frame): intersection area = \(area)")
 
                 if area > maxIntersection {
                     maxIntersection = area
                     targetScreen = screen
                 }
             }
-
-            if let foundScreen = targetScreen {
-                debugLog("🖥️ Found target screen with largest intersection (\(maxIntersection) px²): \(foundScreen.frame)")
-            } else {
-                debugLog("⚠️ No screen found containing target window, using main screen")
-            }
         }
 
         // Fallback to main screen if target screen not found
         let screen = targetScreen ?? NSScreen.main ?? NSScreen.screens.first!
-        debugLog("📺 Using screen: \(screen.frame)")
 
         // Calculate center position
         let referenceFrame = targetFrame ?? screen.visibleFrame
         let x = referenceFrame.midX - overlayWidth / 2
         let y = referenceFrame.midY - overlayHeight / 2
 
-        debugLog("📍 Centering overlay at (\(x), \(y)) - reference: \(targetFrame != nil ? "target window" : "screen")")
         window.setFrame(NSRect(x: x, y: y, width: overlayWidth, height: overlayHeight), display: true)
     }
 
@@ -341,7 +208,6 @@ class SearchInputWindowController: NSObject, ObservableObject {
 
             // Check if click is outside window bounds
             if !windowFrame.contains(clickLocation) {
-                debugLog("👆 Click outside overlay detected, closing")
                 self.hide()
             }
         }
@@ -363,7 +229,6 @@ class SearchInputWindowController: NSObject, ObservableObject {
 
     /// Handle rescan when overlay is already visible
     private func handleRescan(targetApp: NSRunningApplication?) {
-        debugLog("   → Rescan path (already visible)")
         searchQuery = ""
         results = []
 
@@ -374,9 +239,7 @@ class SearchInputWindowController: NSObject, ObservableObject {
         let targetForRescan = currentTargetApp ?? targetApp
 
         if targetForRescan == nil {
-            debugLog("⚠️ No target app available for rescan!")
         } else {
-            debugLog("🎯 Rescanning app: \(targetForRescan?.bundleIdentifier ?? "unknown")")
         }
 
         // Extract and filter elements using coordinator
@@ -405,7 +268,6 @@ class SearchInputWindowController: NSObject, ObservableObject {
         // Store the target app for future rescans
         currentTargetApp = targetApp
 
-        PerformanceProfiler.shared.start("4b_window_show_instant")
 
         // INSTANT: Clear previous data (keep isLoading = false so SearchView shows immediately)
         // CRITICAL: Clear allElements BEFORE changing searchQuery to prevent flash
@@ -423,28 +285,17 @@ class SearchInputWindowController: NSObject, ObservableObject {
 
         // Activate app BEFORE showing window for reliable keyboard focus
         NSApp.activate(ignoringOtherApps: true)
-        debugLog("🔵 After NSApp.activate:")
-        debugLog("   NSApp.isActive: \(NSApp.isActive)")
-        debugLog("   NSApp.activationPolicy: \(NSApp.activationPolicy().rawValue)")
 
         // Show window and make it key
         window?.makeKeyAndOrderFront(nil)
 
         // Verify window became key and main
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
-            debugLog("🔵 After makeKeyAndOrderFront (100ms delay):")
-            debugLog("   Window.isKeyWindow: \(self?.window?.isKeyWindow ?? false)")
-            debugLog("   Window.isMainWindow: \(self?.window?.isMainWindow ?? false)")
-            debugLog("   NSApp.isActive: \(NSApp.isActive)")
-            debugLog("   NSApp.keyWindow: \(NSApp.keyWindow != nil)")
-            debugLog("   NSApp.mainWindow: \(NSApp.mainWindow != nil)")
         }
 
         // Install click outside monitor to close overlay
         installClickOutsideMonitor()
 
-        PerformanceProfiler.shared.end("4b_window_show_instant")
-        debugLog("⚡ Overlay shown instantly (loading state)")
     }
 
     /// Perform async extraction and UI update
@@ -457,11 +308,8 @@ class SearchInputWindowController: NSObject, ObservableObject {
             // NOW extract in background - window is already rendered
             Task.detached(priority: .userInitiated) { [weak self] in
                 guard let self = self else { return }
-                PerformanceProfiler.shared.start("5_extraction_async")
                 let result = await self.searchService.extractAndFilter(targetApp: targetApp, filterMode: self.filterMode)
-                PerformanceProfiler.shared.end("5_extraction_async")
 
-                PerformanceProfiler.shared.start("6_ui_update")
                 await MainActor.run {
                     // No need to set isLoading = false since we never set it to true
 
@@ -482,19 +330,12 @@ class SearchInputWindowController: NSObject, ObservableObject {
                         self.currentError = error
                     }
                 }
-                PerformanceProfiler.shared.end("6_ui_update")
 
-                PerformanceProfiler.shared.end("4_overlay_show_total")
-                debugLog(PerformanceProfiler.shared.report())
             }
         }
     }
 
     func hide() {
-        debugLog("🪟 OverlayWindow.hide() called")
-        debugLog("   window exists: \(window != nil)")
-        debugLog("   window.isVisible: \(window?.isVisible ?? false)")
-        debugLog("   window.isKeyWindow: \(window?.isKeyWindow ?? false)")
 
         // Set accessibility value to indicate window is hidden
         window?.setAccessibilityValue("false")
@@ -502,22 +343,12 @@ class SearchInputWindowController: NSObject, ObservableObject {
         // Log overlay hidden event (reason needs to be determined by caller context)
         EventLogger.shared.log(.overlayHidden(reason: "manual"))
 
-        // In test mode, also log with ActionLogger for legacy test compatibility
-        if TestingEnvironment.shared.isTestMode {
-            ActionLogger.shared.log("overlay_hide", context: ["targetApp": currentTargetApp?.bundleIdentifier ?? "nil"])
-            ActionLogger.shared.log("overlay_hidden")
-        }
-
         isVisible = false
         KeyboardEventManager.shared.setOverlayVisible(false)
 
-        debugLog("   → Calling window.orderOut(nil)")
         window?.orderOut(nil)
-        debugLog("   → After orderOut - window.isVisible: \(window?.isVisible ?? false)")
 
-        debugLog("   → Calling highlightCoordinator.hide()")
         highlightCoordinator.hide()
-        debugLog("   → highlightCoordinator.hide() completed")
 
         // Remove click monitor
         if let monitor = clickOutsideMonitor {
@@ -528,17 +359,15 @@ class SearchInputWindowController: NSObject, ObservableObject {
         // Restore focus to the target app
         if let targetApp = currentTargetApp {
             targetApp.activate(options: .activateIgnoringOtherApps)
-            debugLog("   ✅ Focus restored to: \(targetApp.bundleIdentifier ?? "unknown")")
         }
 
-        // Clear search and results
-        searchQuery = ""
+        // Clear all data to prevent publisher from recreating highlights
+        searchService.allElements = []
         results = []
-        // Note: allElements is now read-only from searchService
+        searchQuery = ""  // This will trigger publisher after 10ms with empty allElements
 
         // Reset filter mode when closing
         filterMode = .all
-        debugLog("🔍 Reset filter mode to .all on close")
 
         // DON'T clear currentTargetApp - preserve it for next hotkey press
     }
@@ -546,160 +375,90 @@ class SearchInputWindowController: NSObject, ObservableObject {
     func toggleInputFilterMode() {
         // If already in input mode, do nothing
         if filterMode == .input {
-            debugLog("🔍 Already in input mode - ignoring toggle")
             return
         }
 
         let oldMode = filterMode
         filterMode = .input
-        debugLog("🔍 Filter mode changed from \(oldMode.rawValue) to: \(filterMode.rawValue)")
-        debugLog("🔍 Current results count BEFORE rescan: \(results.count)")
 
-        // CRITICAL: Clear highlights immediately to prevent flash of old filter mode
+        // Dispatch Hide to state machine
         highlightCoordinator.hide()
 
-        // Re-extract with new filter mode
-        rescan()
+        // Clear allElements before cache switch
+        searchService.allElements = []
+
+        // Try instant cache switch
+        if searchService.switchToFilterMode(.input) {
+            // Cache hit - dispatch Show with new filtered elements
+            updateResults()  // Will dispatch Show to state machine
+        } else {
+            // Cache miss - extraction needed
+            rescan()
+        }
     }
 
     func updateResults() {
-        let startTime = CFAbsoluteTimeGetCurrent()
+        // Guard: Only update if overlay is visible
+        guard isVisible else { return }
 
-        // Log search query change in test mode
-        if TestingEnvironment.shared.isTestMode {
-            if !searchQuery.isEmpty {
-                ActionLogger.shared.log("search_query_changed", context: ["query": searchQuery])
-            }
-        }
-
-        // Use search service for fuzzy matching
-        debugLog("🔍 updateResults() - Searching with query: '\(searchQuery)', allElements.count=\(searchService.allElements.count)")
-        let matchStart = CFAbsoluteTimeGetCurrent()
         results = searchService.search(query: searchQuery, limit: 9)
-        let matchTime = (CFAbsoluteTimeGetCurrent() - matchStart) * 1000
-        debugLog("🔍 updateResults() - Found \(results.count) results in \(String(format: "%.1f", matchTime))ms")
-        if !results.isEmpty {
-            let sampleRoles = results.prefix(3).map { $0.element.role }.joined(separator: ", ")
-            debugLog("🔍 updateResults() - Sample roles: \(sampleRoles)")
-        }
 
-        // When no filter: select top-left element using spatial navigation
-        // When filtering: select best match (index 0)
-        if !results.isEmpty {
-            if searchQuery.isEmpty {
-                // No filter: find top-left element (spatial navigation initial selection)
-                let elements = results.map { $0.element }
-                if let topLeftIndex = findNextElementIndex(from: elements, currentIndex: nil, in: .down) {
-                    selectedIndex = topLeftIndex
-                    debugLog("🎯 Initial selection: index \(topLeftIndex), title: '\(results[topLeftIndex].element.title)', frame: \(results[topLeftIndex].element.frame)")
-                } else {
-                    selectedIndex = 0
-                }
-            } else {
-                // With filter: select best match
-                selectedIndex = 0
-            }
-            highlightCoordinator.moveCursorToElement(results[selectedIndex].element)
-        } else {
-            selectedIndex = 0
-        }
+        let initialSelectedIndex = computeInitialSelection()
 
-        let totalTime = (CFAbsoluteTimeGetCurrent() - startTime) * 1000
-        debugLog("⏱️ updateResults() total: \(String(format: "%.1f", totalTime))ms")
-
-        // Log results count in test mode
-        if TestingEnvironment.shared.isTestMode {
-            ActionLogger.shared.log("results_count", context: ["count": String(results.count)])
-        }
-
-        // Log search query change event
         EventLogger.shared.log(.searchQueryChanged(query: searchQuery, resultsCount: results.count))
 
-        // Detect target screen
-        let targetScreen: NSScreen? = {
-            guard let firstResult = results.first else { return nil }
-            let frame = firstResult.element.frame
-            return NSScreen.screens.first { screen in
-                screen.frame.contains(frame.origin)
-            }
-        }()
-
-        // Single call to coordinator - it decides what to do
         highlightCoordinator.update(
             results: results,
-            selectedIndex: selectedIndex,
-            shortcutStartIndex: shortcutStartIndex,
-            targetScreen: targetScreen
+            selectedIndex: initialSelectedIndex,
+            shortcutStartIndex: searchService.shortcutStartIndex,
+            targetScreen: NSScreen.main
         )
+
+        selectedIndex = initialSelectedIndex
+    }
+
+    private func computeInitialSelection() -> Int {
+        guard !results.isEmpty else { return 0 }
+
+        if searchQuery.isEmpty && filterMode == .all {
+            // Spatial navigation: find top-left element
+            let elements = results.map { $0.element }
+            return findNextElementIndex(from: elements, currentIndex: nil, in: .down) ?? 0
+        } else {
+            // Filtered or input mode: select first result
+            return 0
+        }
     }
 
     private func updateSelection(to newIndex: Int) {
+        // Guard: Only update if overlay is visible
+        guard isVisible else { return }
         guard !results.isEmpty, newIndex < results.count else { return }
 
-        let timestamp = String(format: "%.3f", CFAbsoluteTimeGetCurrent().truncatingRemainder(dividingBy: 100))
-        debugLog("[\(timestamp)] ⚡ updateSelection() CALLED (index: \(newIndex))")
+        // Update the selected index property
+        selectedIndex = newIndex
 
         // Move cursor
         highlightCoordinator.moveCursorToElement(results[newIndex].element)
 
-        // Detect target screen
-        let targetScreen: NSScreen? = {
-            guard let firstResult = results.first else { return nil }
-            let frame = firstResult.element.frame
-            return NSScreen.screens.first { screen in
-                screen.frame.contains(frame.origin)
-            }
-        }()
-
-        // Single call to coordinator - it decides whether to create or update
-        highlightCoordinator.update(
-            results: results,
-            selectedIndex: newIndex,
-            shortcutStartIndex: shortcutStartIndex,
-            targetScreen: targetScreen
-        )
-
-        debugLog("[\(timestamp)] ✅ updateSelection() DONE")
+        // Dispatch to state machine
+        highlightCoordinator.updateSelection(selectedIndex: newIndex)
     }
 
     func selectElement(_ result: SearchResult, keepOpen: Bool) {
-        // Log action in test mode
-        if TestingEnvironment.shared.isTestMode {
-            ActionLogger.shared.log("element_clicked", context: [
-                "text": result.element.title ?? "no-title",
-                "click_type": "normal",
-                "keep_open": keepOpen ? "true" : "false"
-            ])
-        }
-
         // Call callback - overlay visibility managed by clickElement
         onElementSelected?(result.element, .normal, keepOpen)
     }
 
     func selectElementWithModifiers(_ result: SearchResult, modifiers: NSEvent.ModifierFlags) {
-        debugLog("🎹 selectElementWithModifiers called with modifiers: \(modifiers)")
 
         let clickType: ClickType
         if modifiers.contains(.command) {
             clickType = .cmdClick
-            debugLog("   → Detected Cmd+Return: using cmdClick")
         } else if modifiers.contains(.option) {
             clickType = .rightClick
-            debugLog("   → Detected Alt+Return: using rightClick")
         } else {
             clickType = .normal
-            debugLog("   → No special modifiers: using normal click")
-        }
-
-        // Log action in test mode
-        if TestingEnvironment.shared.isTestMode {
-            let clickTypeString = clickType == .cmdClick ? "cmdClick" : (clickType == .rightClick ? "rightClick" : "normal")
-            let modifiersString = modifiers.contains(.command) ? "command" : (modifiers.contains(.option) ? "option" : "none")
-            ActionLogger.shared.log("element_clicked", context: [
-                "text": result.element.title ?? "no-title",
-                "click_type": clickTypeString,
-                "modifiers": modifiersString
-            ])
         }
 
         onElementSelected?(result.element, clickType, false)
@@ -707,11 +466,9 @@ class SearchInputWindowController: NSObject, ObservableObject {
 
     func rescan() {
         guard isVisible else {
-            debugLog("⚠️ rescan() called but overlay not visible")
             return
         }
 
-        debugLog("🔄 rescan() called - preserving search query: '\(searchQuery)'")
 
         // Log rescan request
         EventLogger.shared.log(.rescanRequested(preservedQuery: searchQuery))
@@ -719,19 +476,17 @@ class SearchInputWindowController: NSObject, ObservableObject {
         // Set loading state but DON'T clear search or results yet
         isLoading = true
 
-        // Force a fresh extraction (bypass cache)
-        searchService.invalidateCache()
+        // Note: Cache is NOT invalidated here - extraction will update appropriate cache
+        // Cache invalidation only happens on app change or manual rescan (Cmd+Opt+Ctrl+Shift+R)
 
         // Use stored target app
         let targetForRescan = currentTargetApp
 
         if targetForRescan == nil {
-            debugLog("⚠️ No target app available for rescan!")
             isLoading = false
             return
         }
 
-        debugLog("🎯 Rescanning app: \(targetForRescan?.bundleIdentifier ?? "unknown")")
 
         // Extract and filter elements using coordinator
         Task {
@@ -769,138 +524,25 @@ class SearchInputWindowController: NSObject, ObservableObject {
             currentIndex: selectedIndex,
             in: direction
         ) {
-            selectedIndex = nextIndex
-            // Observer on $selectedIndex automatically calls updateSelection()
-            // which handles both visual update and cursor movement
-
-            debugLog("🎯 Spatial nav \(direction): moved to index \(nextIndex)")
-        } else {
-            debugLog("⚠️ Spatial nav \(direction): no candidate found, staying at \(selectedIndex)")
+            // Only call updateSelection - it will update selectedIndex internally
+            updateSelection(to: nextIndex)
         }
     }
 
     /// Select element directly by number (CMD+1 to CMD+5)
     func selectElementByNumber(_ number: Int) {
-        debugLog("🔢 selectElementByNumber(\(number)) CALLED")
-        debugLog("   results.count: \(results.count)")
-        debugLog("   shortcutStartIndex: \(searchService.shortcutStartIndex)")
-
-        if TestingEnvironment.shared.isTestMode {
-            ActionLogger.shared.log("key_pressed", context: ["key": "cmd+\(number)"])
-        }
-
         // Calculate actual index: shortcutStartIndex + (number - 1)
         // This ensures cmd+1 points to first "shortcutable" element, not first in list
         let index = searchService.shortcutStartIndex + (number - 1)
-        debugLog("   Computed index: \(index) = shortcutStartIndex(\(searchService.shortcutStartIndex)) + (number(\(number)) - 1)")
 
         guard index >= 0 && index < results.count else {
-            debugLog("❌ Number \(number) out of range (shortcutStartIndex: \(searchService.shortcutStartIndex), results: \(results.count))")
             return
         }
 
         let element = results[index]
-        debugLog("✅ Selecting element \(number) at index \(index)")
-        debugLog("   Element title: '\(element.element.title.prefix(50))'")
-        debugLog("   Element role: \(element.element.role)")
-        debugLog("   Calling selectElement()")
 
         selectElement(results[index], keepOpen: false)
 
-        debugLog("   ✅ selectElement() completed")
-    }
-
-    private func logElementPositions(results: [SearchResult]) {
-        let logPath = "/tmp/zaplr-elements.log"
-        let debugPath = "/tmp/zaplr-debug.log"
-        let timestamp = DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium)
-
-        // Debug: Function was called
-        if let debugHandle = FileHandle(forWritingAtPath: debugPath) {
-            debugHandle.seekToEndOfFile()
-            debugHandle.write("[\(timestamp)] logElementPositions called with \(results.count) results\n".data(using: .utf8)!)
-            debugHandle.closeFile()
-        } else {
-            try? "[\(timestamp)] logElementPositions called with \(results.count) results\n".write(toFile: debugPath, atomically: true, encoding: .utf8)
-        }
-
-        // Don't log if no results
-        if results.isEmpty {
-            if let debugHandle = FileHandle(forWritingAtPath: debugPath) {
-                debugHandle.seekToEndOfFile()
-                debugHandle.write("[\(timestamp)] Skipping log (empty results)\n".data(using: .utf8)!)
-                debugHandle.closeFile()
-            }
-            return
-        }
-
-        var logMessage = "[\(timestamp)] Elements (\(results.count) total)\n"
-        logMessage += "─────────────────────────────────────────────────────────\n"
-
-        for (index, result) in results.enumerated() {
-            let element = result.element
-            let id = index + 1
-
-            logMessage += """
-            ID: #\(id)
-            Title: \(element.title)
-            Role: \(element.role)
-            Position: x=\(String(format: "%.1f", element.frame.origin.x)), y=\(String(format: "%.1f", element.frame.origin.y))
-            Size: width=\(String(format: "%.1f", element.frame.width)), height=\(String(format: "%.1f", element.frame.height))
-            Center: x=\(String(format: "%.1f", element.frame.midX)), y=\(String(format: "%.1f", element.frame.midY))
-
-            """
-        }
-
-        logMessage += "─────────────────────────────────────────────────────────\n\n"
-
-        // Debug: About to write
-        if let debugHandle = FileHandle(forWritingAtPath: debugPath) {
-            debugHandle.seekToEndOfFile()
-            debugHandle.write("[\(timestamp)] About to write \(logMessage.count) chars\n".data(using: .utf8)!)
-            debugHandle.closeFile()
-        }
-
-        // Append to log file
-        if let fileHandle = FileHandle(forWritingAtPath: logPath) {
-            if let debugHandle = FileHandle(forWritingAtPath: debugPath) {
-                debugHandle.seekToEndOfFile()
-                debugHandle.write("[\(timestamp)] Using FileHandle (file exists)\n".data(using: .utf8)!)
-                debugHandle.closeFile()
-            }
-            fileHandle.seekToEndOfFile()
-            if let data = logMessage.data(using: .utf8) {
-                fileHandle.write(data)
-                if let debugHandle = FileHandle(forWritingAtPath: debugPath) {
-                    debugHandle.seekToEndOfFile()
-                    debugHandle.write("[\(timestamp)] Wrote \(data.count) bytes via FileHandle\n".data(using: .utf8)!)
-                    debugHandle.closeFile()
-                }
-            }
-            fileHandle.closeFile()
-        } else {
-            if let debugHandle = FileHandle(forWritingAtPath: debugPath) {
-                debugHandle.seekToEndOfFile()
-                debugHandle.write("[\(timestamp)] Creating new file\n".data(using: .utf8)!)
-                debugHandle.closeFile()
-            }
-            do {
-                try logMessage.write(toFile: logPath, atomically: true, encoding: .utf8)
-                if let debugHandle = FileHandle(forWritingAtPath: debugPath) {
-                    debugHandle.seekToEndOfFile()
-                    debugHandle.write("[\(timestamp)] Successfully created file\n".data(using: .utf8)!)
-                    debugHandle.closeFile()
-                }
-            } catch {
-                if let debugHandle = FileHandle(forWritingAtPath: debugPath) {
-                    debugHandle.seekToEndOfFile()
-                    debugHandle.write("[\(timestamp)] Error creating file: \(error)\n".data(using: .utf8)!)
-                    debugHandle.closeFile()
-                }
-            }
-        }
-
-        debugLog("📝 Logged \(results.count) element positions to \(logPath)")
     }
 
 }
@@ -948,10 +590,12 @@ struct MainContentView: View {
                     onBackspaceOnEmpty: {
                         // Exit input mode when backspace on empty text
                         if controller.filterMode == .input {
-                            debugLog("🔍 Backspace on empty text - switching to .all mode")
                             controller.filterMode = .all
                             controller.rescan()
                         }
+                    },
+                    onSearchTextChange: {
+                        controller.updateResults()
                     }
                 )
             }

@@ -39,6 +39,9 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
     }
 
     // OPTIMIZATION: Buffer pool to avoid allocating new buffers every frame (2-3ms improvement)
+    // TODO: Profile to verify this optimization is still needed. Consider removing if not measurably faster.
+    // Adds 35 lines of complexity for minimal gain. May be premature optimization.
+    // To test: Comment out pooling, use device.makeBuffer() directly, measure with Instruments
     private var vertexBufferPool: [MTLBuffer] = []
     private let maxBuffersInPool = 20
     private var currentBufferIndex = 0

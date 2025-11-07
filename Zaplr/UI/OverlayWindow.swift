@@ -1,9 +1,36 @@
 import SwiftUI
 import AppKit
 
-// TODO: Create CoordinateConverter utility class to handle AX <-> NSScreen conversions
-// This will reduce errors and make coordinate transforms testable
-// See centerWindow() for complex coordinate conversion that should be extracted
+// MARK: - Coordinate Conversion Utility
+
+/// Utility for converting between different coordinate systems in macOS
+///
+/// Coordinate Systems:
+/// - AXUIElement: Y=0 at TOP of screen (standard macOS)
+/// - NSScreen:    Y=0 at BOTTOM of screen (OpenGL/Metal style)
+///
+/// TODO: Move to separate file Zaplr/Utils/CoordinateConverter.swift when Xcode project setup allows
+struct CoordinateConverter {
+
+    /// Convert from AXUIElement coordinates to NSScreen coordinates
+    static func axToScreen(axPosition: CGPoint, size: CGSize, screenHeight: CGFloat) -> CGPoint {
+        // Formula: NSScreen_Y = screen_height - AX_Y - window_height
+        let screenY = screenHeight - axPosition.y - size.height
+        return CGPoint(x: axPosition.x, y: screenY)
+    }
+
+    /// Convert from NSScreen coordinates to AXUIElement coordinates
+    static func screenToAX(screenPosition: CGPoint, size: CGSize, screenHeight: CGFloat) -> CGPoint {
+        // Inverse formula: AX_Y = screen_height - NSScreen_Y - window_height
+        let axY = screenHeight - screenPosition.y - size.height
+        return CGPoint(x: screenPosition.x, y: axY)
+    }
+
+    /// Get the screen height for a given screen, with safe fallbacks
+    static func getScreenHeight(for screen: NSScreen? = nil) -> CGFloat {
+        return screen?.frame.height ?? NSScreen.main?.frame.height ?? NSScreen.screens.first?.frame.height ?? 0
+    }
+}
 
 // MARK: - Search Input Window
 
@@ -157,21 +184,20 @@ class SearchInputWindowController: NSObject, ObservableObject {
 
                     if AXValueGetValue(positionValue as! AXValue, .cgPoint, &position),
                        AXValueGetValue(sizeValue as! AXValue, .cgSize, &size) {
-                        // Coordinate System Conversion:
-                        // - AXUIElement: Y=0 at TOP of screen (standard macOS)
-                        // - NSScreen:    Y=0 at BOTTOM of screen (OpenGL/Metal style)
-                        // - Formula:     NSScreen_Y = screen_height - AX_Y - window_height
-                        //
-                        // TODO: Extract to CoordinateConverter class for reuse and testing
-
-                        // Get primary screen height for conversion
-                        guard let screenHeight = NSScreen.main?.frame.height ?? NSScreen.screens.first?.frame.height else {
+                        // Convert from AX coordinates to NSScreen coordinates
+                        let screenHeight = CoordinateConverter.getScreenHeight()
+                        guard screenHeight > 0 else {
+                            print("⚠️  No screen available for coordinate conversion")
                             return
                         }
-                        let convertedY = screenHeight - position.y - size.height
 
+                        let screenPosition = CoordinateConverter.axToScreen(
+                            axPosition: position,
+                            size: size,
+                            screenHeight: screenHeight
+                        )
 
-                        targetFrame = CGRect(x: position.x, y: convertedY, width: size.width, height: size.height)
+                        targetFrame = CGRect(origin: screenPosition, size: size)
                     }
                 }
             }

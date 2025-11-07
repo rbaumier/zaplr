@@ -149,8 +149,7 @@ class SearchInputWindowController: NSObject, ObservableObject {
 
                     if AXValueGetValue(positionValue as! AXValue, .cgPoint, &position),
                        AXValueGetValue(sizeValue as! AXValue, .cgSize, &size) {
-                        // CRITICAL: AXUIElement uses Y=0 at TOP, NSScreen uses Y=0 at BOTTOM
-                        // Must convert coordinates from AX system to NSScreen system
+                        // Coordinate conversion: AXUIElement (Y=0 at top) to NSScreen (Y=0 at bottom)
                         // Formula: NSScreen_Y = screen_height - AX_Y - window_height
 
                         // Get primary screen height for conversion
@@ -271,14 +270,12 @@ class SearchInputWindowController: NSObject, ObservableObject {
         // Store the target app for future rescans
         currentTargetApp = targetApp
 
-
-        // INSTANT: Clear previous data (keep isLoading = false so SearchView shows immediately)
-        // CRITICAL: Clear allElements BEFORE changing searchQuery to prevent flash
-        // When searchQuery changes, publisher triggers updateResults() which uses allElements
+        // Clear previous data - order matters to prevent flash of old results
+        // Clear elements before query change to avoid @Published triggering with stale data
         searchService.allElements = []
         searchQuery = ""
         results = []
-        // Note: isLoading stays false so SearchView is visible immediately
+        // Keep isLoading = false so SearchView is immediately interactive
     }
 
     /// Show and activate the overlay window
@@ -303,12 +300,12 @@ class SearchInputWindowController: NSObject, ObservableObject {
 
     /// Perform async extraction and UI update
     private func performAsyncExtraction(targetApp: NSRunningApplication?) {
-        // CRITICAL: Give the run loop a chance to render the window BEFORE starting extraction
-        // This ensures the SearchView is visible and accepting input before the extraction blocks
+        // Defer extraction to next run loop cycle to let window render first
+        // Ensures SearchView is interactive before background work starts
         DispatchQueue.main.async { [weak self] in
             guard let self = self else { return }
 
-            // NOW extract in background - window is already rendered
+            // Extract in background after window is rendered
             Task.detached(priority: .userInitiated) { [weak self] in
                 guard let self = self else { return }
                 let result = await self.searchService.extractAndFilter(targetApp: targetApp, filterMode: self.filterMode)

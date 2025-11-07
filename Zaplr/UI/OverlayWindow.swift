@@ -262,7 +262,10 @@ class SearchInputWindowController: NSObject, ObservableObject {
                         // Formula: NSScreen_Y = screen_height - AX_Y - window_height
 
                         // Get primary screen height for conversion
-                        let screenHeight = NSScreen.main?.frame.height ?? NSScreen.screens.first!.frame.height
+                        guard let screenHeight = NSScreen.main?.frame.height ?? NSScreen.screens.first?.frame.height else {
+                            debugLog("⚠️ No screen available for coordinate conversion")
+                            return
+                        }
                         let convertedY = screenHeight - position.y - size.height
 
                         debugLog("🔄 Coordinate conversion: AX Y=\(position.y) → NSScreen Y=\(convertedY) (screen height=\(screenHeight))")

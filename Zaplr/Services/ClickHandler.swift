@@ -129,9 +129,17 @@ class ClickHandler {
 
         // Find overlapping elements (excluding self)
         let overlaps = allElements.filter { other in
-            // Skip self (same frame and title)
-            guard other.frame != targetElement.frame || other.title != targetElement.title else {
-                return false
+            // Skip self using CFHash pointer equality for AXUIElements
+            if let targetAX = targetElement.axElement, let otherAX = other.axElement {
+                // Use CFHash for robust pointer equality
+                if CFHash(targetAX) == CFHash(otherAX) {
+                    return false
+                }
+            } else {
+                // Fallback for Rust-extracted elements without AXUIElement
+                if other.frame == targetElement.frame && other.title == targetElement.title {
+                    return false
+                }
             }
             // Check if frames intersect
             return targetFrame.intersects(other.frame)

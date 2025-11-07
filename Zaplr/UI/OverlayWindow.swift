@@ -41,13 +41,16 @@ class SearchInputWindowController: NSObject, ObservableObject {
     private var hostingView: NSHostingView<MainContentView>?
     private var clickOutsideMonitor: Any?
 
-    @Published var searchQuery: String = ""
-    @Published var results: [SearchResult] = []
-    @Published var selectedIndex: Int = 0
-    @Published var currentError: AccessibilityError?
-    @Published var isVisible: Bool = false
-    @Published var isLoading: Bool = false
-    @Published var filterMode: FilterMode = .all
+    // SwiftUI bindings - @Published required for $property syntax in MainContentView
+    @Published var searchQuery: String = ""       // Bound to SearchView text field
+    @Published var results: [SearchResult] = []   // Bound to SearchView results list
+    @Published var selectedIndex: Int = 0         // Bound to SearchView selection state
+    @Published var filterMode: FilterMode = .all  // Bound to SearchView filter mode indicator
+
+    // State management - @Published for SwiftUI view updates
+    @Published var currentError: AccessibilityError?  // Triggers ErrorView display
+    @Published var isVisible: Bool = false            // Controls window visibility
+    @Published var isLoading: Bool = false            // Shows loading indicator
 
     // Services
     private let searchService: ElementSearchService

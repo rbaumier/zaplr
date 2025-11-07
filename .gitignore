@@ -32,3 +32,4 @@ rust-extractor/target/
 # Build artifacts
 ZAPLR/Frameworks/*.dylib
 rust-extractor/target
+.worktrees/

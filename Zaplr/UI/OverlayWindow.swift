@@ -111,8 +111,6 @@ class SearchInputWindowController: NSObject, ObservableObject {
         // Set accessibility value to indicate window is shown
         window?.setAccessibilityValue("true")
 
-
-
         // Determine target app for this show() call
         let targetForExtraction = targetApp ?? NSWorkspace.shared.frontmostApplication
         let newBundleID = targetForExtraction?.bundleIdentifier
@@ -196,7 +194,10 @@ class SearchInputWindowController: NSObject, ObservableObject {
         }
 
         // Fallback to main screen if target screen not found
-        let screen = targetScreen ?? NSScreen.main ?? NSScreen.screens.first!
+        guard let screen = targetScreen ?? NSScreen.main ?? NSScreen.screens.first else {
+            print("⚠️  OverlayWindow: No screen available - cannot center window")
+            return
+        }
 
         // Calculate center position
         let referenceFrame = targetFrame ?? screen.visibleFrame
@@ -254,8 +255,9 @@ class SearchInputWindowController: NSObject, ObservableObject {
         // Use stored target app - DON'T recapture frontmost (that's Zaplr now!)
         let targetForRescan = currentTargetApp ?? targetApp
 
+        // Target app validation - silently fail if none available
         if targetForRescan == nil {
-        } else {
+            return
         }
 
         // Extract and filter elements using coordinator
@@ -302,10 +304,6 @@ class SearchInputWindowController: NSObject, ObservableObject {
 
         // Show window and make it key
         window?.makeKeyAndOrderFront(nil)
-
-        // Verify window became key and main
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
-        }
 
         // Install click outside monitor to close overlay
         installClickOutsideMonitor()
@@ -552,8 +550,6 @@ class SearchInputWindowController: NSObject, ObservableObject {
         guard index >= 0 && index < results.count else {
             return
         }
-
-        let element = results[index]
 
         selectElement(results[index], keepOpen: false)
 

@@ -137,6 +137,8 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
                 tempPipelineState = try device.makeRenderPipelineState(descriptor: pipelineDescriptor)
                 tempIsEnabled = true
             } catch {
+                print("❌ HighlightRenderer: Failed to create Metal pipeline - \(error)")
+                print("   Highlights will be disabled. Check Metal support on this device.")
             }
         } // End of autoreleasepool
 

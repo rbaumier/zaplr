@@ -32,6 +32,9 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
     // TODO: Remove when Rust StateMachine becomes single source of truth
     private var currentSelectedIndex: Int = 0
 
+    // Track which highlights need redrawing (differential rendering)
+    private var dirtyHighlightIndices: Set<Int> = []
+
     // Centralized style logic - single source of truth
     static func styleForSelection(isSelected: Bool) -> (red: CGFloat, green: CGFloat, blue: CGFloat, lineWidth: CGFloat, fillAlpha: CGFloat) {
         if isSelected {
@@ -39,6 +42,19 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         } else {
             return (0.941, 0.694, 0.0, 2.0, 0.0)  // Yellow
         }
+    }
+
+    /// Mark specific highlights as needing redraw
+    private func markDirty(indices: [Int]) {
+        for index in indices {
+            guard index >= 0 && index < highlights.count else { continue }
+            dirtyHighlightIndices.insert(index)
+        }
+    }
+
+    /// Clear all dirty markers
+    private func clearDirty() {
+        dirtyHighlightIndices.removeAll()
     }
 
     // OPTIMIZATION: Buffer pool to avoid allocating new buffers every frame (2-3ms improvement)
@@ -237,6 +253,9 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
 
         self.highlights = highlights
 
+        // Mark all highlights as dirty for initial render
+        markDirty(indices: Array(highlights.indices))
+
         // Clean up old highlight layers
         let timestamp = String(format: "%.3f", CFAbsoluteTimeGetCurrent().truncatingRemainder(dividingBy: 100))
         for hlLayers in highlightLayers {
@@ -432,8 +451,10 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
             }
         }
 
-        // TEMPORARY: Full redraw until differential rendering is implemented
-        // This redraws ALL highlights when only 2 changed colors
+        // DIFFERENTIAL RENDERING: Only mark affected highlights as dirty
+        markDirty(indices: [oldIndex, newIndex])
+
+        // Trigger redraw (draw() will only redraw dirty highlights)
         metalView?.setNeedsDisplay(metalView?.bounds ?? .zero)
     }
 
@@ -605,19 +626,14 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
     }
 
     private func drawHighlights(in renderEncoder: MTLRenderCommandEncoder, screenSize: CGSize) {
-        // Log every 30 frames (0.5 seconds at 60fps)
-        if frameCount % 30 == 0 {
-        }
+        // If no dirty tracking, draw all (fallback)
+        let indicesToDraw = dirtyHighlightIndices.isEmpty ? Set(highlights.indices) : dirtyHighlightIndices
 
-        for (index, highlight) in highlights.enumerated() {
-            // FIX: Use colors already in highlight, don't recalculate!
-            // The highlight was created with correct colors in createHighlights()
+        for index in indicesToDraw {
+            guard index < highlights.count else { continue }
+            let highlight = highlights[index]
 
-            // Log fill decisions every 30 frames
-            if frameCount % 30 == 0 && index < 3 {
-            }
-
-            // Draw fill if selected (use highlight.fillAlpha from createHighlights)
+            // Draw fill if selected
             if highlight.fillAlpha > 0.0 {
                 drawRect(highlight.frame, red: highlight.red, green: highlight.green, blue: highlight.blue, alpha: highlight.fillAlpha,
                         lineWidth: 0.0,
@@ -625,12 +641,15 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
                         in: renderEncoder, screenSize: screenSize)
             }
 
-            // Draw border (use highlight colors and lineWidth)
+            // Draw border
             drawRect(highlight.frame, red: highlight.red, green: highlight.green, blue: highlight.blue, alpha: highlight.alpha,
                     lineWidth: highlight.lineWidth,
                     filled: false,
                     in: renderEncoder, screenSize: screenSize)
         }
+
+        // Clear dirty markers after drawing
+        clearDirty()
     }
 
     // OPTIMIZATION: Get or create a buffer from the pool

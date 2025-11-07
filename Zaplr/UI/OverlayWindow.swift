@@ -1,6 +1,10 @@
 import SwiftUI
 import AppKit
 
+// TODO: Create CoordinateConverter utility class to handle AX <-> NSScreen conversions
+// This will reduce errors and make coordinate transforms testable
+// See centerWindow() for complex coordinate conversion that should be extracted
+
 // MARK: - Search Input Window
 
 class SearchInputWindow: NSPanel {
@@ -149,8 +153,12 @@ class SearchInputWindowController: NSObject, ObservableObject {
 
                     if AXValueGetValue(positionValue as! AXValue, .cgPoint, &position),
                        AXValueGetValue(sizeValue as! AXValue, .cgSize, &size) {
-                        // Coordinate conversion: AXUIElement (Y=0 at top) to NSScreen (Y=0 at bottom)
-                        // Formula: NSScreen_Y = screen_height - AX_Y - window_height
+                        // Coordinate System Conversion:
+                        // - AXUIElement: Y=0 at TOP of screen (standard macOS)
+                        // - NSScreen:    Y=0 at BOTTOM of screen (OpenGL/Metal style)
+                        // - Formula:     NSScreen_Y = screen_height - AX_Y - window_height
+                        //
+                        // TODO: Extract to CoordinateConverter class for reuse and testing
 
                         // Get primary screen height for conversion
                         guard let screenHeight = NSScreen.main?.frame.height ?? NSScreen.screens.first?.frame.height else {

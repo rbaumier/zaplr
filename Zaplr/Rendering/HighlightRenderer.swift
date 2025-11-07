@@ -740,14 +740,18 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         let currentTime = CFAbsoluteTimeGetCurrent()
         let deltaTime = currentTime - lastFrameTime
 
+        #if DEBUG
+        // FPS monitoring for debug builds only
         if deltaTime > 0 {
             frameCount += 1
             if frameCount % 60 == 0 {
                 let fps = 1.0 / deltaTime
                 if fps < 55 {
+                    debugPrint("HighlightRenderer: Dropped frames, FPS: \(fps)")
                 }
             }
         }
+        #endif
 
         lastFrameTime = currentTime
 

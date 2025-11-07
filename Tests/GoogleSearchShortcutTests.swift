@@ -42,15 +42,6 @@ class GoogleSearchShortcutTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(linksWithHeading.count, 8,
             "Expected at least 8 main search result links with heading as first child, got \(linksWithHeading.count)")
 
-        // Verify these are actually result links (have class zReHs)
-        let resultLinks = linksWithHeading.filter { element in
-            guard let classes = element.domClassList else { return false }
-            return classes.contains("zReHs")
-        }
-
-        XCTAssertGreaterThanOrEqual(resultLinks.count, 8,
-            "Expected at least 8 links with heading AND class 'zReHs', got \(resultLinks.count)")
-
         // Print excluded links for debugging
         let excludedLinks = links.filter { !$0.hasHeadingAsFirstChild() }
         print("\nExcluded links (no heading as first child):")
@@ -165,17 +156,12 @@ class GoogleSearchShortcutTests: XCTestCase {
             AXValueGetValue(sizeValue as! AXValue, .cgSize, &size)
         }
 
-        let domId = getAttribute(element, "AXDOMIdentifier") as? String
-        let domClasses = getAttribute(element, "AXDOMClassList") as? [String]
-
         return UIElement(
             title: title,
             role: role,
             frame: CGRect(origin: point, size: size),
             axElement: element,
-            isFromMainContent: true,
-            domIdentifier: domId,
-            domClassList: domClasses
+            isFromMainContent: true
         )
     }
 

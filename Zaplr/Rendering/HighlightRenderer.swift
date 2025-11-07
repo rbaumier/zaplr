@@ -186,6 +186,20 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
 
     }
 
+    // MARK: - Validation Helpers
+
+    /// Validates CGFloat values are finite and non-zero
+    private func isValidSize(_ value: CGFloat) -> Bool {
+        return value.isFinite && value > 0
+    }
+
+    /// Validates point coordinates are finite
+    private func isValidPosition(_ point: CGPoint) -> Bool {
+        return point.x.isFinite && point.y.isFinite
+    }
+
+    // MARK: - Label Rendering
+
     private func calculateLabelSize(for labelText: String) -> CGSize {
         let label = labelText
         let fontSize: CGFloat = 12  // 12px par défaut pour les labels d'icônes
@@ -308,23 +322,12 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
             let anchor = CGPoint(x: highlight.frame.midX, y: highlight.frame.midY)
             let iconSize = CGSize(width: highlight.frame.width, height: highlight.frame.height)
 
-            // Validate values before passing to Rust
-            if anchor.x.isNaN || anchor.x.isInfinite {
-                continue
-            }
-            if anchor.y.isNaN || anchor.y.isInfinite {
-                continue
-            }
-            if iconSize.width.isNaN || iconSize.width.isInfinite || iconSize.width <= 0 {
-                continue
-            }
-            if iconSize.height.isNaN || iconSize.height.isInfinite || iconSize.height <= 0 {
-                continue
-            }
-            if labelSize.width.isNaN || labelSize.width.isInfinite || labelSize.width <= 0 {
-                continue
-            }
-            if labelSize.height.isNaN || labelSize.height.isInfinite || labelSize.height <= 0 {
+            // Validate geometry before passing to Rust
+            guard isValidPosition(anchor),
+                  isValidSize(iconSize.width),
+                  isValidSize(iconSize.height),
+                  isValidSize(labelSize.width),
+                  isValidSize(labelSize.height) else {
                 continue
             }
 

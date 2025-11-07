@@ -689,26 +689,25 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         }
 
         for (index, highlight) in highlights.enumerated() {
-            // Determine if this element is selected by checking against currentSelectedIndex
-            let isSelected = index == currentSelectedIndex
-            let style = HighlightRenderer.styleForSelection(isSelected: isSelected)
+            // FIX: Use colors already in highlight, don't recalculate!
+            // The highlight was created with correct colors in createHighlights()
 
             // Log fill decisions every 30 frames
             if frameCount % 30 == 0 && index < 3 {
-                debugLog("   index \(index): isSelected=\(isSelected), fillAlpha=\(style.fillAlpha), WILL_DRAW_FILL=\(style.fillAlpha > 0.0)")
+                debugLog("   index \(index): fillAlpha=\(highlight.fillAlpha), WILL_DRAW_FILL=\(highlight.fillAlpha > 0.0)")
             }
 
-            // Draw fill if selected (use style.fillAlpha, not highlight.fillAlpha!)
-            if style.fillAlpha > 0.0 {
-                drawRect(highlight.frame, red: style.red, green: style.green, blue: style.blue, alpha: style.fillAlpha,
+            // Draw fill if selected (use highlight.fillAlpha from createHighlights)
+            if highlight.fillAlpha > 0.0 {
+                drawRect(highlight.frame, red: highlight.red, green: highlight.green, blue: highlight.blue, alpha: highlight.fillAlpha,
                         lineWidth: 0.0,
                         filled: true,
                         in: renderEncoder, screenSize: screenSize)
             }
 
-            // Draw border (use style colors and lineWidth)
-            drawRect(highlight.frame, red: style.red, green: style.green, blue: style.blue, alpha: highlight.alpha,
-                    lineWidth: style.lineWidth,
+            // Draw border (use highlight colors and lineWidth)
+            drawRect(highlight.frame, red: highlight.red, green: highlight.green, blue: highlight.blue, alpha: highlight.alpha,
+                    lineWidth: highlight.lineWidth,
                     filled: false,
                     in: renderEncoder, screenSize: screenSize)
         }

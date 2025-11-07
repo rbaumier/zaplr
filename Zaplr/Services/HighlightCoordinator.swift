@@ -60,6 +60,8 @@ class HighlightCoordinator {
     private func createHighlights(results: [SearchResult], selectedIndex: Int, shortcutStartIndex: Int) -> [HighlightRenderer.Highlight] {
         var highlights: [HighlightRenderer.Highlight] = []
 
+        debugLog("🎨 createHighlights() - selectedIndex: \(selectedIndex), shortcutStartIndex: \(shortcutStartIndex), results: \(results.count)")
+
         for (index, result) in results.enumerated() {
             var title = result.element.title
             let isSelected = index == selectedIndex
@@ -86,6 +88,10 @@ class HighlightCoordinator {
 
             let style = HighlightRenderer.styleForSelection(isSelected: isSelected)
             let (red, green, blue, lineWidth, fillAlpha) = (style.red, style.green, style.blue, style.lineWidth, style.fillAlpha)
+
+            // TRACE: Log exactly what color is assigned to each element
+            let colorName = (red == 0.0 && green > 0.7) ? "GREEN" : "YELLOW"
+            debugLog("🎨   [\(index)] '\(truncatedTitle)' → isSelected=\(isSelected) → \(colorName) (RGB: \(red), \(green), \(blue)) (label: '\(label)')")
 
             highlights.append(HighlightRenderer.Highlight(
                 frame: result.element.frame,

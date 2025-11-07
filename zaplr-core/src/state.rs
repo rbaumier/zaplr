@@ -1,0 +1,193 @@
+use std::ffi::CString;
+
+#[derive(Debug, Clone)]
+pub struct Element {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+    pub title: String,
+    pub label: String,
+}
+
+#[derive(Debug)]
+pub struct State {
+    elements: Vec<Element>,
+    selected_index: usize,
+    shortcut_start_index: usize,
+    is_showing: bool,
+}
+
+impl State {
+    pub fn new() -> Self {
+        Self {
+            elements: Vec::new(),
+            selected_index: 0,
+            shortcut_start_index: 0,
+            is_showing: false,
+        }
+    }
+
+    pub fn elements(&self) -> &[Element] {
+        &self.elements
+    }
+
+    pub fn selected_index(&self) -> usize {
+        self.selected_index
+    }
+
+    pub fn shortcut_start_index(&self) -> usize {
+        self.shortcut_start_index
+    }
+
+    pub fn is_showing(&self) -> bool {
+        self.is_showing
+    }
+}
+
+#[derive(Debug)]
+pub enum Action {
+    Show {
+        elements: Vec<Element>,
+        selected_index: usize,
+        shortcut_start_index: usize,
+    },
+    SelectIndex(usize),
+    Hide,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum StateDiff {
+    FullRender,
+    UpdateSelection { old_index: usize, new_index: usize },
+    Hide,
+}
+
+impl State {
+    pub fn dispatch(&mut self, action: Action) -> StateDiff {
+        match action {
+            Action::Show { elements, selected_index, shortcut_start_index } => {
+                self.elements = elements;
+                self.selected_index = selected_index;
+                self.shortcut_start_index = shortcut_start_index;
+                self.is_showing = true;
+                StateDiff::FullRender
+            }
+
+            Action::SelectIndex(new_index) => {
+                if !self.is_showing || new_index >= self.elements.len() {
+                    return StateDiff::FullRender; // Safety: shouldn't happen
+                }
+
+                let old_index = self.selected_index;
+                if old_index == new_index {
+                    return StateDiff::UpdateSelection { old_index, new_index }; // No-op
+                }
+
+                self.selected_index = new_index;
+                StateDiff::UpdateSelection { old_index, new_index }
+            }
+
+            Action::Hide => {
+                self.is_showing = false;
+                self.elements.clear();
+                self.selected_index = 0;
+                StateDiff::Hide
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_show_action_returns_full_render() {
+        let mut state = State::new();
+
+        let elements = vec![
+            Element {
+                x: 0.0, y: 0.0, width: 100.0, height: 50.0,
+                title: "Find".to_string(),
+                label: "Find ⌘1".to_string(),
+            },
+            Element {
+                x: 0.0, y: 50.0, width: 100.0, height: 50.0,
+                title: "Filter".to_string(),
+                label: "Filter ⌘2".to_string(),
+            },
+        ];
+
+        let diff = state.dispatch(Action::Show {
+            elements: elements.clone(),
+            selected_index: 0,
+            shortcut_start_index: 0,
+        });
+
+        assert_eq!(diff, StateDiff::FullRender);
+        assert_eq!(state.elements().len(), 2);
+        assert_eq!(state.selected_index(), 0);
+        assert_eq!(state.shortcut_start_index(), 0);
+        assert!(state.is_showing());
+    }
+
+    #[test]
+    fn test_select_index_returns_update_selection() {
+        let mut state = State::new();
+
+        // Setup: Show with 3 elements
+        let elements = vec![
+            Element { x: 0.0, y: 0.0, width: 100.0, height: 50.0, title: "A".to_string(), label: "A ⌘1".to_string() },
+            Element { x: 0.0, y: 50.0, width: 100.0, height: 50.0, title: "B".to_string(), label: "B ⌘2".to_string() },
+            Element { x: 0.0, y: 100.0, width: 100.0, height: 50.0, title: "C".to_string(), label: "C ⌘3".to_string() },
+        ];
+
+        state.dispatch(Action::Show {
+            elements,
+            selected_index: 0,
+            shortcut_start_index: 0,
+        });
+
+        // Test: SelectIndex(2)
+        let diff = state.dispatch(Action::SelectIndex(2));
+
+        assert_eq!(diff, StateDiff::UpdateSelection { old_index: 0, new_index: 2 });
+        assert_eq!(state.selected_index(), 2);
+    }
+
+    #[test]
+    fn test_select_same_index_is_noop() {
+        let mut state = State::new();
+
+        let elements = vec![
+            Element { x: 0.0, y: 0.0, width: 100.0, height: 50.0, title: "A".to_string(), label: "A".to_string() },
+        ];
+
+        state.dispatch(Action::Show { elements, selected_index: 0, shortcut_start_index: 0 });
+
+        let diff = state.dispatch(Action::SelectIndex(0));
+
+        assert_eq!(diff, StateDiff::UpdateSelection { old_index: 0, new_index: 0 });
+        assert_eq!(state.selected_index(), 0);
+    }
+
+    #[test]
+    fn test_hide_clears_state() {
+        let mut state = State::new();
+
+        let elements = vec![
+            Element { x: 0.0, y: 0.0, width: 100.0, height: 50.0, title: "A".to_string(), label: "A".to_string() },
+        ];
+
+        state.dispatch(Action::Show { elements, selected_index: 0, shortcut_start_index: 0 });
+        assert!(state.is_showing());
+
+        let diff = state.dispatch(Action::Hide);
+
+        assert_eq!(diff, StateDiff::Hide);
+        assert!(!state.is_showing());
+        assert_eq!(state.elements().len(), 0);
+        assert_eq!(state.selected_index(), 0);
+    }
+}

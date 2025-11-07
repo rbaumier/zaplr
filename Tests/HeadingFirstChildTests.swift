@@ -152,17 +152,12 @@ class HeadingFirstChildTests: XCTestCase {
             AXValueGetValue(sizeValue as! AXValue, .cgSize, &size)
         }
 
-        let domId = getAttribute(element, "AXDOMIdentifier") as? String
-        let domClasses = getAttribute(element, "AXDOMClassList") as? [String]
-
         return UIElement(
             title: title,
             role: role,
             frame: CGRect(origin: point, size: size),
             axElement: element,
-            isFromMainContent: true,
-            domIdentifier: domId,
-            domClassList: domClasses
+            isFromMainContent: true
         )
     }
 }

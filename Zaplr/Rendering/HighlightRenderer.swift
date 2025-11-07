@@ -27,6 +27,9 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
     private var lastFrameTime: CFAbsoluteTime = 0
     private var frameCount = 0
     private var isEnabled: Bool = false
+
+    // WARNING: Duplicates OverlayWindow.selectedIndex
+    // TODO: Remove when Rust StateMachine becomes single source of truth
     private var currentSelectedIndex: Int = 0
 
     // Centralized style logic - single source of truth

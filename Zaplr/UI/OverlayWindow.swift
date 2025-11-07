@@ -48,7 +48,13 @@ class SearchInputWindowController: NSObject, ObservableObject {
     // SwiftUI bindings - @Published required for $property syntax in MainContentView
     @Published var searchQuery: String = ""       // Bound to SearchView text field
     @Published var results: [SearchResult] = []   // Bound to SearchView results list
+
+    // WARNING: State duplication - selectedIndex also exists in:
+    // - HighlightRenderer.currentSelectedIndex (for rendering)
+    // - Rust StateMachine (future single source of truth)
+    // TODO: Consolidate to Rust StateMachine as single source of truth
     @Published var selectedIndex: Int = 0         // Bound to SearchView selection state
+
     @Published var filterMode: FilterMode = .all  // Bound to SearchView filter mode indicator
 
     // State management - @Published for SwiftUI view updates

@@ -444,7 +444,7 @@ class ElementTreeTraversal {
     }
 
     /// Main recursive extraction method
-    func extractElementsRecursive(from element: AXUIElement, windowFrame: CGRect?, timeout: TimeInterval, bundleIdentifier: String? = nil, depth: Int = 0, isInMainContent: Bool = false) async -> [UIElement] {
+    func extractElementsRecursive(from element: AXUIElement, windowFrame: CGRect?, timeout: TimeInterval, bundleIdentifier: String? = nil, depth: Int = 0, isInMainContent: Bool = false, filterMode: FilterMode = .all) async -> [UIElement] {
         let startTime = Date()
         var elements: [UIElement] = []
 
@@ -480,6 +480,24 @@ class ElementTreeTraversal {
         if ignoredRoles.contains(role) {
             debugLog("   ✂️ IGNORED: \(role) (semantic pruning)")
             return []
+        }
+
+        // FILTER MODE PRUNING: In input mode, skip non-input elements early
+        if filterMode == .input {
+            let inputRoles = [AXRole.textField.rawValue, AXRole.textArea.rawValue]
+            if !inputRoles.contains(role) {
+                // Not an input - check if it might contain inputs (recurse through containers)
+                let containerRoles = [
+                    "AXGroup", "AXWindow", "AXWebArea", "AXApplication",
+                    "AXScrollArea", "AXList", "AXTable"
+                ]
+                if !containerRoles.contains(role) {
+                    // Not a container either - skip it entirely
+                    debugLog("   ✂️ FILTERED: \(role) (input mode - not input or container)")
+                    return []
+                }
+                // It's a container - continue recursion but don't extract this element
+            }
         }
 
         // GEOMETRIC PRUNING: Skip elements entirely outside the window frame
@@ -551,7 +569,7 @@ class ElementTreeTraversal {
             }
 
             // FINDER SPECIAL CASE: Handle AXRow elements specially
-            if await handleFinderRow(children, elements: &elements, role: role, bundleIdentifier: bundleIdentifier, windowFrame: windowFrame, timeout: timeout, startTime: startTime, depth: depth, isInMainContent: currentIsInMainContent) {
+            if await handleFinderRow(children, elements: &elements, role: role, bundleIdentifier: bundleIdentifier, windowFrame: windowFrame, timeout: timeout, startTime: startTime, depth: depth, isInMainContent: currentIsInMainContent, filterMode: filterMode) {
                 return elements
             }
 
@@ -560,7 +578,7 @@ class ElementTreeTraversal {
                     debugLog("   ⏱️ Timeout reached at depth \(depth)")
                     break
                 }
-                elements.append(contentsOf: await extractElementsRecursive(from: child, windowFrame: windowFrame, timeout: timeout - Date().timeIntervalSince(startTime), bundleIdentifier: bundleIdentifier, depth: depth + 1, isInMainContent: currentIsInMainContent))
+                elements.append(contentsOf: await extractElementsRecursive(from: child, windowFrame: windowFrame, timeout: timeout - Date().timeIntervalSince(startTime), bundleIdentifier: bundleIdentifier, depth: depth + 1, isInMainContent: currentIsInMainContent, filterMode: filterMode))
             }
         } else {
             if role != "AXStaticText" {
@@ -572,7 +590,7 @@ class ElementTreeTraversal {
     }
 
     /// Handle Finder AXRow special case: only extract first AXCell (file name)
-    private func handleFinderRow(_ children: [AXUIElement], elements: inout [UIElement], role: String, bundleIdentifier: String?, windowFrame: CGRect?, timeout: TimeInterval, startTime: Date, depth: Int, isInMainContent: Bool) async -> Bool {
+    private func handleFinderRow(_ children: [AXUIElement], elements: inout [UIElement], role: String, bundleIdentifier: String?, windowFrame: CGRect?, timeout: TimeInterval, startTime: Date, depth: Int, isInMainContent: Bool, filterMode: FilterMode) async -> Bool {
         guard bundleIdentifier == Constants.finderBundleID && role == AXRole.row.rawValue else {
             return false
         }
@@ -585,7 +603,7 @@ class ElementTreeTraversal {
             }
             return false
         }) {
-            elements.append(contentsOf: await extractElementsRecursive(from: firstCell, windowFrame: windowFrame, timeout: timeout - Date().timeIntervalSince(startTime), bundleIdentifier: bundleIdentifier, depth: depth + 1, isInMainContent: isInMainContent))
+            elements.append(contentsOf: await extractElementsRecursive(from: firstCell, windowFrame: windowFrame, timeout: timeout - Date().timeIntervalSince(startTime), bundleIdentifier: bundleIdentifier, depth: depth + 1, isInMainContent: isInMainContent, filterMode: filterMode))
         }
 
         return true

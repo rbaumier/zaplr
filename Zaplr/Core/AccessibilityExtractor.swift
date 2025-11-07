@@ -102,15 +102,15 @@ class ExtractionCoordinator {
     }
 
     /// Extract and filter elements for a target app
-    func extractAndFilter(targetApp: NSRunningApplication?, timeout: TimeInterval = 5.0) async -> Result<FilteredExtractionResult, AccessibilityError> {
+    func extractAndFilter(targetApp: NSRunningApplication?, timeout: TimeInterval = 5.0, filterMode: FilterMode = .all) async -> Result<FilteredExtractionResult, AccessibilityError> {
         let bundleID = targetApp?.bundleIdentifier
         let startTime = Date()
 
         // Notify: extraction started
         notifyObservers(.extractionStarted(targetApp: bundleID))
 
-        // Extract elements
-        let result = await extractor.extractElements(targetApp: targetApp, timeout: timeout)
+        // Extract elements with filter mode
+        let result = await extractor.extractElements(targetApp: targetApp, timeout: timeout, filterMode: filterMode)
 
         switch result {
         case .success(let (elements, context)):
@@ -147,7 +147,8 @@ class ExtractionCoordinator {
     func extractAndFilterWithRetry(
         targetApp: NSRunningApplication?,
         timeout: TimeInterval = 5.0,
-        retryConfig: RetryConfig = .default
+        retryConfig: RetryConfig = .default,
+        filterMode: FilterMode = .all
     ) async -> Result<FilteredExtractionResult, AccessibilityError> {
         var attempt = 0
         var delay = retryConfig.initialDelay
@@ -155,7 +156,7 @@ class ExtractionCoordinator {
         while attempt < retryConfig.maxAttempts {
             attempt += 1
 
-            let result = await extractAndFilter(targetApp: targetApp, timeout: timeout)
+            let result = await extractAndFilter(targetApp: targetApp, timeout: timeout, filterMode: filterMode)
 
             switch result {
             case .success:
@@ -297,7 +298,7 @@ class AccessibilityExtractor {
         return AXIsProcessTrusted()
     }
 
-    func extractElements(targetApp: NSRunningApplication? = nil, timeout: TimeInterval = 5.0) async -> Result<(elements: [UIElement], context: FilterContext), AccessibilityError> {
+    func extractElements(targetApp: NSRunningApplication? = nil, timeout: TimeInterval = 5.0, filterMode: FilterMode = .all) async -> Result<(elements: [UIElement], context: FilterContext), AccessibilityError> {
         PerformanceProfiler.shared.start("5a_permission_check")
         guard checkAccessibilityPermission() else {
             EventLogger.shared.log(.extractionFailed(error: "Permission denied"))
@@ -404,7 +405,7 @@ class AccessibilityExtractor {
 
         PerformanceProfiler.shared.start("5e_recursive_extraction")
         let recursiveStart = CFAbsoluteTimeGetCurrent()
-        let rawElements = await extractElementsRecursive(from: sourceElement, windowFrame: windowFrame, timeout: timeout, bundleIdentifier: focusedApp.bundleIdentifier)
+        let rawElements = await extractElementsRecursive(from: sourceElement, windowFrame: windowFrame, timeout: timeout, bundleIdentifier: focusedApp.bundleIdentifier, filterMode: filterMode)
         let recursiveTime = (CFAbsoluteTimeGetCurrent() - recursiveStart) * 1000
         PerformanceProfiler.shared.end("5e_recursive_extraction")
 
@@ -490,8 +491,8 @@ class AccessibilityExtractor {
     }
 
     /// Main recursive extraction method - delegates to ElementTreeTraversal
-    private func extractElementsRecursive(from element: AXUIElement, windowFrame: CGRect?, timeout: TimeInterval, bundleIdentifier: String? = nil, depth: Int = 0, isInMainContent: Bool = false) async -> [UIElement] {
-        return await treeTraversal.extractElementsRecursive(from: element, windowFrame: windowFrame, timeout: timeout, bundleIdentifier: bundleIdentifier, depth: depth, isInMainContent: isInMainContent)
+    private func extractElementsRecursive(from element: AXUIElement, windowFrame: CGRect?, timeout: TimeInterval, bundleIdentifier: String? = nil, depth: Int = 0, isInMainContent: Bool = false, filterMode: FilterMode = .all) async -> [UIElement] {
+        return await treeTraversal.extractElementsRecursive(from: element, windowFrame: windowFrame, timeout: timeout, bundleIdentifier: bundleIdentifier, depth: depth, isInMainContent: isInMainContent, filterMode: filterMode)
     }
 
     // Special case handler methods moved to SpecialCaseHandlers class below

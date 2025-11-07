@@ -17,7 +17,7 @@ class ElementSearchService {
 
     /// Extract and filter elements for target app
     func extractAndFilter(targetApp: NSRunningApplication?, filterMode: FilterMode = .all) async -> Result<FilteredExtractionResult, AccessibilityError> {
-        let result = await coordinator.extractAndFilter(targetApp: targetApp)
+        let result = await coordinator.extractAndFilter(targetApp: targetApp, filterMode: filterMode)
 
         if case .success(let filtered) = result {
             // Apply filter mode to extracted elements
@@ -34,7 +34,7 @@ class ElementSearchService {
 
     /// Extract with retry logic
     func extractAndFilterWithRetry(targetApp: NSRunningApplication?, filterMode: FilterMode = .all, retryConfig: RetryConfig = .default) async -> Result<FilteredExtractionResult, AccessibilityError> {
-        let result = await coordinator.extractAndFilterWithRetry(targetApp: targetApp, retryConfig: retryConfig)
+        let result = await coordinator.extractAndFilterWithRetry(targetApp: targetApp, retryConfig: retryConfig, filterMode: filterMode)
 
         if case .success(let filtered) = result {
             // Apply filter mode to extracted elements

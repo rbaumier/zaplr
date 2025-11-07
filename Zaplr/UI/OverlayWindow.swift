@@ -408,6 +408,9 @@ class SearchInputWindowController: NSObject, ObservableObject {
         PerformanceProfiler.shared.start("4b_window_show_instant")
 
         // INSTANT: Clear previous data (keep isLoading = false so SearchView shows immediately)
+        // CRITICAL: Clear allElements BEFORE changing searchQuery to prevent flash
+        // When searchQuery changes, publisher triggers updateResults() which uses allElements
+        searchService.allElements = []
         searchQuery = ""
         results = []
         // Note: isLoading stays false so SearchView is visible immediately
@@ -541,8 +544,19 @@ class SearchInputWindowController: NSObject, ObservableObject {
     }
 
     func toggleInputFilterMode() {
-        filterMode = (filterMode == .all) ? .input : .all
-        debugLog("🔍 Filter mode changed to: \(filterMode.rawValue)")
+        // If already in input mode, do nothing
+        if filterMode == .input {
+            debugLog("🔍 Already in input mode - ignoring toggle")
+            return
+        }
+
+        let oldMode = filterMode
+        filterMode = .input
+        debugLog("🔍 Filter mode changed from \(oldMode.rawValue) to: \(filterMode.rawValue)")
+        debugLog("🔍 Current results count BEFORE rescan: \(results.count)")
+
+        // CRITICAL: Clear highlights immediately to prevent flash of old filter mode
+        highlightCoordinator.hide()
 
         // Re-extract with new filter mode
         rescan()
@@ -559,11 +573,15 @@ class SearchInputWindowController: NSObject, ObservableObject {
         }
 
         // Use search service for fuzzy matching
-        debugLog("🔍 updateResults() - Searching with query: '\(searchQuery)'")
+        debugLog("🔍 updateResults() - Searching with query: '\(searchQuery)', allElements.count=\(searchService.allElements.count)")
         let matchStart = CFAbsoluteTimeGetCurrent()
         results = searchService.search(query: searchQuery, limit: 9)
         let matchTime = (CFAbsoluteTimeGetCurrent() - matchStart) * 1000
         debugLog("🔍 updateResults() - Found \(results.count) results in \(String(format: "%.1f", matchTime))ms")
+        if !results.isEmpty {
+            let sampleRoles = results.prefix(3).map { $0.element.role }.joined(separator: ", ")
+            debugLog("🔍 updateResults() - Sample roles: \(sampleRoles)")
+        }
 
         // When no filter: select top-left element using spatial navigation
         // When filtering: select best match (index 0)
@@ -698,9 +716,6 @@ class SearchInputWindowController: NSObject, ObservableObject {
         // Log rescan request
         EventLogger.shared.log(.rescanRequested(preservedQuery: searchQuery))
 
-        // Save current search query
-        let savedQuery = searchQuery
-
         // Set loading state but DON'T clear search or results yet
         isLoading = true
 
@@ -730,8 +745,8 @@ class SearchInputWindowController: NSObject, ObservableObject {
                     self.currentError = nil
                     // searchService already updated allElements and shortcutStartIndex
 
-                    // Restore search query and update results
-                    self.searchQuery = savedQuery
+                    // Update results with new filtered elements
+                    // Don't restore searchQuery - it should remain unchanged during rescan
                     self.updateResults()
 
                 case .failure(let error):

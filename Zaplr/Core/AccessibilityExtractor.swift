@@ -299,14 +299,11 @@ class AccessibilityExtractor {
     }
 
     func extractElements(targetApp: NSRunningApplication? = nil, timeout: TimeInterval = 5.0, filterMode: FilterMode = .all) async -> Result<(elements: [UIElement], context: FilterContext), AccessibilityError> {
-        PerformanceProfiler.shared.start("5a_permission_check")
         guard checkAccessibilityPermission() else {
             EventLogger.shared.log(.extractionFailed(error: "Permission denied"))
             return .failure(.permissionDenied)
         }
-        PerformanceProfiler.shared.end("5a_permission_check")
 
-        PerformanceProfiler.shared.start("5b_app_resolution")
         // Use provided target app, or fall back to frontmost app
         guard let focusedApp = targetApp ?? NSWorkspace.shared.frontmostApplication else {
             EventLogger.shared.log(.extractionFailed(error: "No focused app"))
@@ -315,7 +312,6 @@ class AccessibilityExtractor {
 
         let pid = focusedApp.processIdentifier
         let windowID = "\(pid)-\(focusedApp.bundleIdentifier ?? "unknown")"
-        PerformanceProfiler.shared.end("5b_app_resolution")
 
         // Extract URL for browser apps (needed for URL-specific filtering)
         var currentURL: String? = nil
@@ -335,11 +331,9 @@ class AccessibilityExtractor {
         // Log extraction start
         EventLogger.shared.log(.extractionStarted(targetApp: focusedApp.bundleIdentifier ?? "unknown"))
 
-        PerformanceProfiler.shared.start("5c_cache_lookup")
         // Check cache
         if let cached = accessibilityCache.getCachedElements(key: windowID) {
             print("Cache hit for window: \(windowID)")
-            PerformanceProfiler.shared.end("5c_cache_lookup")
 
             // Create FilterContext for cached elements
             let filterContext = buildFilterContext(app: focusedApp, url: currentURL)
@@ -347,9 +341,7 @@ class AccessibilityExtractor {
         }
 
         print("Cache miss - extracting elements for window: \(windowID)")
-        PerformanceProfiler.shared.end("5c_cache_lookup")
 
-        PerformanceProfiler.shared.start("5d_ax_window_fetch")
         let extractStart = CFAbsoluteTimeGetCurrent()
         // Task 4: Use cached AXUIElement
         let appElement = getCachedAppElement(pid: pid)
@@ -392,7 +384,6 @@ class AccessibilityExtractor {
         // Extract from focused window if available, otherwise fall back to entire app
         // This prevents extracting elements from all windows (e.g., all browser tabs across all windows)
         let sourceElement = focusedWindowElement ?? appElement
-        PerformanceProfiler.shared.end("5d_ax_window_fetch")
 
         // Check the role of the source element to see which path will be taken
         if let role = getAttribute(element: sourceElement, attribute: kAXRoleAttribute) as? String {
@@ -403,11 +394,9 @@ class AccessibilityExtractor {
             }
         }
 
-        PerformanceProfiler.shared.start("5e_recursive_extraction")
         let recursiveStart = CFAbsoluteTimeGetCurrent()
         let rawElements = await extractElementsRecursive(from: sourceElement, windowFrame: windowFrame, timeout: timeout, bundleIdentifier: focusedApp.bundleIdentifier, filterMode: filterMode)
         let recursiveTime = (CFAbsoluteTimeGetCurrent() - recursiveStart) * 1000
-        PerformanceProfiler.shared.end("5e_recursive_extraction")
 
         debugLog("🔍 Raw extraction: \(rawElements.count) elements from \(focusedApp.bundleIdentifier ?? "unknown")")
         debugLog("⏱️ Recursive extraction: \(String(format: "%.1f", recursiveTime))ms")
@@ -419,14 +408,12 @@ class AccessibilityExtractor {
             debugLog("   - WebArea extraction failed")
         }
 
-        PerformanceProfiler.shared.start("5f_deduplication")
         // Deduplicate elements with same title AND frame
         // Multiple AX elements can point to the same visual element
         let dedupeStart = CFAbsoluteTimeGetCurrent()
         let elements = deduplicateElements(rawElements)
         let dedupeTime = (CFAbsoluteTimeGetCurrent() - dedupeStart) * 1000
         debugLog("⏱️ Deduplication: \(String(format: "%.1f", dedupeTime))ms")
-        PerformanceProfiler.shared.end("5f_deduplication")
 
         // Debug: log what was extracted
         let countLogMessage = "[\(DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium))] 📊 Extracted \(rawElements.count) raw elements -> \(elements.count) after deduplication\n"

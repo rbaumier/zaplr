@@ -1,11 +1,11 @@
 [package]
-name = "zaplr_ax"
+name = "zaplr"
 version = "0.1.0"
 edition = "2021"
 
 [lib]
-crate-type = ["cdylib", "rlib"]
-name = "zaplr_ax"
+crate-type = ["cdylib", "staticlib", "rlib"]
+name = "zaplr"
 
 [features]
 default = []

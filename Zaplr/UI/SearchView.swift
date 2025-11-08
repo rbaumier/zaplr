@@ -38,6 +38,7 @@ struct SearchView: View {
     var onPassthroughShortcut: (() -> Void)?
     var onPreferencesRequested: (() -> Void)?
     var onBackspaceOnEmpty: (() -> Void)?
+    var onSearchTextChange: (() -> Void)?
 
     // Focus management
     private enum Field: Hashable {
@@ -78,6 +79,9 @@ struct SearchView: View {
                     },
                     onBackspaceOnEmpty: {
                         onBackspaceOnEmpty?()
+                    },
+                    onSearchTextChange: {
+                        onSearchTextChange?()
                     }
                 )
                 .frame(width: filterMode == .all ? 258 : 200)
@@ -263,6 +267,7 @@ struct FocusableTextField: NSViewRepresentable {
     var onPassthroughShortcut: (() -> Void)?
     var onPreferencesRequested: (() -> Void)?
     var onBackspaceOnEmpty: (() -> Void)?
+    var onSearchTextChange: (() -> Void)?
 
     func makeNSView(context: Context) -> InsetTextField {
         let textField = InsetTextField()
@@ -410,6 +415,7 @@ struct FocusableTextField: NSViewRepresentable {
         func controlTextDidChange(_ obj: Notification) {
             guard let textField = obj.object as? NSTextField else { return }
             parent.text = textField.stringValue
+            parent.onSearchTextChange?()
         }
 
         func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {

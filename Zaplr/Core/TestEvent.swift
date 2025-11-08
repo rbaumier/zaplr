@@ -1,6 +1,23 @@
 import Foundation
 import CoreGraphics
 
+/// Thread-safe ISO8601 formatter
+private class ThreadSafeISO8601Formatter {
+    static let shared = ThreadSafeISO8601Formatter()
+
+    private let formatter = ISO8601DateFormatter()
+    private let lock = NSLock()
+
+    private init() {}
+
+    func string(from date: Date) -> String {
+        lock.lock()
+        let result = formatter.string(from: date)
+        lock.unlock()
+        return result
+    }
+}
+
 /// Represents all types of events we want to log during testing
 enum TestEvent {
     case appLaunched
@@ -19,7 +36,7 @@ enum TestEvent {
     /// Convert event to JSON dictionary
     func toJSON(sessionId: String) -> [String: Any] {
         var json: [String: Any] = [
-            "timestamp": ISO8601DateFormatter().string(from: Date()),
+            "timestamp": ThreadSafeISO8601Formatter.shared.string(from: Date()),
             "session_id": sessionId
         ]
 

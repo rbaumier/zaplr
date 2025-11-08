@@ -66,9 +66,9 @@ macro_rules! debug_println {
     ($($arg:tt)*) => {{}};
 }
 
-use crate::ax_bindings::*;
-use crate::ax_objc::{AXElement, with_autorelease_pool};
-use crate::errors::ExtractionError;
+use crate::extractor::ax_bindings::*;
+use crate::extractor::ax_objc::{AXElement, with_autorelease_pool};
+use crate::extractor::errors::ExtractionError;
 use std::collections::HashSet;
 use std::time::Instant;
 use core_foundation::base::TCFType;

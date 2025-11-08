@@ -7,6 +7,11 @@ class ElementSearchService {
     private let coordinator: ExtractionCoordinator
     private let matcher: FuzzyMatcher
 
+    // Dual cache: separate caches per filter mode for instant switching
+    private var cachedElementsAll: [UIElement] = []
+    private var cachedElementsInput: [UIElement] = []
+
+    // Active cache pointer - points to current filter mode's cache
     var allElements: [UIElement] = []
     var shortcutStartIndex: Int = 0
 
@@ -24,9 +29,18 @@ class ElementSearchService {
             let filteredElements = filtered.elements.filter { element in
                 filterMode.shouldShow(element: element)
             }
-            self.allElements = filteredElements
+
+            // Save to appropriate cache AND set as active
+            if filterMode == .all {
+                self.cachedElementsAll = filteredElements
+                self.allElements = self.cachedElementsAll
+            } else {
+                self.cachedElementsInput = filteredElements
+                self.allElements = self.cachedElementsInput
+            }
+
             self.shortcutStartIndex = filtered.startIndex
-            debugLog("🔍 ElementSearchService: Applied filterMode.\(filterMode.rawValue), \(filtered.elements.count) -> \(filteredElements.count) elements")
+            debugLog("🔍 ElementSearchService: Applied filterMode.\(filterMode.rawValue), \(filtered.elements.count) -> \(filteredElements.count) elements, cached")
         }
 
         return result
@@ -41,9 +55,18 @@ class ElementSearchService {
             let filteredElements = filtered.elements.filter { element in
                 filterMode.shouldShow(element: element)
             }
-            self.allElements = filteredElements
+
+            // Save to appropriate cache AND set as active
+            if filterMode == .all {
+                self.cachedElementsAll = filteredElements
+                self.allElements = self.cachedElementsAll
+            } else {
+                self.cachedElementsInput = filteredElements
+                self.allElements = self.cachedElementsInput
+            }
+
             self.shortcutStartIndex = filtered.startIndex
-            debugLog("🔍 ElementSearchService: Applied filterMode.\(filterMode.rawValue), \(filtered.elements.count) -> \(filteredElements.count) elements")
+            debugLog("🔍 ElementSearchService: Applied filterMode.\(filterMode.rawValue), \(filtered.elements.count) -> \(filteredElements.count) elements, cached")
         }
 
         return result
@@ -76,8 +99,31 @@ class ElementSearchService {
         }
     }
 
-    /// Invalidate cache
+    /// Switch to filter mode using cache if available
+    /// Returns true if cache hit (instant), false if extraction needed
+    func switchToFilterMode(_ mode: FilterMode) -> Bool {
+        if mode == .all && !cachedElementsAll.isEmpty {
+            allElements = cachedElementsAll
+            debugLog("⚡ Cache hit for .all mode (\(cachedElementsAll.count) elements)")
+            return true
+        } else if mode == .input && !cachedElementsInput.isEmpty {
+            allElements = cachedElementsInput
+            debugLog("⚡ Cache hit for .input mode (\(cachedElementsInput.count) elements)")
+            return true
+        }
+
+        // Cache miss - clear allElements to prevent flash
+        allElements = []
+        debugLog("❌ Cache miss for .\(mode.rawValue) mode - extraction needed")
+        return false
+    }
+
+    /// Invalidate both caches (called on app change or manual rescan)
     func invalidateCache() {
+        cachedElementsAll = []
+        cachedElementsInput = []
+        allElements = []
         coordinator.invalidateCache()
+        debugLog("🗑️ Both caches invalidated (all + input)")
     }
 }

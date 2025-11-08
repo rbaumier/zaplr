@@ -242,15 +242,20 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
     }
 
     func show(highlights: [Highlight], targetScreen: NSScreen? = nil) {
+        debugLog("🎨🎨🎨 HighlightRenderer.show() CALLED - highlights.count=\(highlights.count)")
+        Thread.callStackSymbols.prefix(5).forEach { debugLog("    \($0)") }
+
         let renderStart = CFAbsoluteTimeGetCurrent()
 
         guard isEnabled else {
+            debugLog("    → isEnabled=false, returning")
             return
         }
 
         // Set accessibility value to indicate highlights are shown
         highlightWindow?.setAccessibilityValue("true")
 
+        debugLog("    → Setting self.highlights array, marking all as dirty")
         self.highlights = highlights
 
         // Mark all highlights as dirty for initial render
@@ -423,7 +428,11 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
     // - Use separate Metal command buffers per highlight
     // - Or switch to CAShapeLayer for borders (simpler, still performant)
     func updateSelectionStyle(oldIndex: Int, newIndex: Int) {
-        guard isEnabled else { return }
+        debugLog("🎨 HighlightRenderer.updateSelectionStyle: old=\(oldIndex), new=\(newIndex), highlights.count=\(highlights.count)")
+        guard isEnabled else {
+            debugLog("   ❌ isEnabled=false, returning")
+            return
+        }
 
         currentSelectedIndex = newIndex
 

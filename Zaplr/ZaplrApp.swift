@@ -110,7 +110,10 @@ class Logger {
     // Queue for thread-safe file operations
     private let queue = DispatchQueue(label: "com.zaplr.logger", qos: .utility)
 
-    // Date formatter (reused for performance)
+    // Lock for protecting dateFormatter access
+    private let formatterLock = NSLock()
+
+    // Date formatter (NOT thread-safe, must be protected by lock)
     private let dateFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.dateStyle = .none
@@ -123,24 +126,28 @@ class Logger {
     /// Log a message to the debug log file
     /// - Parameter message: The message to log
     func log(_ message: String) {
-        queue.async { [weak self] in
-            guard let self = self else { return }
+        // Capture timestamp on calling thread with lock protection
+        formatterLock.lock()
+        let timestamp = dateFormatter.string(from: Date())
+        formatterLock.unlock()
 
-            let timestamp = self.dateFormatter.string(from: Date())
-            let logMessage = "[\(timestamp)] \(message)\n"
+        // Build log message (no heap allocations during strdup phase)
+        let logMessage = "[\(timestamp)] \(message)\n"
 
+        // File I/O on background queue
+        queue.async {
             guard let data = logMessage.data(using: .utf8) else { return }
 
-            if FileManager.default.fileExists(atPath: self.logPath) {
+            if FileManager.default.fileExists(atPath: Constants.debugLogPath) {
                 // Append to existing file
-                if let fileHandle = FileHandle(forWritingAtPath: self.logPath) {
+                if let fileHandle = FileHandle(forWritingAtPath: Constants.debugLogPath) {
                     fileHandle.seekToEndOfFile()
                     fileHandle.write(data)
                     fileHandle.closeFile()
                 }
             } else {
                 // Create new file
-                try? data.write(to: URL(fileURLWithPath: self.logPath))
+                try? data.write(to: URL(fileURLWithPath: Constants.debugLogPath))
             }
         }
     }
@@ -358,7 +365,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             ActionLogger.shared.log("show_overlay", context: ["targetApp": targetApp?.bundleIdentifier ?? "nil"])
         }
 
-        PerformanceProfiler.shared.start("3_showOverlay_total")
 
         // Debug: write to custom log file
         debugLog("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
@@ -366,7 +372,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         debugLog("   Provided targetApp: \(targetApp?.bundleIdentifier ?? "nil")")
         debugLog("   Frontmost app now: \(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "nil")")
 
-        PerformanceProfiler.shared.start("3a_target_resolution")
         // If the captured app is Zaplr itself, use the stored currentTargetApp instead
         var actualTargetApp = targetApp
         if targetApp?.bundleIdentifier == "com.rbaumier.Zaplr" {
@@ -379,13 +384,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         } else {
             debugLog("⚠️ No target app available!")
         }
-        PerformanceProfiler.shared.end("3a_target_resolution")
 
-        PerformanceProfiler.shared.start("3b_overlay_show_call")
         self.overlayController.show(targetApp: actualTargetApp)
-        PerformanceProfiler.shared.end("3b_overlay_show_call")
 
-        PerformanceProfiler.shared.end("3_showOverlay_total")
     }
 
     private func clickElement(_ element: UIElement, clickType: ClickType, keepOpen: Bool) {

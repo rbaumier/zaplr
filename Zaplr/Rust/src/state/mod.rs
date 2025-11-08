@@ -1,4 +1,20 @@
 use std::ffi::CString;
+use std::fs::OpenOptions;
+use std::io::Write;
+
+fn rust_log(msg: &str) {
+    if let Ok(mut file) = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open("/tmp/zaplr-rust-debug.log")
+    {
+        let timestamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs();
+        let _ = writeln!(file, "[{}] {}", timestamp, msg);
+    }
+}
 
 #[derive(Debug, Clone)]
 pub struct Element {
@@ -75,15 +91,32 @@ impl State {
             }
 
             Action::SelectIndex(new_index) => {
-                if !self.is_showing || new_index >= self.elements.len() {
-                    return StateDiff::FullRender; // Safety: shouldn't happen
+                rust_log(&format!("🦀 SelectIndex: is_showing={}, new_index={}, elements.len()={}",
+                    self.is_showing, new_index, self.elements.len()));
+
+                // If not showing, no-op (return UpdateSelection with same indices)
+                if !self.is_showing {
+                    rust_log("   → Not showing, returning no-op UpdateSelection");
+                    return StateDiff::UpdateSelection {
+                        old_index: self.selected_index,
+                        new_index: self.selected_index
+                    };
                 }
+
+                // Clamp new_index to valid range (defensive programming)
+                let new_index = if self.elements.is_empty() {
+                    0
+                } else {
+                    new_index.min(self.elements.len() - 1)
+                };
 
                 let old_index = self.selected_index;
                 if old_index == new_index {
+                    rust_log("   → Same index, returning no-op UpdateSelection");
                     return StateDiff::UpdateSelection { old_index, new_index }; // No-op
                 }
 
+                rust_log(&format!("   → Returning UpdateSelection: {} -> {}", old_index, new_index));
                 self.selected_index = new_index;
                 StateDiff::UpdateSelection { old_index, new_index }
             }

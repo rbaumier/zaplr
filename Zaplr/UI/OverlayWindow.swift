@@ -436,15 +436,24 @@ class SearchInputWindowController: NSObject, ObservableObject {
     }
 
     func updateResults() {
-        // Guard: Only update if overlay is visible
-        guard isVisible else { return }
+        debugLog("🔥🔥🔥 updateResults() CALLED - STACK TRACE:")
+        Thread.callStackSymbols.prefix(5).forEach { debugLog("    \($0)") }
 
+        // Guard: Only update if overlay is visible
+        guard isVisible else {
+            debugLog("    → isVisible=false, returning")
+            return
+        }
+
+        debugLog("    → Searching with query='\(searchQuery)', limit=9")
         results = searchService.search(query: searchQuery, limit: 9)
 
         let initialSelectedIndex = computeInitialSelection()
+        debugLog("    → initialSelectedIndex=\(initialSelectedIndex), results.count=\(results.count)")
 
         EventLogger.shared.log(.searchQueryChanged(query: searchQuery, resultsCount: results.count))
 
+        debugLog("    → Calling highlightCoordinator.update()")
         highlightCoordinator.update(
             results: results,
             selectedIndex: initialSelectedIndex,
@@ -452,7 +461,9 @@ class SearchInputWindowController: NSObject, ObservableObject {
             targetScreen: NSScreen.main
         )
 
+        debugLog("    → Setting selectedIndex=\(initialSelectedIndex)")
         selectedIndex = initialSelectedIndex
+        debugLog("    → updateResults() COMPLETED")
     }
 
     private func computeInitialSelection() -> Int {
@@ -469,18 +480,30 @@ class SearchInputWindowController: NSObject, ObservableObject {
     }
 
     private func updateSelection(to newIndex: Int) {
+        debugLog("🎯🎯🎯 updateSelection(to: \(newIndex)) CALLED - current selectedIndex=\(selectedIndex)")
+
         // Guard: Only update if overlay is visible
-        guard isVisible else { return }
-        guard !results.isEmpty, newIndex < results.count else { return }
+        guard isVisible else {
+            debugLog("    ⚠️ overlay not visible, returning")
+            return
+        }
+        guard !results.isEmpty, newIndex < results.count else {
+            debugLog("    ⚠️ results empty or index out of bounds")
+            return
+        }
 
-        // Update the selected index property
-        selectedIndex = newIndex
-
-        // Move cursor
+        debugLog("    → Moving cursor to element at index \(newIndex)")
         highlightCoordinator.moveCursorToElement(results[newIndex].element)
 
-        // Dispatch to state machine
+        debugLog("    → Calling highlightCoordinator.updateSelection(\(newIndex))")
         highlightCoordinator.updateSelection(selectedIndex: newIndex)
+
+        debugLog("    → Setting @Published selectedIndex property from \(selectedIndex) to \(newIndex)")
+        debugLog("    → ⚠️ THIS MAY TRIGGER @Published OBSERVERS!")
+        selectedIndex = newIndex
+        debugLog("    → selectedIndex now = \(selectedIndex)")
+
+        debugLog("    ✅ updateSelection completed")
     }
 
     func selectElement(_ result: SearchResult, keepOpen: Bool) {
@@ -551,7 +574,11 @@ class SearchInputWindowController: NSObject, ObservableObject {
 
     /// Spatial navigation using 2D position
     func moveSelectionSpatial(direction: NavigationDirection) {
-        guard !results.isEmpty else { return }
+        debugLog("🎯 moveSelectionSpatial called: direction=\(direction), results.count=\(results.count), selectedIndex=\(selectedIndex)")
+        guard !results.isEmpty else {
+            debugLog("⚠️ moveSelectionSpatial: results is empty, returning")
+            return
+        }
 
         // Extract just the elements from results
         let elements = results.map { $0.element }
@@ -562,8 +589,11 @@ class SearchInputWindowController: NSObject, ObservableObject {
             currentIndex: selectedIndex,
             in: direction
         ) {
+            debugLog("🎯 moveSelectionSpatial: nextIndex=\(nextIndex), calling updateSelection")
             // Only call updateSelection - it will update selectedIndex internally
             updateSelection(to: nextIndex)
+        } else {
+            debugLog("⚠️ moveSelectionSpatial: findNextElementIndex returned nil")
         }
     }
 

@@ -6,6 +6,9 @@ class KeyboardEventRouter {
 
     /// Handle key event, return nil if consumed
     func handleKeyEvent(_ event: NSEvent) -> NSEvent? {
+        // DEBUGGING: Log ALL key events
+        debugLog("🔍 KeyboardEventRouter.handleKeyEvent: keyCode=\(event.keyCode), modifiers=\(event.modifierFlags.rawValue)")
+
         guard let overlay = overlayController else {
             debugLog("❌ handleKeyEvent: overlayController is nil")
             return event
@@ -60,7 +63,9 @@ class KeyboardEventRouter {
 
         // Arrow keys - spatial navigation
         if let direction = arrowKeyDirection(from: event.keyCode) {
+            debugLog("🏹 Arrow key detected: direction=\(direction), keyCode=\(event.keyCode)")
             handleArrowKey(direction: direction, event: event)
+            debugLog("🏹 Arrow key handled, returning nil to consume event")
             return nil
         }
 

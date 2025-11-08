@@ -33,3 +33,6 @@ rust-extractor/target/
 ZAPLR/Frameworks/*.dylib
 rust-extractor/target
 .worktrees/
+zaplr-core/target
+zaplr-core/zaplr-core
+Zaplr/Rust/target

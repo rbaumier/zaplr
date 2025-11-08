@@ -1,13 +1,14 @@
 #!/bin/bash
 set -e
 
-# Build Rust extractor
-echo "🦀 Building Rust extractor..."
-cd rust-extractor && cargo build --release && cd ..
+# Build Rust library (extractor + state machine)
+echo "🦀 Building Rust library..."
+cd Zaplr/rust && cargo build --release && cd ../..
 
-# Copy dylib to where Xcode can find it
+# Copy dylib and static lib to where Xcode can find them
 mkdir -p Zaplr/Frameworks
-cp rust-extractor/target/release/libzaplr_ax.dylib Zaplr/Frameworks/
+cp Zaplr/rust/target/release/libzaplr.dylib Zaplr/Frameworks/
+cp Zaplr/rust/target/release/libzaplr.a Zaplr/Frameworks/
 
 echo "🔨 Building Zaplr (Release)..."
 xcodebuild -scheme Zaplr -configuration Release -derivedDataPath build clean build 2>&1 | tail -10
@@ -15,7 +16,7 @@ xcodebuild -scheme Zaplr -configuration Release -derivedDataPath build clean bui
 # Copy dylib to app bundle Frameworks folder
 echo "📦 Copying dylib to app bundle..."
 mkdir -p build/Build/Products/Release/Zaplr.app/Contents/Frameworks
-cp Zaplr/Frameworks/libzaplr_ax.dylib build/Build/Products/Release/Zaplr.app/Contents/Frameworks/
+cp Zaplr/Frameworks/libzaplr.dylib build/Build/Products/Release/Zaplr.app/Contents/Frameworks/
 
 # Copy app icon to Resources
 echo "📦 Copying app icon..."

@@ -1,6 +1,26 @@
 use std::ffi::{CStr, CString, c_char};
 use std::ptr;
+use std::fs::OpenOptions;
+use std::io::Write;
 use crate::state::{State, Action, StateDiff, Element as RustElement};
+
+fn rust_log(_msg: &str) {
+    // DISABLED: format!() macro allocations cause crashes
+    // Same issue as Swift debugLog during strdup
+    /*
+    if let Ok(mut file) = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open("/tmp/zaplr-rust-debug.log")
+    {
+        let timestamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs();
+        let _ = writeln!(file, "[{}] {}", timestamp, msg);
+    }
+    */
+}
 
 #[repr(C)]
 pub struct StatePtr(*mut State);
@@ -70,9 +90,15 @@ pub extern "C" fn state_dispatch_show(
     elements_count: usize,
     selected_index: usize,
     shortcut_start_index: usize,
-) -> StateDiffFFI {
-    if state.0.is_null() || elements.is_null() {
-        return StateDiffFFI { tag: 2, old_index: 0, new_index: 0 };  // Hide
+    out_diff: *mut StateDiffFFI,  // OUT PARAMETER instead of return value
+) {
+    if state.0.is_null() || elements.is_null() || out_diff.is_null() {
+        if !out_diff.is_null() {
+            unsafe {
+                *out_diff = StateDiffFFI { tag: 2, old_index: 0, new_index: 0 };  // Hide
+            }
+        }
+        return;
     }
 
     unsafe {
@@ -103,7 +129,7 @@ pub extern "C" fn state_dispatch_show(
             shortcut_start_index,
         });
 
-        diff.into()
+        *out_diff = diff.into();
     }
 }
 
@@ -111,28 +137,41 @@ pub extern "C" fn state_dispatch_show(
 pub extern "C" fn state_dispatch_select_index(
     state: StatePtr,
     index: usize,
-) -> StateDiffFFI {
-    if state.0.is_null() {
-        return StateDiffFFI { tag: 2, old_index: 0, new_index: 0 };  // Hide
+    out_diff: *mut StateDiffFFI,  // OUT PARAMETER
+) {
+    // NO format!() - allocations corrupt FFI parameters
+
+    if state.0.is_null() || out_diff.is_null() {
+        if !out_diff.is_null() {
+            unsafe {
+                *out_diff = StateDiffFFI { tag: 2, old_index: 0, new_index: 0 };  // Hide
+            }
+        }
+        return;
     }
 
     unsafe {
         let state_ref = &mut *state.0;
         let diff = state_ref.dispatch(Action::SelectIndex(index));
-        diff.into()
+        *out_diff = diff.into();
     }
 }
 
 #[no_mangle]
-pub extern "C" fn state_dispatch_hide(state: StatePtr) -> StateDiffFFI {
-    if state.0.is_null() {
-        return StateDiffFFI { tag: 2, old_index: 0, new_index: 0 };
+pub extern "C" fn state_dispatch_hide(state: StatePtr, out_diff: *mut StateDiffFFI) {
+    if state.0.is_null() || out_diff.is_null() {
+        if !out_diff.is_null() {
+            unsafe {
+                *out_diff = StateDiffFFI { tag: 2, old_index: 0, new_index: 0 };
+            }
+        }
+        return;
     }
 
     unsafe {
         let state_ref = &mut *state.0;
         let diff = state_ref.dispatch(Action::Hide);
-        diff.into()
+        *out_diff = diff.into();
     }
 }
 

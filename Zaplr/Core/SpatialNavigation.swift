@@ -228,6 +228,10 @@ func findNextElementIndex(
     let currentElement = elements[currentIndex]
     let sourceRect = currentElement.frame
 
+    debugLog("🧭 findNextElementIndex: current=\(currentIndex), direction=\(direction)")
+    debugLog("   Source frame: \(sourceRect)")
+    debugLog("   Elements count: \(elements.count)")
+
     // Initialize best candidate to something impossible
     var bestCandidateRect = sourceRect
     switch direction {
@@ -244,6 +248,7 @@ func findNextElementIndex(
     var closestIndex: Int? = nil
 
     // Find best candidate
+    var candidatesChecked = 0
     for (index, element) in elements.enumerated() {
         // Skip current element
         if index == currentIndex {
@@ -251,10 +256,19 @@ func findNextElementIndex(
         }
 
         let candidateRect = element.frame
+        candidatesChecked += 1
+
+        // Log first 3 candidates for debugging
+        if candidatesChecked <= 3 {
+            debugLog("   Candidate \(index): frame=\(candidateRect)")
+            let isValidCandidate = isCandidate(sourceRect, candidateRect, direction)
+            debugLog("      isCandidate=\(isValidCandidate)")
+        }
 
         if isBetterCandidate(direction, sourceRect, candidateRect, bestCandidateRect) {
             bestCandidateRect = candidateRect
             closestIndex = index
+            debugLog("   ✓ New best: index=\(index)")
         }
     }
 

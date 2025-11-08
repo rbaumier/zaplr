@@ -2,65 +2,64 @@ import Foundation
 import AppKit
 
 /// Coordinates highlight rendering and element selection
-/// Single responsibility: Decide when to create vs update highlights based on state
+/// Uses Rust state machine for state management
 class HighlightCoordinator {
     private let renderer: HighlightRenderer
-
-    // Track current state to diff changes
+    private let stateMachine: StateMachine
     private var currentResults: [SearchResult] = []
-    private var currentSelectedIndex: Int = 0
-    private var currentShortcutStartIndex: Int = 0
-    private var isShowing: Bool = false
 
     init() {
         self.renderer = HighlightRenderer()
+        self.stateMachine = StateMachine()
+        debugLog("🌱 HighlightCoordinator.init - Created with stateMachine")
     }
 
-    /// Single entry point: Update highlights based on current vs new state
-    /// Automatically decides whether to create (full render) or update (style only)
+    deinit {
+        debugLog("💀 HighlightCoordinator.deinit - About to deallocate stateMachine")
+    }
+
+    /// Single entry point: Update highlights based on state machine diff
     func update(results: [SearchResult], selectedIndex: Int, shortcutStartIndex: Int, targetScreen: NSScreen?) {
-        let timestamp = String(format: "%.3f", CFAbsoluteTimeGetCurrent().truncatingRemainder(dividingBy: 100))
-
-        // Determine what changed
-        let resultsChanged = !results.elementsEqual(currentResults) { $0.element.frame == $1.element.frame && $0.element.title == $1.element.title }
-        let selectionChanged = selectedIndex != currentSelectedIndex
-        let shortcutIndexChanged = shortcutStartIndex != currentShortcutStartIndex
-
-        debugLog("[\(timestamp)] 🎯 HighlightCoordinator.update() - results: \(results.count), selectedIndex: \(selectedIndex)")
-        debugLog("[\(timestamp)]    Changes: results=\(resultsChanged), selection=\(selectionChanged), shortcutIndex=\(shortcutIndexChanged)")
-
+        debugLog("🔄 HighlightCoordinator.update() called: results.count=\(results.count), selectedIndex=\(selectedIndex)")
         if results.isEmpty {
-            // No results → hide everything
             hide()
             return
         }
 
-        if resultsChanged || shortcutIndexChanged || !isShowing {
-            // Full render needed: results changed, shortcuts changed, or first time showing
-            debugLog("[\(timestamp)]    → Full render (creating all layers)")
-            let highlights = createHighlights(results: results, selectedIndex: selectedIndex, shortcutStartIndex: shortcutStartIndex)
-            renderer.show(highlights: highlights, targetScreen: targetScreen)
-
-            // Update state
-            currentResults = results
-            currentSelectedIndex = selectedIndex
-            currentShortcutStartIndex = shortcutStartIndex
-            isShowing = true
-        } else if selectionChanged {
-            // Only selection changed → fast update
-            debugLog("[\(timestamp)]    → Selection only update (updating layer styles)")
-            renderer.updateSelectionStyle(selectedIndex: selectedIndex)
-            currentSelectedIndex = selectedIndex
-        } else {
-            debugLog("[\(timestamp)]    → No changes, skipping")
+        // Convert SearchResult to StateElement
+        let elements = results.map { result in
+            StateElement(
+                frame: result.element.frame,
+                title: result.element.title,
+                label: "" // Will be calculated by createHighlights
+            )
         }
+
+        // Store results BEFORE applyDiff (needed by createHighlights)
+        currentResults = results
+
+        // Dispatch Show action to state machine
+        let diff = stateMachine.dispatchShow(
+            elements: elements,
+            selectedIndex: selectedIndex,
+            shortcutStartIndex: shortcutStartIndex
+        )
+
+        // Apply the diff
+        applyDiff(diff, targetScreen: targetScreen)
+    }
+
+    /// Update selection without re-rendering elements
+    func updateSelection(selectedIndex: Int) {
+        debugLog("📍 HighlightCoordinator.updateSelection: selectedIndex=\(selectedIndex)")
+        let diff = stateMachine.dispatchSelectIndex(selectedIndex)
+        debugLog("   StateDiff returned: \(diff)")
+        applyDiff(diff, targetScreen: nil)
     }
 
     /// Create highlights from results
     private func createHighlights(results: [SearchResult], selectedIndex: Int, shortcutStartIndex: Int) -> [HighlightRenderer.Highlight] {
         var highlights: [HighlightRenderer.Highlight] = []
-
-        debugLog("🎨 createHighlights() - selectedIndex: \(selectedIndex), shortcutStartIndex: \(shortcutStartIndex), results: \(results.count)")
 
         for (index, result) in results.enumerated() {
             var title = result.element.title
@@ -89,10 +88,6 @@ class HighlightCoordinator {
             let style = HighlightRenderer.styleForSelection(isSelected: isSelected)
             let (red, green, blue, lineWidth, fillAlpha) = (style.red, style.green, style.blue, style.lineWidth, style.fillAlpha)
 
-            // TRACE: Log exactly what color is assigned to each element
-            let colorName = (red == 0.0 && green > 0.7) ? "GREEN" : "YELLOW"
-            debugLog("🎨   [\(index)] '\(truncatedTitle)' → isSelected=\(isSelected) → \(colorName) (RGB: \(red), \(green), \(blue)) (label: '\(label)')")
-
             highlights.append(HighlightRenderer.Highlight(
                 frame: result.element.frame,
                 red: red,
@@ -110,14 +105,34 @@ class HighlightCoordinator {
         return highlights
     }
 
+    /// Apply state diff from state machine
+    private func applyDiff(_ diff: StateDiff, targetScreen: NSScreen?) {
+        debugLog("📍 applyDiff called from: \(Thread.callStackSymbols[1])")
+        debugLog("📍 applyDiff: diff=\(diff)")
+        switch diff {
+        case .fullRender:
+            debugLog("   🔴 FULL RENDER triggered!")
+            let highlights = createHighlights(
+                results: currentResults,
+                selectedIndex: stateMachine.selectedIndex,
+                shortcutStartIndex: stateMachine.shortcutStartIndex
+            )
+            renderer.show(highlights: highlights, targetScreen: targetScreen)
+
+        case .updateSelection(let oldIndex, let newIndex):
+            debugLog("   → Calling renderer.updateSelectionStyle: old=\(oldIndex), new=\(newIndex)")
+            renderer.updateSelectionStyle(oldIndex: oldIndex, newIndex: newIndex)
+
+        case .hide:
+            renderer.hide()
+        }
+    }
+
     /// Hide highlights
     func hide() {
-        debugLog("🎨 HighlightCoordinator.hide() called")
-        renderer.hide()
+        let diff = stateMachine.dispatchHide()
+        applyDiff(diff, targetScreen: nil)
         currentResults = []
-        currentSelectedIndex = 0
-        isShowing = false
-        debugLog("   ✅ renderer.hide() completed")
     }
 
     /// Move cursor to element
@@ -127,6 +142,5 @@ class HighlightCoordinator {
             y: element.frame.origin.y + element.frame.height / 2
         )
         CGWarpMouseCursorPosition(centerPoint)
-        debugLog("🖱️ Cursor moved to: \(centerPoint)")
     }
 }

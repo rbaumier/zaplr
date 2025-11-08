@@ -227,20 +227,40 @@ class SpecialCaseHandlers {
         // Try multiple strategies to get the current URL
 
         // Strategy 1: Safari and Chrome - AXDocument attribute on focused window
-        if let focusedWindowValue = propertyExtractor.getAttribute(element: appElement, attribute: kAXFocusedWindowAttribute),
-           let focusedWindow = (focusedWindowValue as! AXUIElement) as AXUIElement?,
-           let document = propertyExtractor.getAttribute(element: focusedWindow, attribute: "AXDocument") as? String {
-            return document
+        debugLog("🌐 extractBrowserURL: Trying Strategy 1 (AXDocument on focused window)")
+        if let focusedWindowValue = propertyExtractor.getAttribute(element: appElement, attribute: kAXFocusedWindowAttribute) {
+            debugLog("   ✅ Got focused window")
+            if let focusedWindow = (focusedWindowValue as! AXUIElement) as AXUIElement? {
+                debugLog("   ✅ Cast to AXUIElement successful")
+                if let document = propertyExtractor.getAttribute(element: focusedWindow, attribute: "AXDocument") as? String, !document.isEmpty {
+                    debugLog("   ✅ Got AXDocument: \(document)")
+                    return document
+                } else {
+                    debugLog("   ❌ AXDocument attribute is empty or not found")
+                }
+            } else {
+                debugLog("   ❌ Cast to AXUIElement failed")
+            }
+        } else {
+            debugLog("   ❌ No focused window")
         }
 
         // Strategy 2: Try getting URL from address bar
+        debugLog("🌐 extractBrowserURL: Trying Strategy 2 (address bar)")
         if let windows = propertyExtractor.getAttribute(element: appElement, attribute: kAXWindowsAttribute) as? [AXUIElement],
            let firstWindow = windows.first {
+            debugLog("   ✅ Got first window, searching for URL...")
             if let url = findURLInWindow(firstWindow) {
+                debugLog("   ✅ Found URL in address bar: \(url)")
                 return url
+            } else {
+                debugLog("   ❌ No URL found in address bar")
             }
+        } else {
+            debugLog("   ❌ No windows found")
         }
 
+        debugLog("🌐 extractBrowserURL: All strategies failed, returning nil")
         return nil
     }
 

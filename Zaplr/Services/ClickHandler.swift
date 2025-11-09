@@ -29,27 +29,94 @@ class ClickHandler {
             return
         }
 
+        // Try to focus the element or its first focusable parent
+        if trySetFocusOnElement(axElement, elementTitle: element.title) {
+            return
+        }
+
+        // Element not focusable, try to find focusable parent
+        debugLog("   🔍 Element not focusable, searching for focusable parent...")
+        if let focusableParent = findFocusableParent(of: axElement) {
+            var parentTitle: String = "unknown"
+            if let titleValue = getAttribute(element: focusableParent, attribute: kAXTitleAttribute) as? String {
+                parentTitle = titleValue
+            } else if let roleValue = getAttribute(element: focusableParent, attribute: kAXRoleAttribute) as? String {
+                parentTitle = "[\(roleValue)]"
+            }
+
+            debugLog("   ✅ Found focusable parent: \(parentTitle)")
+            _ = trySetFocusOnElement(focusableParent, elementTitle: parentTitle)
+        } else {
+            debugLog("   ⚠️ No focusable parent found")
+        }
+    }
+
+    /// Try to set focus on a specific AXUIElement
+    /// Returns true if successful, false otherwise
+    private func trySetFocusOnElement(_ axElement: AXUIElement, elementTitle: String) -> Bool {
         // Strategy 1: Try setting AXFocused attribute to true
-        debugLog("   Trying to set kAXFocusedAttribute = true")
+        debugLog("   Trying to set kAXFocusedAttribute = true on '\(elementTitle)'")
         let result = AXUIElementSetAttributeValue(axElement, kAXFocusedAttribute as CFString, kCFBooleanTrue)
         if result == .success {
             debugLog("   ✅ Successfully set focus via kAXFocusedAttribute")
-            return
+            return true
         } else {
             debugLog("   ⚠️ kAXFocusedAttribute failed (\(result.rawValue)), trying alternative method")
         }
 
         // Strategy 2: Try AXFocus action (some apps use this instead)
-        debugLog("   Trying AXFocus action")
+        debugLog("   Trying AXFocus action on '\(elementTitle)'")
         let focusResult = AXUIElementPerformAction(axElement, "AXFocus" as CFString)
         if focusResult == .success {
             debugLog("   ✅ Successfully set focus via AXFocus action")
-            return
+            return true
         } else {
             debugLog("   ⚠️ AXFocus action failed (\(focusResult.rawValue))")
         }
 
-        debugLog("   ⚠️ Could not set focus on element (may not be focusable)")
+        return false
+    }
+
+    /// Find the first focusable parent in the hierarchy
+    /// Returns nil if no focusable parent found
+    private func findFocusableParent(of element: AXUIElement) -> AXUIElement? {
+        var current = element
+        var depth = 0
+        let maxDepth = 10  // Prevent infinite loops
+
+        while depth < maxDepth {
+            // Get parent
+            guard let parentValue = getAttribute(element: current, attribute: kAXParentAttribute),
+                  CFGetTypeID(parentValue) == AXUIElementGetTypeID() else {
+                debugLog("      No more parents at depth \(depth)")
+                return nil
+            }
+
+            let parent = parentValue as! AXUIElement
+            depth += 1
+
+            // Check if parent is focusable by testing if kAXFocusedAttribute is settable
+            var settable: DarwinBoolean = false
+            let settableResult = AXUIElementIsAttributeSettable(parent, kAXFocusedAttribute as CFString, &settable)
+
+            if settableResult == .success && settable.boolValue {
+                debugLog("      Parent at depth \(depth) is focusable (kAXFocusedAttribute is settable)")
+                return parent
+            }
+
+            debugLog("      Parent at depth \(depth) not focusable, continuing...")
+            current = parent
+        }
+
+        debugLog("      Reached max depth (\(maxDepth)) without finding focusable parent")
+        return nil
+    }
+
+    /// Get attribute value from AXUIElement
+    private func getAttribute(element: AXUIElement, attribute: String) -> AnyObject? {
+        var value: AnyObject?
+        let result = AXUIElementCopyAttributeValue(element, attribute as CFString, &value)
+        return result == .success ? value : nil
     }
 
     /// Click element with specified type

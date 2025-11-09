@@ -13,6 +13,45 @@ class ClickHandler {
         debugLog("🎯 ClickHandler: Updated elements list, count = \(elements.count)")
     }
 
+    /// Set keyboard focus on element using accessibility API
+    func setFocusOnElement(_ element: UIElement, targetApp: NSRunningApplication?) {
+        debugLog("⌨️ setFocusOnElement() called")
+        debugLog("   Element: '\(element.title)' role: \(element.role)")
+
+        // Activate target app FIRST so it can receive focus
+        if let targetApp = targetApp {
+            targetApp.activate(options: .activateIgnoringOtherApps)
+            debugLog("   ✅ Activated target app: \(targetApp.bundleIdentifier ?? "unknown")")
+        }
+
+        guard let axElement = element.axElement else {
+            debugLog("   ❌ Element has no axElement, cannot set focus")
+            return
+        }
+
+        // Strategy 1: Try setting AXFocused attribute to true
+        debugLog("   Trying to set kAXFocusedAttribute = true")
+        let result = AXUIElementSetAttributeValue(axElement, kAXFocusedAttribute as CFString, kCFBooleanTrue)
+        if result == .success {
+            debugLog("   ✅ Successfully set focus via kAXFocusedAttribute")
+            return
+        } else {
+            debugLog("   ⚠️ kAXFocusedAttribute failed (\(result.rawValue)), trying alternative method")
+        }
+
+        // Strategy 2: Try AXFocus action (some apps use this instead)
+        debugLog("   Trying AXFocus action")
+        let focusResult = AXUIElementPerformAction(axElement, "AXFocus" as CFString)
+        if focusResult == .success {
+            debugLog("   ✅ Successfully set focus via AXFocus action")
+            return
+        } else {
+            debugLog("   ⚠️ AXFocus action failed (\(focusResult.rawValue))")
+        }
+
+        debugLog("   ⚠️ Could not set focus on element (may not be focusable)")
+    }
+
     /// Click element with specified type
     func clickElement(_ element: UIElement, clickType: ClickType, targetApp: NSRunningApplication?) {
         debugLog("🖱️ clickElement() called")

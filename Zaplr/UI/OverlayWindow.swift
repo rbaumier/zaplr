@@ -373,6 +373,27 @@ class SearchInputWindowController: NSObject, ObservableObject {
         }
     }
 
+    /// Hide overlay and set keyboard focus on selected element
+    func hideAndFocusSelected() {
+        debugLog("🎯 hideAndFocusSelected() called")
+
+        // Check if we have a valid selected element
+        guard !results.isEmpty, selectedIndex >= 0, selectedIndex < results.count else {
+            debugLog("   ⚠️ No valid selected element, just hiding")
+            hide()
+            return
+        }
+
+        let selectedElement = results[selectedIndex].element
+        debugLog("   Selected element: '\(selectedElement.title)' (index: \(selectedIndex))")
+
+        // Try to set focus on the selected element before hiding
+        clickHandler?.setFocusOnElement(selectedElement, targetApp: currentTargetApp)
+
+        // Then hide the overlay
+        hide()
+    }
+
     func hide() {
 
         // Set accessibility value to indicate window is hidden

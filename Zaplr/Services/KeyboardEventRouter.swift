@@ -19,13 +19,13 @@ class KeyboardEventRouter {
             debugLog("⌨️ handleKeyEvent: keyCode=\(event.keyCode), cmd=true")
         }
 
-        // Escape key - always close overlay if visible
+        // Escape key - always close overlay if visible, and focus selected element
         if event.keyCode == 53 {
             if overlay.isVisible {
                 if TestingEnvironment.shared.isTestMode {
                     ActionLogger.shared.log("key_pressed", context: ["key": "escape"])
                 }
-                overlay.hide()
+                overlay.hideAndFocusSelected()
                 return nil
             }
             return event

@@ -554,3 +554,5 @@ pub extern "C" fn zaplr_label_positions_free(positions: *mut LabelPositionC, cou
         ffi_safety::free_vec(positions, count);
     }
 }
+
+pub mod search_context;

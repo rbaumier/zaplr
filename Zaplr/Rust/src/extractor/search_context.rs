@@ -55,6 +55,76 @@ impl SearchContext {
         // Weighted combination
         0.5 * pixel_score + 0.3 * tree_score + 0.2 * container_score
     }
+
+    /// Perform contextual search with parent-child relationships
+    pub fn search_contextual(
+        &self,
+        query: &str,
+        candidates: &[&str],
+        rects: &[Rect],
+        parent_focused_index: usize,
+    ) -> Vec<(usize, f64)> {
+        let segments = self.parse_query(query);
+
+        if segments.len() == 1 {
+            // Normal search - use fuzzy matcher directly
+            return self.fuzzy_match_simple(segments[0], candidates);
+        }
+
+        // Contextual search
+        let parent_query = segments[0];
+        let child_query = segments[1];
+
+        // First find parent matches
+        let parent_matches = self.fuzzy_match_simple(parent_query, candidates);
+        if parent_matches.is_empty() {
+            return Vec::new();
+        }
+
+        // Get the focused parent element
+        let parent_idx = if parent_focused_index < parent_matches.len() {
+            parent_matches[parent_focused_index].0
+        } else {
+            parent_matches[0].0
+        };
+
+        let parent_rect = &rects[parent_idx];
+
+        // Find child matches with proximity scoring
+        let child_matches = self.fuzzy_match_simple(child_query, candidates);
+        let mut results: Vec<(usize, f64)> = child_matches
+            .into_iter()
+            .filter(|(idx, _)| *idx != parent_idx) // Don't match parent itself
+            .map(|(idx, text_score)| {
+                let child_rect = &rects[idx];
+                let proximity_score = Self::calculate_proximity_score(
+                    child_rect,
+                    parent_rect,
+                    1, // Simplified: assume tree distance of 1
+                );
+
+                // Combine text score and proximity
+                let combined_score = 0.4 * text_score + 0.6 * proximity_score;
+                (idx, combined_score)
+            })
+            .collect();
+
+        // Sort by combined score (descending)
+        results.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap());
+        results
+    }
+
+    /// Simple fuzzy matching wrapper (returns normalized scores 0-1)
+    fn fuzzy_match_simple(&self, query: &str, candidates: &[&str]) -> Vec<(usize, f64)> {
+        candidates
+            .iter()
+            .enumerate()
+            .filter(|(_, candidate)| {
+                candidate.to_lowercase().contains(&query.to_lowercase())
+            })
+            .map(|(idx, _)| (idx, 1.0))
+            .collect()
+    }
 }
 
 #[cfg(test)]
@@ -92,5 +162,24 @@ mod tests {
         let rect2 = Rect { x: 10.0, y: 0.0, width: 10.0, height: 10.0 };
         let score = SearchContext::calculate_proximity_score(&rect1, &rect2, 1);
         assert!(score > 0.5); // Should be high score for adjacent elements
+    }
+
+    #[test]
+    fn test_contextual_search() {
+        let ctx = SearchContext::new();
+
+        // Mock candidates
+        let candidates = vec!["zombies article", "comments", "other comments"];
+        let rects = vec![
+            Rect { x: 0.0, y: 0.0, width: 100.0, height: 20.0 },    // zombies
+            Rect { x: 10.0, y: 30.0, width: 80.0, height: 20.0 },   // comments (close)
+            Rect { x: 500.0, y: 500.0, width: 80.0, height: 20.0 }, // other comments (far)
+        ];
+
+        let results = ctx.search_contextual("zombies comments", &candidates, &rects, 0);
+
+        // Should return comments sorted by proximity to zombies
+        assert_eq!(results.len(), 2); // Both comments match
+        assert_eq!(results[0].0, 1); // Index 1 (closer comments) should be first
     }
 }

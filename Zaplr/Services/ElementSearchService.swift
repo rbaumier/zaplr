@@ -2,6 +2,33 @@ import Foundation
 import AppKit
 import Combine
 
+// FFI types for contextual search
+struct ContextRect {
+    var x: Double
+    var y: Double
+    var width: Double
+    var height: Double
+}
+
+struct ContextMatchResult {
+    var candidate_index: UInt32
+    var score: Int32
+}
+
+// FFI function declaration
+@_silgen_name("search_with_context")
+func search_with_context(
+    _ query: UnsafePointer<CChar>?,
+    _ candidates: UnsafePointer<UnsafePointer<CChar>?>?,
+    _ candidates_len: Int,
+    _ rects: UnsafePointer<ContextRect>?,
+    _ rects_len: Int,
+    _ focused_indices: UnsafePointer<Int>?,
+    _ focused_indices_len: Int,
+    _ results_out: UnsafeMutablePointer<ContextMatchResult>?,
+    _ results_capacity: Int
+) -> Int
+
 /// Service responsible for element extraction and fuzzy matching
 class ElementSearchService {
     private let coordinator: ExtractionCoordinator
@@ -72,15 +99,27 @@ class ElementSearchService {
         return result
     }
 
-    /// Search elements with fuzzy matching
-    func search(query: String, limit: Int = 9) -> [SearchResult] {
+    /// Search elements with fuzzy matching (with contextual support)
+    func search(query: String, limit: Int = 9, focusedIndex: Int = 0) -> [SearchResult] {
         if query.isEmpty {
             // Return all elements
             return allElements.map { element in
                 SearchResult(element: element, score: 100, matchedIndices: [])
             }
+        } else if query.contains(" ") {
+            // Contextual search using Rust
+            let matchedElements = searchContextual(
+                query: query,
+                elements: allElements,
+                focusedIndices: [focusedIndex]
+            )
+
+            // Convert to SearchResult
+            return matchedElements.prefix(limit).map { element in
+                SearchResult(element: element, score: 100, matchedIndices: [])
+            }
         } else {
-            // Fuzzy matching with tiebreaker (done in Rust)
+            // Normal fuzzy matching with tiebreaker (done in Rust)
             // Use title only (not searchableText) so elements with same title get same score
             let candidates = allElements.map { $0.title }
             let rects = allElements.map { $0.frame }
@@ -97,6 +136,73 @@ class ElementSearchService {
                 return nil
             }
         }
+    }
+
+    /// Perform contextual search using Rust FFI
+    private func searchContextual(
+        query: String,
+        elements: [UIElement],
+        focusedIndices: [Int]
+    ) -> [UIElement] {
+        // Convert strings to C strings
+        guard let queryCString = query.cString(using: .utf8) else {
+            return []
+        }
+
+        // Build array of C strings for candidates
+        let candidateCStrings: [[CChar]] = elements.map { element in
+            element.title.cString(using: .utf8) ?? []
+        }
+
+        // Convert rects
+        let rects = elements.map { element in
+            ContextRect(
+                x: element.frame.origin.x,
+                y: element.frame.origin.y,
+                width: element.frame.size.width,
+                height: element.frame.size.height
+            )
+        }
+
+        // Prepare results buffer
+        var results = Array(repeating: ContextMatchResult(candidate_index: 0, score: 0), count: elements.count)
+
+        // Call Rust FFI
+        let matchCount = results.withUnsafeMutableBufferPointer { resultsBuffer in
+            queryCString.withUnsafeBufferPointer { queryPtr in
+                // Create array of pointers to C strings
+                var candidatePtrs: [UnsafePointer<CChar>?] = candidateCStrings.map { cstring in
+                    cstring.withUnsafeBufferPointer { $0.baseAddress }
+                }
+
+                return candidatePtrs.withUnsafeMutableBufferPointer { ptrsBuffer in
+                    rects.withUnsafeBufferPointer { rectsPtr in
+                        focusedIndices.withUnsafeBufferPointer { indicesPtr in
+                            search_with_context(
+                                queryPtr.baseAddress,
+                                UnsafePointer(ptrsBuffer.baseAddress),
+                                candidateCStrings.count,
+                                rectsPtr.baseAddress,
+                                rects.count,
+                                indicesPtr.baseAddress,
+                                focusedIndices.count,
+                                resultsBuffer.baseAddress,
+                                resultsBuffer.count
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Convert results back to UIElements
+        let matchedElements = (0..<matchCount).compactMap { i -> UIElement? in
+            let index = Int(results[i].candidate_index)
+            guard index < elements.count else { return nil }
+            return elements[index]
+        }
+
+        return matchedElements
     }
 
     /// Switch to filter mode using cache if available

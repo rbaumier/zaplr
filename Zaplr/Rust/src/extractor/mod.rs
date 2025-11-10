@@ -56,7 +56,7 @@ mod ax_objc;
 mod errors;
 mod extractor;
 mod ffi_safety;
-mod fuzzy_matcher;
+pub mod fuzzy_matcher;
 pub mod label_placement;
 
 use extractor::{extract_elements, print_metrics};

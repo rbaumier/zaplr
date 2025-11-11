@@ -119,6 +119,74 @@ class ClickHandler {
         return result == .success ? value : nil
     }
 
+    /// Select all text in a static text element
+    private func selectAllText(element: UIElement) {
+        debugLog("📝 selectAllText() called")
+
+        guard let axElement = element.axElement else {
+            debugLog("   ❌ Element has no axElement, cannot select text")
+            return
+        }
+
+        // Try AX API first for selecting text
+        // Check if element supports text selection
+        var settable: DarwinBoolean = false
+        let settableResult = AXUIElementIsAttributeSettable(axElement, kAXSelectedTextAttribute as CFString, &settable)
+
+        if settableResult == .success && settable.boolValue {
+            // Element supports text selection, select all text
+            let fullText = element.title as CFTypeRef
+            let result = AXUIElementSetAttributeValue(axElement, kAXSelectedTextAttribute as CFString, fullText)
+            if result == .success {
+                debugLog("   ✅ Successfully selected text via AXSelectedTextAttribute")
+                return
+            } else {
+                debugLog("   ⚠️ AXSelectedTextAttribute failed (\(result.rawValue)), trying alternative method")
+            }
+        }
+
+        // Fallback: Click to focus then Cmd+A
+        debugLog("   Falling back to Cmd+A method")
+
+        // Click on the text to focus it
+        let clickPoint = CGPoint(
+            x: element.frame.midX,
+            y: element.frame.midY
+        )
+
+        // Triple-click to select all text (standard macOS behavior)
+        let source = CGEventSource(stateID: .hidSystemState)
+
+        // First click
+        var event = CGEvent(mouseEventSource: source, mouseType: .leftMouseDown, mouseCursorPosition: clickPoint, mouseButton: .left)
+        event?.setIntegerValueField(.mouseEventClickState, value: 1)
+        event?.post(tap: .cghidEventTap)
+        event?.type = .leftMouseUp
+        event?.post(tap: .cghidEventTap)
+
+        // Small delay
+        usleep(10000) // 10ms
+
+        // Second click
+        event = CGEvent(mouseEventSource: source, mouseType: .leftMouseDown, mouseCursorPosition: clickPoint, mouseButton: .left)
+        event?.setIntegerValueField(.mouseEventClickState, value: 2)
+        event?.post(tap: .cghidEventTap)
+        event?.type = .leftMouseUp
+        event?.post(tap: .cghidEventTap)
+
+        // Small delay
+        usleep(10000) // 10ms
+
+        // Third click (selects all text)
+        event = CGEvent(mouseEventSource: source, mouseType: .leftMouseDown, mouseCursorPosition: clickPoint, mouseButton: .left)
+        event?.setIntegerValueField(.mouseEventClickState, value: 3)
+        event?.post(tap: .cghidEventTap)
+        event?.type = .leftMouseUp
+        event?.post(tap: .cghidEventTap)
+
+        debugLog("   ✅ Triple-click sent to select text")
+    }
+
     /// Click element with specified type
     func clickElement(_ element: UIElement, clickType: ClickType, targetApp: NSRunningApplication?) {
         debugLog("🖱️ clickElement() called")
@@ -129,6 +197,13 @@ class ClickHandler {
         if let targetApp = targetApp {
             targetApp.activate(options: .activateIgnoringOtherApps)
             debugLog("   ✅ Activated target app: \(targetApp.bundleIdentifier ?? "unknown")")
+        }
+
+        // Special handling for static text: select all text instead of clicking
+        if element.isStaticText && clickType == .normal {
+            debugLog("   📝 Element is static text, selecting all text")
+            selectAllText(element: element)
+            return
         }
 
         // Try AXPress for elements that have axElement (Swift-extracted elements)

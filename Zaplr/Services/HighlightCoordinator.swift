@@ -76,8 +76,11 @@ class HighlightCoordinator {
             let truncatedTitle = title.count > 10 ? String(title.prefix(10)) : title
 
             // Keyboard shortcuts (⌘1 to ⌘5) start from shortcutStartIndex
-            let label: String
-            if index >= shortcutStartIndex && index < shortcutStartIndex + 5 {
+            // Don't show labels for static text elements - the text itself is visible
+            let label: String?
+            if result.element.isStaticText {
+                label = nil  // No label for static text
+            } else if index >= shortcutStartIndex && index < shortcutStartIndex + 5 {
                 let shortcutNumber = index - shortcutStartIndex + 1
                 let shortcut = "⌘\(shortcutNumber)"
                 label = "\(truncatedTitle) \(shortcut)"
@@ -85,7 +88,7 @@ class HighlightCoordinator {
                 label = truncatedTitle
             }
 
-            let style = HighlightRenderer.styleForSelection(isSelected: isSelected)
+            let style = HighlightRenderer.styleForSelection(isSelected: isSelected, isStaticText: result.element.isStaticText)
             let (red, green, blue, lineWidth, fillAlpha) = (style.red, style.green, style.blue, style.lineWidth, style.fillAlpha)
 
             highlights.append(HighlightRenderer.Highlight(
@@ -98,7 +101,8 @@ class HighlightCoordinator {
                 connectionStart: .zero,
                 connectionEnd: .zero,
                 label: label,
-                fillAlpha: fillAlpha
+                fillAlpha: fillAlpha,
+                isStaticText: result.element.isStaticText
             ))
         }
 

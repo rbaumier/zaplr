@@ -122,6 +122,11 @@ struct UIElement {
         "\(title) \(role)"
     }
 
+    /// Returns true if this element is static text
+    var isStaticText: Bool {
+        return role == AXRole.staticText.rawValue
+    }
+
     // MARK: - Type-safe role checking
 
     /// Check if this element has the specified role

@@ -308,6 +308,7 @@ class SpecialCaseHandlers {
             "AXGraphicSearchKey",
             "AXLinkSearchKey",
             "AXRadioGroupSearchKey",
+            "AXStaticTextSearchKey",  // Include static text for web pages
             "AXTextFieldSearchKey"
         ]
 

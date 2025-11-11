@@ -36,11 +36,13 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
     private var dirtyHighlightIndices: Set<Int> = []
 
     // Centralized style logic - single source of truth
-    static func styleForSelection(isSelected: Bool) -> (red: CGFloat, green: CGFloat, blue: CGFloat, lineWidth: CGFloat, fillAlpha: CGFloat) {
+    static func styleForSelection(isSelected: Bool, isStaticText: Bool = false) -> (red: CGFloat, green: CGFloat, blue: CGFloat, lineWidth: CGFloat, fillAlpha: CGFloat) {
         if isSelected {
             return (0.0, 0.788, 0.318, 3.0, 0.5)  // Green
+        } else if isStaticText {
+            return (0.0, 0.478, 1.0, 2.0, 0.0)  // Blue for static text
         } else {
-            return (0.941, 0.694, 0.0, 2.0, 0.0)  // Yellow
+            return (0.941, 0.694, 0.0, 2.0, 0.0)  // Yellow for interactive elements
         }
     }
 
@@ -76,6 +78,7 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         let connectionEnd: CGPoint
         let label: String?  // Keyboard shortcut label (e.g., "⌘1")
         var fillAlpha: CGFloat  // Background fill alpha (0.0 = no fill, >0.0 = semi-transparent fill)
+        let isStaticText: Bool  // True if element is static text
     }
 
     override init() {
@@ -441,7 +444,8 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
             guard index < highlights.count else { continue }
 
             let isSelected = index == newIndex
-            let style = HighlightRenderer.styleForSelection(isSelected: isSelected)
+            let isStaticText = highlights[index].isStaticText
+            let style = HighlightRenderer.styleForSelection(isSelected: isSelected, isStaticText: isStaticText)
 
             highlights[index].red = style.red
             highlights[index].green = style.green

@@ -411,9 +411,15 @@ class AccessibilityExtractor {
         // Deduplicate elements with same title AND frame
         // Multiple AX elements can point to the same visual element
         let dedupeStart = CFAbsoluteTimeGetCurrent()
-        let elements = deduplicateElements(rawElements)
+        let dedupedElements = deduplicateElements(rawElements)
         let dedupeTime = (CFAbsoluteTimeGetCurrent() - dedupeStart) * 1000
         debugLog("⏱️ Deduplication: \(String(format: "%.1f", dedupeTime))ms")
+
+        // Merge consecutive static text elements
+        let mergeStart = CFAbsoluteTimeGetCurrent()
+        let elements = mergeConsecutiveTexts(dedupedElements)
+        let mergeTime = (CFAbsoluteTimeGetCurrent() - mergeStart) * 1000
+        debugLog("⏱️ Text merging: \(String(format: "%.1f", mergeTime))ms (\(dedupedElements.count) -> \(elements.count) elements)")
 
         // Debug: log what was extracted
         let countLogMessage = "[\(DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium))] 📊 Extracted \(rawElements.count) raw elements -> \(elements.count) after deduplication\n"
@@ -466,6 +472,84 @@ class AccessibilityExtractor {
 
     private func deduplicateElements(_ elements: [UIElement]) -> [UIElement] {
         return deduplicator.deduplicate(elements)
+    }
+
+    /// Merge consecutive static text elements that are visually adjacent
+    private func mergeConsecutiveTexts(_ elements: [UIElement]) -> [UIElement] {
+        var merged: [UIElement] = []
+        var currentTextGroup: [UIElement] = []
+
+        for element in elements {
+            if element.isStaticText {
+                // Check if this text is adjacent to previous text
+                if let lastText = currentTextGroup.last {
+                    let verticalDistance = abs(element.frame.minY - lastText.frame.maxY)
+                    let horizontalAlignment = abs(element.frame.minX - lastText.frame.minX)
+
+                    // Texts are considered adjacent if they're vertically close (<5px) and horizontally aligned (<10px)
+                    if verticalDistance < 5 && horizontalAlignment < 10 {
+                        currentTextGroup.append(element)
+                    } else {
+                        // Not adjacent, flush current group
+                        if !currentTextGroup.isEmpty {
+                            merged.append(createMergedTextElement(from: currentTextGroup))
+                            currentTextGroup = []
+                        }
+                        currentTextGroup = [element]
+                    }
+                } else {
+                    currentTextGroup = [element]
+                }
+            } else {
+                // Non-text element, flush any pending text group
+                if !currentTextGroup.isEmpty {
+                    merged.append(createMergedTextElement(from: currentTextGroup))
+                    currentTextGroup = []
+                }
+                merged.append(element)
+            }
+        }
+
+        // Flush final group
+        if !currentTextGroup.isEmpty {
+            merged.append(createMergedTextElement(from: currentTextGroup))
+        }
+
+        return merged
+    }
+
+    /// Create a single merged text element from a group of consecutive text elements
+    private func createMergedTextElement(from texts: [UIElement]) -> UIElement {
+        if texts.count == 1 {
+            return texts[0]
+        }
+
+        // Combine frames using union
+        let combinedFrame = texts.reduce(texts[0].frame) { result, text in
+            result.union(text.frame)
+        }
+
+        // Combine titles with space separator
+        let combinedTitle = texts.map { $0.title }.joined(separator: " ")
+
+        // Create merged element using first element as base
+        // Keep the first element's AXUIElement if available (for Swift-extracted elements)
+        if let firstAXElement = texts[0].axElement {
+            return UIElement(
+                title: combinedTitle,
+                role: AXRole.staticText.rawValue,
+                frame: combinedFrame,
+                axElement: firstAXElement,
+                isFromMainContent: texts[0].isFromMainContent
+            )
+        } else {
+            return UIElement(
+                title: combinedTitle,
+                role: AXRole.staticText.rawValue,
+                frame: combinedFrame,
+                isFromMainContent: texts[0].isFromMainContent
+            )
+        }
     }
 
     /// Build filter context from app, URL, and optional window title

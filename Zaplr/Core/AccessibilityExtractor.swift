@@ -3,6 +3,16 @@ import ApplicationServices
 import Combine
 import AppKit
 
+// MARK: - Configuration Constants
+
+/// Configuration for text merging behavior
+struct TextMergingConfig {
+    /// Maximum vertical gap between text elements to consider them adjacent (in pixels)
+    static let maxVerticalGap: CGFloat = 5.0
+    /// Maximum horizontal offset between text elements to consider them aligned (in pixels)
+    static let maxHorizontalOffset: CGFloat = 10.0
+}
+
 // MARK: - Extraction Coordinator
 
 /// Progress events emitted during extraction
@@ -475,6 +485,12 @@ class AccessibilityExtractor {
     }
 
     /// Merge consecutive static text elements that are visually adjacent
+    ///
+    /// This improves UX by treating paragraphs as single selectable elements rather than
+    /// requiring separate selection of each line.
+    ///
+    /// - Parameter elements: Array of UIElements in extraction order
+    /// - Returns: Array with adjacent text elements merged into compound elements
     private func mergeConsecutiveTexts(_ elements: [UIElement]) -> [UIElement] {
         var merged: [UIElement] = []
         var currentTextGroup: [UIElement] = []
@@ -486,8 +502,9 @@ class AccessibilityExtractor {
                     let verticalDistance = abs(element.frame.minY - lastText.frame.maxY)
                     let horizontalAlignment = abs(element.frame.minX - lastText.frame.minX)
 
-                    // Texts are considered adjacent if they're vertically close (<5px) and horizontally aligned (<10px)
-                    if verticalDistance < 5 && horizontalAlignment < 10 {
+                    // Texts are considered adjacent based on configured thresholds
+                    if verticalDistance < TextMergingConfig.maxVerticalGap &&
+                       horizontalAlignment < TextMergingConfig.maxHorizontalOffset {
                         currentTextGroup.append(element)
                     } else {
                         // Not adjacent, flush current group

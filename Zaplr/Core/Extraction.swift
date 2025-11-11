@@ -106,11 +106,15 @@ class ElementPropertyExtractor {
         var rectSize = CGSize.zero
 
         if let position = getAttribute(element: axElement, attribute: kAXPositionAttribute) {
-            AXValueGetValue(position as! AXValue, .cgPoint, &point)
+            if CFGetTypeID(position as CFTypeRef) == AXValueGetTypeID() {
+                AXValueGetValue(position as! AXValue, .cgPoint, &point)
+            }
         }
 
         if let size = getAttribute(element: axElement, attribute: kAXSizeAttribute) {
-            AXValueGetValue(size as! AXValue, .cgSize, &rectSize)
+            if CFGetTypeID(size as CFTypeRef) == AXValueGetTypeID() {
+                AXValueGetValue(size as! AXValue, .cgSize, &rectSize)
+            }
         }
 
         let frame = CGRect(origin: point, size: rectSize)
@@ -302,14 +306,14 @@ class SpecialCaseHandlers {
         ]
 
         let searchKeys = [
-            "AXButtonSearchKey",
-            "AXCheckBoxSearchKey",
-            "AXControlSearchKey",
-            "AXGraphicSearchKey",
-            "AXLinkSearchKey",
-            "AXRadioGroupSearchKey",
-            "AXStaticTextSearchKey",  // Include static text for web pages
-            "AXTextFieldSearchKey"
+            AXAttribute.buttonSearchKey.rawValue,
+            AXAttribute.checkBoxSearchKey.rawValue,
+            AXAttribute.controlSearchKey.rawValue,
+            AXAttribute.graphicSearchKey.rawValue,
+            AXAttribute.linkSearchKey.rawValue,
+            AXAttribute.radioGroupSearchKey.rawValue,
+            AXAttribute.staticTextSearchKey.rawValue,  // Include static text for web pages
+            AXAttribute.textFieldSearchKey.rawValue
         ]
 
         var elements: [UIElement] = []
@@ -693,11 +697,15 @@ class ElementTreeTraversal {
         var rectSize = CGSize.zero
 
         if let position = attrs[kAXPositionAttribute] {
-            AXValueGetValue(position as! AXValue, .cgPoint, &point)
+            if CFGetTypeID(position as CFTypeRef) == AXValueGetTypeID() {
+                AXValueGetValue(position as! AXValue, .cgPoint, &point)
+            }
         }
 
         if let size = attrs[kAXSizeAttribute] {
-            AXValueGetValue(size as! AXValue, .cgSize, &rectSize)
+            if CFGetTypeID(size as CFTypeRef) == AXValueGetTypeID() {
+                AXValueGetValue(size as! AXValue, .cgSize, &rectSize)
+            }
         }
 
         let frame = CGRect(origin: point, size: rectSize)

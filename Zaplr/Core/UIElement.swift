@@ -90,6 +90,7 @@ enum AXAttribute: String {
     case graphicSearchKey = "AXGraphicSearchKey"
     case radioGroupSearchKey = "AXRadioGroupSearchKey"
     case controlSearchKey = "AXControlSearchKey"
+    case staticTextSearchKey = "AXStaticTextSearchKey"
 }
 
 // MARK: - Element Source

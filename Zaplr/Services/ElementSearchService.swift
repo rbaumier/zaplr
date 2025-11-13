@@ -205,6 +205,38 @@ class ElementSearchService {
         return matchedElements
     }
 
+    /// Log all elements to JSON for offline analysis
+    private func logElementsToJSON(query: String, elements: [UIElement], focusedIndices: [Int]) {
+        let logData: [String: Any] = [
+            "query": query,
+            "focusedIndices": focusedIndices,
+            "timestamp": Date().timeIntervalSince1970,
+            "elements": elements.enumerated().map { (index, element) in
+                [
+                    "index": index,
+                    "title": element.title,
+                    "role": element.role,
+                    "frame": [
+                        "x": element.frame.origin.x,
+                        "y": element.frame.origin.y,
+                        "width": element.frame.width,
+                        "height": element.frame.height
+                    ],
+                    "isFromMainContent": element.isFromMainContent
+                ]
+            }
+        ]
+
+        do {
+            let jsonData = try JSONSerialization.data(withJSONObject: logData, options: [.prettyPrinted, .sortedKeys])
+            let logPath = "/tmp/zaplr-elements-\(Int(Date().timeIntervalSince1970)).json"
+            try jsonData.write(to: URL(fileURLWithPath: logPath))
+            debugLog("📝 Logged \(elements.count) elements to \(logPath)")
+        } catch {
+            debugLog("❌ Failed to log elements: \(error)")
+        }
+    }
+
     /// Switch to filter mode using cache if available
     /// Returns true if cache hit (instant), false if extraction needed
     func switchToFilterMode(_ mode: FilterMode) -> Bool {

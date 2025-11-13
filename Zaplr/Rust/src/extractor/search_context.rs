@@ -81,36 +81,67 @@ impl SearchContext {
             return Vec::new();
         }
 
-        // Get the focused parent element
-        let parent_idx = if parent_focused_index < parent_matches.len() {
-            parent_matches[parent_focused_index].0
-        } else {
-            parent_matches[0].0
-        };
-
-        let parent_rect = &rects[parent_idx];
-
         // Find child matches with proximity scoring
         let child_matches = self.fuzzy_match_simple(child_query, candidates);
+
+        // NEW ALGORITHM: For each child, find the BEST parent (closest one)
+        // CRITICAL: Child must come AFTER parent in DOM order (child_idx > parent_idx)
         let mut results: Vec<(usize, f64)> = child_matches
             .into_iter()
-            .filter(|(idx, _)| *idx != parent_idx) // Don't match parent itself
-            .map(|(idx, text_score)| {
-                let child_rect = &rects[idx];
-                let proximity_score = Self::calculate_proximity_score(
-                    child_rect,
-                    parent_rect,
-                    1, // Simplified: assume tree distance of 1
-                );
+            .filter_map(|(child_idx, text_score)| {
+                let child_rect = &rects[child_idx];
 
-                // Combine text score and proximity
-                let combined_score = 0.4 * text_score + 0.6 * proximity_score;
-                (idx, combined_score)
+                // Find best parent for this child
+                let mut best_parent_score = 0.0;
+                let mut best_parent_idx = None;
+                let mut best_parent_dist = f64::MAX;
+
+                for &(parent_idx, _) in &parent_matches {
+                    // CRITICAL FIX: Child must be AFTER parent in DOM
+                    // On HN, article title comes before "N comments" link
+                    // idx=486 "2 comments" cannot be child of idx=490 "Helm 4.0"
+                    if child_idx <= parent_idx {
+                        continue;
+                    }
+
+                    let parent_rect = &rects[parent_idx];
+
+                    // CRITICAL FIX 2: In vertical lists, Y-distance matters more than X-distance
+                    // Only consider children within 50px below the parent's top edge
+                    // Example: Helm at y=1158, correct comments at y=1181 (23px), wrong at y=1225 (67px)
+                    let y_distance = child_rect.y - parent_rect.y;
+                    if y_distance < 0.0 || y_distance > 50.0 {
+                        continue;
+                    }
+
+                    let pixel_dist = Self::euclidean_distance(child_rect, parent_rect);
+                    let proximity_score = Self::calculate_proximity_score(
+                        child_rect,
+                        parent_rect,
+                        1, // Simplified: assume tree distance of 1
+                    );
+
+                    // Track best parent for this child
+                    if proximity_score > best_parent_score {
+                        best_parent_score = proximity_score;
+                        best_parent_idx = Some(parent_idx);
+                        best_parent_dist = pixel_dist;
+                    }
+                }
+
+                // If no valid parent found, skip this child
+                let parent_idx = best_parent_idx?;
+
+                // Combine text score and proximity to best parent
+                let combined_score = 0.4 * text_score + 0.6 * best_parent_score;
+
+                Some((child_idx, combined_score))
             })
             .collect();
 
         // Sort by combined score (descending)
         results.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap());
+
         results
     }
 
@@ -172,14 +203,69 @@ mod tests {
         let candidates = vec!["zombies article", "comments", "other comments"];
         let rects = vec![
             Rect { x: 0.0, y: 0.0, width: 100.0, height: 20.0 },    // zombies
-            Rect { x: 10.0, y: 30.0, width: 80.0, height: 20.0 },   // comments (close)
-            Rect { x: 500.0, y: 500.0, width: 80.0, height: 20.0 }, // other comments (far)
+            Rect { x: 10.0, y: 30.0, width: 80.0, height: 20.0 },   // comments (within 50px Y-range)
+            Rect { x: 500.0, y: 500.0, width: 80.0, height: 20.0 }, // other comments (beyond 50px Y-range, filtered out)
         ];
 
         let results = ctx.search_contextual("zombies comments", &candidates, &rects, 0);
 
-        // Should return comments sorted by proximity to zombies
-        assert_eq!(results.len(), 2); // Both comments match
+        // Should return only comments within Y-range (50px)
+        assert_eq!(results.len(), 1); // Only idx=1 is within 50px range
         assert_eq!(results[0].0, 1); // Index 1 (closer comments) should be first
+    }
+
+    #[test]
+    fn test_contextual_search_dom_order() {
+        // REAL BUG from HackerNews: idx=486 "2 comments" selected for idx=490 "Helm 4.0"
+        // Child index MUST be > parent index (DOM order: parent comes first)
+        let ctx = SearchContext::new();
+
+        let candidates = vec![
+            "Other Article",         // idx 0
+            "50 comments",          // idx 1 - Comments for idx 0 (WRONG if matched to idx 2)
+            "Helm 4.0",             // idx 2 - Target parent
+            "2 comments",           // idx 3 - CORRECT comments for idx 2
+        ];
+
+        let rects = vec![
+            Rect { x: 0.0, y: 0.0, width: 200.0, height: 30.0 },    // Other Article
+            Rect { x: 10.0, y: 35.0, width: 100.0, height: 20.0 },  // its comments (close to idx 2!)
+            Rect { x: 0.0, y: 50.0, width: 200.0, height: 30.0 },   // Helm 4.0
+            Rect { x: 10.0, y: 85.0, width: 100.0, height: 20.0 },  // its comments
+        ];
+
+        let results = ctx.search_contextual("Helm comment", &candidates, &rects, 0);
+
+        // MUST return idx 3 (comes AFTER parent idx 2 in DOM)
+        // MUST NOT return idx 1 (comes BEFORE parent idx 2)
+        assert_eq!(results.len(), 1, "Only one comment should match (idx 3)");
+        assert_eq!(results[0].0, 3, "Must select 'comments' at idx 3 (AFTER parent in DOM)");
+    }
+
+    #[test]
+    fn test_contextual_search_y_range() {
+        // REAL BUG from HackerNews: idx=526 "573 comments" (67px away) selected over idx=506 "94 comments" (23px away)
+        // because Euclidean distance favored smaller horizontal gap over vertical proximity
+        // Y-range constraint: only children within 50px below parent
+        let ctx = SearchContext::new();
+
+        let candidates = vec![
+            "Helm 4.0",             // idx 0 - Parent at y=0
+            "94 comments",          // idx 1 - Correct child at y=23 (WITHIN 50px range)
+            "573 comments",         // idx 2 - Wrong child at y=67 (BEYOND 50px range)
+        ];
+
+        let rects = vec![
+            Rect { x: 0.0, y: 0.0, width: 100.0, height: 21.0 },        // Helm 4.0
+            Rect { x: 280.0, y: 23.0, width: 80.0, height: 14.0 },      // 94 comments (far horizontally, close vertically)
+            Rect { x: 270.0, y: 67.0, width: 87.0, height: 14.0 },      // 573 comments (closer horizontally, far vertically)
+        ];
+
+        let results = ctx.search_contextual("Helm comment", &candidates, &rects, 0);
+
+        // MUST return idx 1 (within 50px Y-range)
+        // MUST NOT return idx 2 (beyond 50px Y-range)
+        assert_eq!(results.len(), 1, "Only one comment within Y-range should match");
+        assert_eq!(results[0].0, 1, "Must select idx 1 (within 50px Y-range), not idx 2 (beyond range)");
     }
 }

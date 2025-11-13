@@ -467,7 +467,19 @@ class SearchInputWindowController: NSObject, ObservableObject {
         }
 
         debugLog("    → Searching with query='\(searchQuery)', limit=50")
-        results = searchService.search(query: searchQuery, limit: 50)
+
+        // For contextual search (queries with space), pass the currently focused element's index
+        var focusedElementIndex = 0
+        if !results.isEmpty && selectedIndex < results.count {
+            let focusedElement = results[selectedIndex].element
+            // Find this element in allElements by comparing frame and title
+            focusedElementIndex = searchService.allElements.firstIndex(where: {
+                $0.title == focusedElement.title && $0.frame == focusedElement.frame
+            }) ?? 0
+            debugLog("    → Focused element: '\(focusedElement.title)' at index \(focusedElementIndex)")
+        }
+
+        results = searchService.search(query: searchQuery, limit: 50, focusedIndex: focusedElementIndex)
 
         let initialSelectedIndex = computeInitialSelection()
         debugLog("    → initialSelectedIndex=\(initialSelectedIndex), results.count=\(results.count)")

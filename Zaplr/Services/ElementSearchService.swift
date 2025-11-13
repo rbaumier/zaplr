@@ -144,6 +144,9 @@ class ElementSearchService {
         elements: [UIElement],
         focusedIndices: [Int]
     ) -> [UIElement] {
+        // DEBUG: Log all elements to JSON for offline analysis
+        // logElementsToJSON(query: query, elements: elements, focusedIndices: focusedIndices)
+
         // Convert strings to C strings
         guard let queryCString = query.cString(using: .utf8) else {
             return []

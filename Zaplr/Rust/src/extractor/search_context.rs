@@ -81,6 +81,25 @@ impl SearchContext {
             return Vec::new();
         }
 
+        // CRITICAL FIX 3: Use focused element to disambiguate when multiple parents match
+        // Find the parent match closest to the focused element
+        let focused_parent_idx = if parent_matches.len() > 1 {
+            // Multiple parents match - find the one closest to focusedIndex
+            parent_matches
+                .iter()
+                .min_by_key(|(idx, _)| {
+                    (*idx as i64 - parent_focused_index as i64).abs()
+                })
+                .map(|(idx, _)| *idx)
+                .unwrap_or(parent_matches[0].0)
+        } else {
+            // Only one parent - use it
+            parent_matches[0].0
+        };
+
+        // Filter parent_matches to only include the focused parent
+        let parent_matches = vec![(focused_parent_idx, 1.0)];
+
         // Find child matches with proximity scoring
         let child_matches = self.fuzzy_match_simple(child_query, candidates);
 

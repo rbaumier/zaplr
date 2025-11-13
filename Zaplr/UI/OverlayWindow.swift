@@ -466,8 +466,8 @@ class SearchInputWindowController: NSObject, ObservableObject {
             return
         }
 
-        debugLog("    → Searching with query='\(searchQuery)', limit=9")
-        results = searchService.search(query: searchQuery, limit: 9)
+        debugLog("    → Searching with query='\(searchQuery)', limit=50")
+        results = searchService.search(query: searchQuery, limit: 50)
 
         let initialSelectedIndex = computeInitialSelection()
         debugLog("    → initialSelectedIndex=\(initialSelectedIndex), results.count=\(results.count)")

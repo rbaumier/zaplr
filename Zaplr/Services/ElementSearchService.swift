@@ -100,7 +100,7 @@ class ElementSearchService {
     }
 
     /// Search elements with fuzzy matching (with contextual support)
-    func search(query: String, limit: Int = 9, focusedIndex: Int = 0) -> [SearchResult] {
+    func search(query: String, limit: Int = 50, focusedIndex: Int = 0) -> [SearchResult] {
         if query.isEmpty {
             // Return all elements
             return allElements.map { element in

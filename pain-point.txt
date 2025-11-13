@@ -1,2 +1,4 @@
-behavior
 [ ] le cache (?) est mauvais, j'ai parfois des anciens éléments d'une page qui réapparaissent alors que cette page est fermée et je suis sur une autre page
+[ ] si je suis sur https://news.ycombinator.com/ et que je veux aller sur les commentaires d'un article. Si je tape le title de l'article[espace]comments ça ne prend pas forcément les commentaires de l'article mais ceux d'en dessous/au dessus
+[ ] si je suis sur google.com (pas /search, google.com à la racine) et que je fais opt+z puis ESC, ça met le focus sur la premiere tab, que je refais opt+z et que je me déplace vers l'input de recherche, si je fais entrée ça ne focus pas l'input de recherche mais ça focus la premiere tab
+[ ]

@@ -395,12 +395,15 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
                 guard globalIndex < self.highlights.count else { continue }
                 let highlight = self.highlights[globalIndex]
 
-                let labelLayer = self.createLabelLayer(
+                guard let labelLayer = self.createLabelLayer(
                     for: highlight,
                     at: position.point,
                     size: labelSize,
                     screenHeight: screenHeight
-                )
+                ) else {
+                    // Skip this label if it couldn't be created (e.g., static text with no label)
+                    continue
+                }
 
                 // Add arrow pointing to icon (only if not at default position)
                 var arrowLayer: CAShapeLayer? = nil
@@ -598,9 +601,11 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         at position: CGPoint,
         size: CGSize,
         screenHeight: CGFloat
-    ) -> CATextLayer {
+    ) -> CATextLayer? {
         guard let labelText = highlight.label else {
-            fatalError("createLabelLayer called without label")
+            // This can happen for static text elements which have no labels
+            debugLog("   ⚠️ createLabelLayer called for highlight without label (likely static text)")
+            return nil
         }
 
         // No truncation - display full text with shortcut

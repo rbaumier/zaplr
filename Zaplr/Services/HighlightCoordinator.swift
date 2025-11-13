@@ -57,6 +57,29 @@ class HighlightCoordinator {
         applyDiff(diff, targetScreen: nil)
     }
 
+    /// Determine if an element needs a label
+    /// Labels are only shown for icons and elements without visible text
+    private func shouldShowLabel(for element: UIElement) -> Bool {
+        // Never show label for static text (text is already visible)
+        if element.isStaticText {
+            return false
+        }
+
+        // Always show label for images/graphics (icons)
+        if element.hasAnyRole([.image, .graphic]) {
+            return true
+        }
+
+        // For links/buttons: show label only if NO visible text (icon-only)
+        // Example: upvote arrow has title="upvote" but no StaticText child
+        if element.hasAnyRole([.link, .button]) {
+            return !element.hasStaticTextChild()
+        }
+
+        // Default: no label (prefer minimal visual noise)
+        return false
+    }
+
     /// Create highlights from results
     private func createHighlights(results: [SearchResult], selectedIndex: Int, shortcutStartIndex: Int) -> [HighlightRenderer.Highlight] {
         var highlights: [HighlightRenderer.Highlight] = []
@@ -75,11 +98,13 @@ class HighlightCoordinator {
             // Truncate title to 10 characters max
             let truncatedTitle = title.count > 10 ? String(title.prefix(10)) : title
 
+            // Determine if element needs a label
+            let needsLabel = shouldShowLabel(for: result.element)
+
             // Keyboard shortcuts (⌘1 to ⌘5) start from shortcutStartIndex
-            // Don't show labels for static text elements - the text itself is visible
             let label: String?
-            if result.element.isStaticText {
-                label = nil  // No label for static text
+            if !needsLabel {
+                label = nil  // No label needed
             } else if index >= shortcutStartIndex && index < shortcutStartIndex + 5 {
                 let shortcutNumber = index - shortcutStartIndex + 1
                 let shortcut = "⌘\(shortcutNumber)"

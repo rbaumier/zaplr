@@ -140,6 +140,44 @@ struct UIElement {
         return roles.contains { role == $0.rawValue }
     }
 
+    /// Check if this element has any StaticText children (visible text)
+    /// Returns true if element contains visible text content
+    func hasStaticTextChild() -> Bool {
+        guard let element = axElement else { return false }
+
+        // Get children array
+        var children: AnyObject?
+        let result = AXUIElementCopyAttributeValue(
+            element,
+            kAXChildrenAttribute as CFString,
+            &children
+        )
+
+        guard result == .success,
+              let childrenArray = children as? [AXUIElement] else {
+            return false
+        }
+
+        // Check if any child is StaticText
+        for child in childrenArray {
+            var roleValue: AnyObject?
+            guard AXUIElementCopyAttributeValue(
+                child,
+                kAXRoleAttribute as CFString,
+                &roleValue
+            ) == .success,
+                  let childRole = roleValue as? String else {
+                continue
+            }
+
+            if childRole == AXRole.staticText.rawValue {
+                return true
+            }
+        }
+
+        return false
+    }
+
     /// Check if this element's first child is a heading
     /// Used for Google Search: main result links have structure <a><h3>Title</h3></a>
     func hasHeadingAsFirstChild() -> Bool {

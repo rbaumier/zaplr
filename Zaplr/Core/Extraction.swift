@@ -94,12 +94,62 @@ class ElementPropertyExtractor {
             } else if let valueStr = getAttribute(element: axElement, attribute: kAXValueAttribute) as? String, !valueStr.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 title = valueStr.trimmingCharacters(in: .whitespacesAndNewlines)
                 foundAttribute = "value"
+            } else {
+                // Try to get title from children (for icon links like HN upvote)
+                if let children = getAttribute(element: axElement, attribute: kAXChildrenAttribute) as? [AXUIElement], !children.isEmpty {
+                    debugLog("🔍 Searching \(children.count) children for title...")
+                    for (index, child) in children.enumerated() {
+                        // Log child role for debugging
+                        if let childRole = getAttribute(element: child, attribute: kAXRoleAttribute) as? String {
+                            debugLog("   Child[\(index)] role: \(childRole)")
+                        }
+
+                        // Try all possible attributes
+                        if let childTitle = getAttribute(element: child, attribute: kAXTitleAttribute) as? String, !childTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            title = childTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+                            foundAttribute = "child-title"
+                            debugLog("✅ Got title from child[\(index)]: '\(title)'")
+                            break
+                        } else if let childDesc = getAttribute(element: child, attribute: kAXDescriptionAttribute) as? String, !childDesc.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            title = childDesc.trimmingCharacters(in: .whitespacesAndNewlines)
+                            foundAttribute = "child-desc"
+                            debugLog("✅ Got description from child[\(index)]: '\(title)'")
+                            break
+                        } else if let childHelp = getAttribute(element: child, attribute: kAXHelpAttribute) as? String, !childHelp.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            title = childHelp.trimmingCharacters(in: .whitespacesAndNewlines)
+                            foundAttribute = "child-help"
+                            debugLog("✅ Got help from child[\(index)]: '\(title)'")
+                            break
+                        } else if let childValue = getAttribute(element: child, attribute: kAXValueAttribute) as? String, !childValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            title = childValue.trimmingCharacters(in: .whitespacesAndNewlines)
+                            foundAttribute = "child-value"
+                            debugLog("✅ Got value from child[\(index)]: '\(title)'")
+                            break
+                        }
+                    }
+                }
             }
         }
 
+        // Allow links and buttons without text (icons)
+        // For other elements, require text
         if title.isEmpty {
-            debugLog("❌ Filtered [\(role)] - no text found")
-            return nil
+            let allowedWithoutText = [
+                AXRole.link.rawValue,
+                AXRole.button.rawValue,
+                AXRole.image.rawValue,
+                AXRole.graphic.rawValue
+            ]
+
+            if !allowedWithoutText.contains(role) {
+                debugLog("❌ Filtered [\(role)] - no text found")
+                return nil
+            }
+
+            // For allowed roles without text, use role as fallback title
+            title = role.replacingOccurrences(of: "AX", with: "")
+            foundAttribute = "role-fallback"
+            debugLog("✅ Keeping [\(role)] without text - using role as title: '\(title)'")
         }
 
         var point = CGPoint.zero
@@ -364,6 +414,8 @@ class AccessibilityCache {
         let elements: [UIElement]
         let timestamp: Date
         let windowID: String
+        let url: String?  // Store URL for cache validation
+        let windowTitle: String?  // Store window title for cache validation
     }
 
     // MARK: - AXUIElement Cache

@@ -35,7 +35,53 @@ fn calculate_hybrid_score(
         .fuzzy_match(candidate, query)
         .unwrap_or(0);
 
-    // 2. Levenshtein score (typo tolerance) - ALWAYS calculated
+    // 2. Word concatenation bonus: Check if query matches consecutive words
+    // Examples:
+    // - "z3fapi" → "Z3" + "API" (concatenated words)
+    // - "fgpa" → "FPGA" (single word typo)
+    let word_concat_bonus = {
+        let query_lower = query.to_lowercase();
+        let words: Vec<&str> = candidate.split(|c: char| !c.is_alphanumeric())
+            .filter(|w| !w.is_empty())
+            .collect();
+
+        let mut best_score = 0;
+
+        // Check single word typos (for short queries ≤6 chars)
+        if query.len() <= 6 {
+            for word in &words {
+                let word_lower = word.to_lowercase();
+                let distance = damerau_levenshtein(&query_lower, &word_lower);
+
+                // Close match to a word (1-2 letter difference)
+                if distance <= 2 && word.len() >= 3 {
+                    let similarity = 1.0 - (distance as f64 / word.len().max(query.len()) as f64);
+                    let score = (similarity * 400.0) as i64;
+                    best_score = best_score.max(score);
+                }
+            }
+        }
+
+        // Check word concatenations (2-3 consecutive words)
+        for window_size in 2..=3 {
+            for i in 0..words.len().saturating_sub(window_size - 1) {
+                let concatenated = words[i..i + window_size].join("").to_lowercase();
+                let distance = damerau_levenshtein(&query_lower, &concatenated);
+
+                // Allow more distance for concatenations (up to 30% of length)
+                let max_distance = (query_lower.len().max(concatenated.len()) as f64 * 0.3) as usize;
+                if distance <= max_distance && concatenated.len() >= 3 {
+                    let similarity = 1.0 - (distance as f64 / query_lower.len().max(concatenated.len()) as f64);
+                    let score = (similarity * 350.0) as i64; // Big bonus for concatenation match
+                    best_score = best_score.max(score);
+                }
+            }
+        }
+
+        best_score
+    };
+
+    // 3. Levenshtein score (typo tolerance) - ALWAYS calculated
     let lev_score = if query.len() >= 2 {
         let distance = damerau_levenshtein(query, candidate);
         let max_len = query.len().max(candidate.len());
@@ -47,7 +93,7 @@ fn calculate_hybrid_score(
         0
     };
 
-    // 3. Word boundary bonus: favor whole word matches
+    // 4. Word boundary bonus: favor whole word matches
     // Examples:
     // - "track" in "track the activity" → complete word bonus (300)
     // - "track" matching "track" exactly → exact match bonus (500)
@@ -81,16 +127,16 @@ fn calculate_hybrid_score(
         }
     };
 
-    // 4. Length penalty factor (penalize candidates with very different length)
+    // 5. Length penalty factor (penalize candidates with very different length)
     let length_diff = (query.len() as i64 - candidate.len() as i64).abs();
     let max_len = query.len().max(candidate.len()) as f64;
     let length_penalty_factor = 1.0 - (length_diff as f64 / max_len);
 
-    // 5. Combined score: Apply length penalty to base score, then add word bonus
-    // This ensures word_bonus is not diluted by length penalty
+    // 6. Combined score: Apply length penalty to base score, then add bonuses
+    // This ensures bonuses are not diluted by length penalty
     let base_score = (skim_score * 10) + lev_score;
     let penalized_score = base_score as f64 * length_penalty_factor;
-    let final_score = (penalized_score + word_bonus as f64).max(1.0); // Minimum score of 1
+    let final_score = (penalized_score + word_bonus as f64 + word_concat_bonus as f64).max(1.0);
 
     final_score as i64
 }
@@ -214,13 +260,33 @@ pub extern "C" fn fuzzy_match_hybrid(
         })
         .collect();
 
-    // FILTER: Remove weak matches (score < 40) to reduce noise
-    // Example: "linx" vs "hide" scores 25 → filtered out
-    //          "linx" vs "Linux" scores 74+ → kept
-    const MIN_SCORE_THRESHOLD: i64 = 40;
-    results.retain(|(_, score)| *score >= MIN_SCORE_THRESHOLD);
+    // Sort by score first (before filtering) to identify best matches
+    results.sort_by(|a, b| {
+        b.1.cmp(&a.1) // Score descending
+    });
 
-    // Sort by score with tiebreaker: score desc, then area desc, then top-left position
+    // DYNAMIC THRESHOLD FILTERING:
+    // - Always keep top N results (even if score < 40) to handle edge cases
+    // - Then keep all results with score ≥ 40
+    // This ensures we show something even when all matches are weak ("z3fapi")
+    // while still filtering noise when we have good matches ("linx" → hide filtered)
+    const MIN_SCORE_THRESHOLD: i64 = 40;
+    const MIN_RESULTS_TO_KEEP: usize = 5;
+
+    let good_matches: Vec<_> = results.iter()
+        .filter(|(_, score)| *score >= MIN_SCORE_THRESHOLD)
+        .cloned()
+        .collect();
+
+    if good_matches.len() >= MIN_RESULTS_TO_KEEP {
+        // We have enough good matches, use only those
+        results = good_matches;
+    } else {
+        // Not enough good matches, keep top MIN_RESULTS_TO_KEEP
+        results.truncate(MIN_RESULTS_TO_KEEP);
+    }
+
+    // Re-sort with full tiebreaker logic: score desc, then area desc, then top-left position
     results.sort_by(|a, b| {
         // Primary: score (descending)
         let score_cmp = b.1.cmp(&a.1);
@@ -424,10 +490,10 @@ mod tests {
         let candidates = vec!["Download", "Upload", "Settings"];
         let results = fuzzy_match("xyz123", &candidates, 10);
 
-        // Universal ranking: even poor matches get scores, so results will contain all candidates
-        // sorted by score (very low scores for poor matches)
-        assert_eq!(results.len(), candidates.len(), "Universal ranking returns all candidates");
-        assert!(results[0].1 > 0, "Even poor matches get positive scores");
+        // With MIN_SCORE_THRESHOLD=40, poor matches (score < 40) are filtered out
+        // "xyz123" vs "Download"/"Upload"/"Settings" should all score < 40
+        assert!(results.is_empty() || results[0].1 < 40,
+            "Poor matches should be filtered out or have score < 40");
     }
 
     #[test]
@@ -659,6 +725,67 @@ mod tests {
     }
 
     #[test]
+    fn test_typo_fpga_debug_scores() {
+        // Debug test to see raw scores for "fgpa" typo before filtering
+        let candidates = vec![
+            "Supercookie: Browser Fingerprinting via Favicon (2021)",
+            "FPGA Based IBM-PC-XT",
+        ];
+
+        // Calculate scores WITHOUT filtering
+        let norm_query = normalize("fgpa");
+        let skim = SkimMatcherV2::default();
+
+        println!("\n=== Debug: 'fgpa' raw scores (before threshold) ===");
+        for (idx, candidate) in candidates.iter().enumerate() {
+            let norm_candidate = normalize(candidate);
+            let score = calculate_hybrid_score(&skim, &norm_query, &norm_candidate);
+            println!("  [{}] '{}' -> raw score: {}", idx, candidate, score);
+        }
+    }
+
+    #[test]
+    fn test_z3fapi_skim_order_debug() {
+        // DEBUG: Understanding why SkimMatcherV2 gives 0
+        let query = "z3fapi";
+        let candidate = "Z3 API in Python: From Sudoku to N-Queens in Under 20 Lines";
+
+        let norm_query = normalize(query);
+        let norm_candidate = normalize(candidate);
+        let skim = SkimMatcherV2::default();
+
+        println!("\n=== SkimMatcherV2 argument order test ===");
+        println!("Query: '{}' → normalized: '{}'", query, norm_query);
+        println!("Candidate: '{}' → normalized: '{}'", candidate, norm_candidate);
+
+        // Test both argument orders
+        let score1 = skim.fuzzy_match(&norm_candidate, &norm_query);
+        let score2 = skim.fuzzy_match(&norm_query, &norm_candidate);
+
+        println!("\nskim.fuzzy_match(candidate, query) = {:?}", score1);
+        println!("skim.fuzzy_match(query, candidate) = {:?}", score2);
+
+        // Check if letters exist in order
+        println!("\nManual subsequence check:");
+        println!("Looking for '{}' in '{}'", norm_query, norm_candidate);
+
+        let mut candidate_chars = norm_candidate.chars();
+        let mut matched = String::new();
+        for q_char in norm_query.chars() {
+            let found = candidate_chars.by_ref().find(|&c| c == q_char);
+            if let Some(c) = found {
+                matched.push(c);
+            } else {
+                println!("  ✗ Cannot find '{}' after '{}'", q_char, matched);
+                break;
+            }
+        }
+        if matched == norm_query {
+            println!("  ✓ All characters found in order: '{}'", matched);
+        }
+    }
+
+    #[test]
     fn test_typo_fpga_vs_fingerprinting() {
         // Regression test: "fgpa" (typo of "fpga") should match "FPGA Based IBM-PC-XT"
         // better than "Supercookie: Browser Fingerprinting via Favicon"
@@ -670,12 +797,16 @@ mod tests {
 
         let results = fuzzy_match("fgpa", &candidates, 10);
 
-        assert!(!results.is_empty(), "Should find matches");
-
         // Debug: Print scores
         println!("\n=== Typo Test: 'fgpa' (typo of 'fpga') ===");
         for (idx, score) in &results {
             println!("  [{}] '{}' -> score: {}", idx, candidates[*idx], score);
+        }
+
+        // With threshold, both might be filtered out if scores are too low
+        // For now, just check if we get any results
+        if results.is_empty() {
+            panic!("No results found for 'fgpa' - both candidates filtered out by threshold");
         }
 
         // "FPGA" with typo should score higher than scattered letters

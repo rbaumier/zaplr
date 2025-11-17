@@ -219,8 +219,9 @@ class ClickHandler {
 
         // Try AXPress for elements that have axElement (Swift-extracted elements)
         // This works better for browser tabs and other AXRadioButton elements
-        if clickType == .normal, let axElement = element.axElement {
-            debugLog("   Trying AXPress action (element has axElement)")
+        // EXCEPT for links (AXLink) where AXPress returns success but doesn't actually click
+        if clickType == .normal, let axElement = element.axElement, element.role != "AXLink" {
+            debugLog("   Trying AXPress action (element has axElement, role=\(element.role))")
             let result = AXUIElementPerformAction(axElement, kAXPressAction as CFString)
             if result == .success {
                 debugLog("   ✅ AXPress succeeded")

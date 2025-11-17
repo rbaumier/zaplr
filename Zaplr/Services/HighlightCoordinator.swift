@@ -88,6 +88,24 @@ class HighlightCoordinator {
             var title = result.element.title
             let isSelected = index == selectedIndex
 
+            // Skip highlight for static text - create invisible placeholder to maintain index alignment
+            if result.element.isStaticText {
+                highlights.append(HighlightRenderer.Highlight(
+                    frame: result.element.frame,
+                    red: 0.0,
+                    green: 0.0,
+                    blue: 0.0,
+                    alpha: 0.0,  // Invisible
+                    lineWidth: 0.0,  // No border
+                    connectionStart: .zero,
+                    connectionEnd: .zero,
+                    label: nil,
+                    fillAlpha: 0.0,  // No fill
+                    isStaticText: true
+                ))
+                continue
+            }
+
             // Remove https://www. or https:// prefix
             if title.hasPrefix("https://www.") {
                 title = String(title.dropFirst("https://www.".count))

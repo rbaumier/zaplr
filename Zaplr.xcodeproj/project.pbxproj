@@ -52,6 +52,8 @@
 		F464773D53B744ABA6A71536 /* StateMachine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EB148D5D32C438EADF1E8F4 /* StateMachine.swift */; };
 		3F1768FC6DA5438E8596F256 /* libzaplr.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 16080B21727C4257935BE443 /* libzaplr.a */; };
 		23554E6129B2478594A7BECA /* CoordinateConverter.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE9633F7015E49949AEF69A2 /* CoordinateConverter.swift */; };
+		GENSWIFT0000000000000001 /* SwiftBridgeCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = GENSWIFT0000000000000002 /* SwiftBridgeCore.swift */; };
+		GENSWIFT0000000000000003 /* zaplr.swift in Sources */ = {isa = PBXBuildFile; fileRef = GENSWIFT0000000000000004 /* zaplr.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -126,6 +128,8 @@
 		1EB148D5D32C438EADF1E8F4 /* StateMachine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StateMachine.swift; sourceTree = "<group>"; };
 		16080B21727C4257935BE443 /* libzaplr.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; name = libzaplr.a; path = Zaplr/Frameworks/libzaplr.a; sourceTree = "<group>"; };
 		BE9633F7015E49949AEF69A2 /* CoordinateConverter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Zaplr/Utils/CoordinateConverter.swift"; name = CoordinateConverter.swift; sourceTree = "<group>"; };
+		GENSWIFT0000000000000002 /* SwiftBridgeCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftBridgeCore.swift; sourceTree = "<group>"; };
+		GENSWIFT0000000000000004 /* zaplr.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = zaplr/zaplr.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -165,6 +169,7 @@
 			isa = PBXGroup;
 			children = (
 				8FA40BD8BCD84F3EBB2C8142 /* Rust */,
+				GENGROUP0000000000000001 /* Generated */,
 				E1000021000000000000001 /* Core */,
 				E10000AA000000000000001 /* Services */,
 				E1000029000000000000001 /* UI */,
@@ -269,9 +274,18 @@
 			isa = PBXGroup;
 			children = (
 				845F57C6F68B43188CF3FE87 /* RustBridge.swift */,
-			
+
 				1EB148D5D32C438EADF1E8F4 /* StateMachine.swift */,);
 			path = Rust;
+			sourceTree = "<group>";
+		};
+		GENGROUP0000000000000001 /* Generated */ = {
+			isa = PBXGroup;
+			children = (
+				GENSWIFT0000000000000002 /* SwiftBridgeCore.swift */,
+				GENSWIFT0000000000000004 /* zaplr.swift */,
+			);
+			path = Generated;
 			sourceTree = "<group>";
 		};
 		E1999903000000000000001 /* Utils */ = {
@@ -420,7 +434,9 @@
 				E8593074F1BF4D01B097B1EB /* ShortcutsPreferencesView.swift in Sources */,
 				6EAB22D8CC296561FA352341 /* ActionLogger.swift in Sources */,
 				1239268890EE9E18398E4943 /* TestingEnvironment.swift in Sources */,
-				F464773D53B744ABA6A71536 /* StateMachine.swift in Sources */,);
+				F464773D53B744ABA6A71536 /* StateMachine.swift in Sources */,
+				GENSWIFT0000000000000001 /* SwiftBridgeCore.swift in Sources */,
+				GENSWIFT0000000000000003 /* zaplr.swift in Sources */,);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		E1000024000000000000001 /* Sources */ = {
@@ -594,7 +610,8 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
-			
+				SWIFT_OBJC_BRIDGING_HEADER = "$(PROJECT_DIR)/Zaplr/BridgingHeader.h";
+
 				LIBRARY_SEARCH_PATHS = (
 					"$(inherited)",
 					"$(PROJECT_DIR)/Zaplr/Frameworks",
@@ -627,7 +644,8 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
-			
+				SWIFT_OBJC_BRIDGING_HEADER = "$(PROJECT_DIR)/Zaplr/BridgingHeader.h";
+
 				LIBRARY_SEARCH_PATHS = (
 					"$(inherited)",
 					"$(PROJECT_DIR)/Zaplr/Frameworks",

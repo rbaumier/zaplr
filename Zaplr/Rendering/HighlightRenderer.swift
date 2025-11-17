@@ -38,11 +38,11 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
     // Centralized style logic - single source of truth
     static func styleForSelection(isSelected: Bool, isStaticText: Bool = false) -> (red: CGFloat, green: CGFloat, blue: CGFloat, lineWidth: CGFloat, fillAlpha: CGFloat) {
         if isSelected {
-            return (0.0, 0.788, 0.318, 3.0, 0.5)  // Green
+            return (0.0, 0.788, 0.318, 4.0, 1.0)  // Green
         } else if isStaticText {
-            return (0.0, 0.478, 1.0, 2.0, 0.0)  // Blue for static text
+            return (0.0, 0.478, 1.0, 4.0, 0.0)  // Blue for static text
         } else {
-            return (0.941, 0.694, 0.0, 2.0, 0.0)  // Yellow for interactive elements
+            return (0.941, 0.694, 0.0, 4.0, 1.0)  // Yellow for interactive elements
         }
     }
 

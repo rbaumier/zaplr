@@ -139,7 +139,7 @@ class HighlightCoordinator {
                 red: red,
                 green: green,
                 blue: blue,
-                alpha: 0.9,
+                alpha: 1.0,
                 lineWidth: lineWidth,
                 connectionStart: .zero,
                 connectionEnd: .zero,

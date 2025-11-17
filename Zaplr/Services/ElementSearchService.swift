@@ -182,6 +182,8 @@ class ElementSearchService {
                 let elementIdx = Int(idx)
                 if elementIdx < elements.count {
                     matchedElements.append(elements[elementIdx])
+                } else {
+                    debugLog("⚠️ Warning: Rust returned invalid index \(elementIdx) (elements count: \(elements.count))")
                 }
             }
         }

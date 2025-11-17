@@ -27,7 +27,11 @@ mod ffi {
         //     focused_index: usize,
         // ) -> Vec<ContextMatchResult>;
 
-        // Workaround: Flatten both inputs and outputs to primitive types
+        // WORKAROUND: Flatten both inputs and outputs to primitive types
+        // swift-bridge 0.1 doesn't support Vec<CustomStruct> because it requires
+        // Vectorizable conformance which is only available in newer versions.
+        // TODO: When upgrading to swift-bridge 0.2+, restore the original function
+        // signature above and remove this flattened version.
         fn search_with_context_bridge(
             query: String,
             candidates: Vec<String>,
@@ -54,6 +58,13 @@ pub fn search_with_context_bridge(
     eprintln!("🦀 Candidates: {} items", candidates.len());
     eprintln!("🦀 Rects: {} items", rects_x.len());
     eprintln!("🦀 Focused index: {}", focused_index);
+
+    // Validate all arrays have same length
+    let len = rects_x.len();
+    if rects_y.len() != len || rects_width.len() != len || rects_height.len() != len {
+        eprintln!("🦀 ERROR: Rect arrays have mismatched lengths");
+        return Vec::new();
+    }
 
     // Reconstruct rects from flat arrays
     let rust_rects: Vec<Rect> = (0..rects_x.len())

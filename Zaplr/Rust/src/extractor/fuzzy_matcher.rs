@@ -20,8 +20,10 @@ fn normalize(s: &str) -> String {
 ///
 /// Strategy:
 /// 1. ALWAYS calculate both skim and levenshtein scores
-/// 2. Apply length penalty to favor candidates with similar length to query
-/// 3. Final score = ((skim_score × 10) + levenshtein_score) × length_penalty_factor
+/// 2. Apply word boundary bonus for whole word matches
+/// 3. Apply length penalty to favor candidates with similar length to query
+/// 4. Final score = ((skim_score × 10) + levenshtein_score) × length_penalty_factor + word_bonus
+///    → Word bonus is added AFTER penalty to avoid dilution by length differences
 ///    → This is a RANKER, not a FILTER. Every candidate gets a score.
 fn calculate_hybrid_score(
     skim: &SkimMatcherV2,
@@ -45,14 +47,50 @@ fn calculate_hybrid_score(
         0
     };
 
-    // 3. Length penalty factor (penalize candidates with very different length)
+    // 3. Word boundary bonus: favor whole word matches
+    // Examples:
+    // - "track" in "track the activity" → complete word bonus (300)
+    // - "track" matching "track" exactly → exact match bonus (500)
+    // - "track" in "uncracked" → no bonus (substring in middle of word)
+    let word_bonus = if candidate == query {
+        // Exact match: highest bonus
+        500
+    } else {
+        let candidate_lower = candidate.to_lowercase();
+        let query_lower = query.to_lowercase();
+
+        // Check if query appears as a complete word (surrounded by non-alphanumeric)
+        let words: Vec<&str> = candidate_lower.split(|c: char| !c.is_alphanumeric()).collect();
+
+        if words.iter().any(|w| *w == query_lower.as_str()) {
+            // Complete word match: "track" is a complete word in "track the activity"
+            300
+        } else if candidate_lower.starts_with(&query_lower) {
+            // Prefix match: query is at start of candidate
+            200
+        } else {
+            // Check if query starts at a word boundary
+            let mut bonus = 0;
+            if let Some(pos) = candidate_lower.find(&query_lower) {
+                // Check if the character before the match is a word boundary
+                if pos == 0 || !candidate_lower.chars().nth(pos - 1).unwrap_or(' ').is_alphanumeric() {
+                    bonus = 150; // Word boundary match
+                }
+            }
+            bonus
+        }
+    };
+
+    // 4. Length penalty factor (penalize candidates with very different length)
     let length_diff = (query.len() as i64 - candidate.len() as i64).abs();
     let max_len = query.len().max(candidate.len()) as f64;
     let length_penalty_factor = 1.0 - (length_diff as f64 / max_len);
 
-    // 4. Combined score with length penalty
+    // 5. Combined score: Apply length penalty to base score, then add word bonus
+    // This ensures word_bonus is not diluted by length penalty
     let base_score = (skim_score * 10) + lev_score;
-    let final_score = (base_score as f64 * length_penalty_factor).max(1.0); // Minimum score of 1
+    let penalized_score = base_score as f64 * length_penalty_factor;
+    let final_score = (penalized_score + word_bonus as f64).max(1.0); // Minimum score of 1
 
     final_score as i64
 }
@@ -577,6 +615,65 @@ mod tests {
             "Largest 'Search' element (index 1, area 20000) should win tiebreaker, but got index {} (area {})",
             results[0].0,
             rects[results[0].0].area()
+        );
+    }
+
+    #[test]
+    fn test_word_boundary_bonus_track_vs_uncracked() {
+        // Regression test: "track" should score higher in "track the neural activity"
+        // than in "uncracked for 20 years" because it's a complete word, not a substring
+        // Using REAL Hacker News title length (65 chars) to reproduce actual bug
+        let candidates = vec![
+            "A file format uncracked for 20 years",                               // Index 0: 36 chars, "track" is substring in "uncracked"
+            "Neuroscientists track the neural activity underlying an \"aha\"",    // Index 1: 65 chars, "track" is a complete word
+        ];
+
+        let results = fuzzy_match("track", &candidates, 10);
+
+        assert!(!results.is_empty(), "Should find matches");
+
+        // Debug: Print scores to understand scoring behavior
+        println!("\n=== Word Boundary Bonus Test: 'track' ===");
+        for (idx, score) in &results {
+            println!("  [{}] '{}' -> score: {}", idx, candidates[*idx], score);
+        }
+
+        // "track" as a complete word should score higher than "track" as substring
+        // Even with longer title (65 chars), word_bonus should overcome length penalty
+        assert_eq!(results[0].0, 1,
+            "'track the neural activity' (complete word) should score higher than 'uncracked' (substring), but got index {}. Scores: [0]={}, [1]={}",
+            results[0].0,
+            results.iter().find(|r| r.0 == 0).map(|r| r.1).unwrap_or(0),
+            results.iter().find(|r| r.0 == 1).map(|r| r.1).unwrap_or(0)
+        );
+    }
+
+    #[test]
+    fn test_typo_fpga_vs_fingerprinting() {
+        // Regression test: "fgpa" (typo of "fpga") should match "FPGA Based IBM-PC-XT"
+        // better than "Supercookie: Browser Fingerprinting via Favicon"
+        // because it's a close match to an acronym vs scattered letters
+        let candidates = vec![
+            "Supercookie: Browser Fingerprinting via Favicon (2021)",   // Index 0: scattered letters f,g,p,a
+            "FPGA Based IBM-PC-XT",                                      // Index 1: "FPGA" is close to "fgpa" (typo)
+        ];
+
+        let results = fuzzy_match("fgpa", &candidates, 10);
+
+        assert!(!results.is_empty(), "Should find matches");
+
+        // Debug: Print scores
+        println!("\n=== Typo Test: 'fgpa' (typo of 'fpga') ===");
+        for (idx, score) in &results {
+            println!("  [{}] '{}' -> score: {}", idx, candidates[*idx], score);
+        }
+
+        // "FPGA" with typo should score higher than scattered letters
+        assert_eq!(results[0].0, 1,
+            "'FPGA' should score higher than 'Fingerprinting', but got index {}. Scores: [0]={}, [1]={}",
+            results[0].0,
+            results.iter().find(|r| r.0 == 0).map(|r| r.1).unwrap_or(0),
+            results.iter().find(|r| r.0 == 1).map(|r| r.1).unwrap_or(0)
         );
     }
 

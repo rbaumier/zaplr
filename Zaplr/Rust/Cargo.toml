@@ -21,6 +21,10 @@ objc2-foundation = "0.2"
 fuzzy-matcher = "0.3"
 strsim = "0.11"
 unicode-normalization = "0.1"
+swift-bridge = "0.1"
+
+[build-dependencies]
+swift-bridge-build = "0.1"
 
 [profile.release]
 opt-level = 3

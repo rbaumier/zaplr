@@ -321,15 +321,39 @@ class AccessibilityExtractor {
         }
 
         let pid = focusedApp.processIdentifier
-        let windowID = "\(pid)-\(focusedApp.bundleIdentifier ?? "unknown")"
+        let appElement = getCachedAppElement(pid: pid)
+
+        // Get window title for unique cache key
+        var windowTitle: String? = nil
+        if let focusedWindowValue = getAttribute(element: appElement, attribute: kAXFocusedWindowAttribute) {
+            if CFGetTypeID(focusedWindowValue as CFTypeRef) == AXUIElementGetTypeID() {
+                let focusedWindow = focusedWindowValue as! AXUIElement
+                windowTitle = getAttribute(element: focusedWindow, attribute: kAXTitleAttribute) as? String
+            }
+        }
 
         // Extract URL for browser apps (needed for URL-specific filtering)
         var currentURL: String? = nil
         if let bundleID = focusedApp.bundleIdentifier {
             if Constants.supportedBrowsers.contains(bundleID) {
-                currentURL = extractBrowserURL(from: getCachedAppElement(pid: pid))
+                currentURL = extractBrowserURL(from: appElement)
                 debugLog("🌐 Browser URL detected: \(currentURL ?? "unknown")")
             }
+        }
+
+        // Build unique cache key including window title and URL for browsers
+        let windowID: String
+        if let bundleID = focusedApp.bundleIdentifier, Constants.supportedBrowsers.contains(bundleID) {
+            // For browsers: include URL in cache key to distinguish tabs
+            let urlComponent = currentURL ?? "no-url"
+            let titleComponent = windowTitle ?? "no-title"
+            windowID = "\(pid)-\(bundleID)-\(urlComponent.hashValue)-\(titleComponent.hashValue)"
+            debugLog("🔑 Browser cache key: pid=\(pid), url=\(urlComponent), title=\(titleComponent)")
+        } else {
+            // For other apps: use window title if available
+            let titleComponent = windowTitle ?? "no-title"
+            windowID = "\(pid)-\(focusedApp.bundleIdentifier ?? "unknown")-\(titleComponent.hashValue)"
+            debugLog("🔑 App cache key: pid=\(pid), bundle=\(focusedApp.bundleIdentifier ?? "unknown"), title=\(titleComponent)")
         }
 
         // Debug logging
@@ -341,20 +365,35 @@ class AccessibilityExtractor {
         // Log extraction start
         EventLogger.shared.log(.extractionStarted(targetApp: focusedApp.bundleIdentifier ?? "unknown"))
 
-        // Check cache
+        // Check cache with validation
         if let cached = accessibilityCache.getCachedElements(key: windowID) {
-            print("Cache hit for window: \(windowID)")
-
-            // Create FilterContext for cached elements
-            let filterContext = buildFilterContext(app: focusedApp, url: currentURL)
-            return .success((elements: cached.elements, context: filterContext))
+            // Validate cache for browsers - URL must match
+            if let bundleID = focusedApp.bundleIdentifier,
+               Constants.supportedBrowsers.contains(bundleID) {
+                // For browsers, BOTH cached and current URL must exist and match
+                if let cachedURL = cached.url,
+                   let current = currentURL,
+                   cachedURL == current {
+                    debugLog("✅ Cache hit (URL matches): \(windowID)")
+                    let filterContext = buildFilterContext(app: focusedApp, url: currentURL, windowTitle: windowTitle)
+                    return .success((elements: cached.elements, context: filterContext))
+                } else {
+                    // Cache invalid: URL is nil or doesn't match
+                    debugLog("🔄 Cache invalidated: URL mismatch or nil (cached=\(cached.url ?? "nil"), current=\(currentURL ?? "nil"))")
+                    // Continue with fresh extraction below
+                }
+            } else {
+                // For non-browser apps, cache is valid if key matches
+                debugLog("✅ Cache hit: \(windowID)")
+                let filterContext = buildFilterContext(app: focusedApp, url: currentURL, windowTitle: windowTitle)
+                return .success((elements: cached.elements, context: filterContext))
+            }
         }
 
-        print("Cache miss - extracting elements for window: \(windowID)")
+        debugLog("📭 Cache miss - extracting elements for window: \(windowID)")
 
         let extractStart = CFAbsoluteTimeGetCurrent()
-        // Task 4: Use cached AXUIElement
-        let appElement = getCachedAppElement(pid: pid)
+        // Task 4: Use cached AXUIElement (already retrieved at line 324)
 
         // Get the focused window first, to only extract from it
         // OPTIMIZATION: Try focused window first, but if that's slow or fails, try getting all windows
@@ -458,7 +497,7 @@ class AccessibilityExtractor {
         }
 
         // Update cache
-        accessibilityCache.setCachedElements(key: windowID, elements: AccessibilityCache.CachedElements(elements: elements, timestamp: Date(), windowID: windowID))
+        accessibilityCache.setCachedElements(key: windowID, elements: AccessibilityCache.CachedElements(elements: elements, timestamp: Date(), windowID: windowID, url: currentURL, windowTitle: windowTitle))
 
         let extractTime = (CFAbsoluteTimeGetCurrent() - extractStart) * 1000
         debugLog("⏱️ Extraction complete: \(elements.count) elements in \(String(format: "%.1f", extractTime))ms")

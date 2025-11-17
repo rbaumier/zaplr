@@ -214,6 +214,12 @@ pub extern "C" fn fuzzy_match_hybrid(
         })
         .collect();
 
+    // FILTER: Remove weak matches (score < 40) to reduce noise
+    // Example: "linx" vs "hide" scores 25 → filtered out
+    //          "linx" vs "Linux" scores 74+ → kept
+    const MIN_SCORE_THRESHOLD: i64 = 40;
+    results.retain(|(_, score)| *score >= MIN_SCORE_THRESHOLD);
+
     // Sort by score with tiebreaker: score desc, then area desc, then top-left position
     results.sort_by(|a, b| {
         // Primary: score (descending)
@@ -284,6 +290,10 @@ mod tests {
                 (idx, score)
             })
             .collect();
+
+        // FILTER: Remove weak matches (score < 40) to reduce noise
+        const MIN_SCORE_THRESHOLD: i64 = 40;
+        results.retain(|(_, score)| *score >= MIN_SCORE_THRESHOLD);
 
         // Sort by score with tiebreaker: score desc, then area desc, then top-left position
         results.sort_by(|a, b| {
@@ -674,6 +684,38 @@ mod tests {
             results[0].0,
             results.iter().find(|r| r.0 == 0).map(|r| r.1).unwrap_or(0),
             results.iter().find(|r| r.0 == 1).map(|r| r.1).unwrap_or(0)
+        );
+    }
+
+    #[test]
+    fn test_linx_vs_hide_real_hn_data() {
+        // Real Hacker News data: "linx" typed should match Linux articles, not "hide" links
+        // With MIN_SCORE_THRESHOLD=40, "hide" (score 25) should be filtered out entirely
+        let candidates = vec![
+            "hide",                                                             // Index 0: HN link (score ~25 → filtered)
+            "runit Linux: Guide to Unix Init Scheme with Service Supervision", // Index 1: Real article with "Linux"
+            "Linux mode setting, from the comfort of OCaml",                   // Index 2: Real article with "Linux"
+            "104 comments",                                                     // Index 3: Some other element (low score → filtered)
+            "110 points",                                                       // Index 4: Some other element (low score → filtered)
+        ];
+
+        let results = fuzzy_match("linx", &candidates, 10);
+
+        println!("\n=== Real HN Test: 'linx' matching ===");
+        for (idx, score) in &results {
+            println!("  [{}] '{}' -> score: {}", idx, candidates[*idx], score);
+        }
+
+        // "hide" should be filtered out (score < 40)
+        assert!(!results.iter().any(|(idx, _)| *idx == 0),
+            "'hide' should be filtered out (score < 40), but it appears in results"
+        );
+
+        // Should only have Linux articles in results
+        assert!(!results.is_empty(), "Should have at least one Linux match");
+        assert!(results[0].0 == 1 || results[0].0 == 2,
+            "Expected Linux articles (idx 1 or 2) to be top match, but got idx {}",
+            results[0].0
         );
     }
 

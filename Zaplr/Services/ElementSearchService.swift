@@ -119,6 +119,7 @@ class ElementSearchService {
             }
         } else if query.contains(" ") {
             // Contextual search using Rust
+            debugLog("🔍 Swift: Contextual search triggered with query='\(query)' (length=\(query.count))")
             let matchedElements = searchContextual(
                 query: query,
                 elements: allElements,
@@ -176,6 +177,15 @@ class ElementSearchService {
             return []
         }
 
+        // DEBUG: Log the C string to verify it's correct
+        let queryCStringDebug = queryCString.withUnsafeBufferPointer { ptr in
+            if let baseAddr = ptr.baseAddress {
+                return String(cString: baseAddr)
+            }
+            return "nil"
+        }
+        debugLog("🔍 Swift: queryCString = '\(queryCStringDebug)' (bytes: \(queryCString))")
+
         // Build array of C strings for candidates
         let candidateCStrings: [[CChar]] = elements.map { element in
             element.title.cString(using: .utf8) ?? []
@@ -194,26 +204,27 @@ class ElementSearchService {
         // Prepare results buffer
         var results = Array(repeating: ContextMatchResult(candidate_index: 0, score: 0), count: elements.count)
 
-        // Call Rust FFI
-        let matchCount = results.withUnsafeMutableBufferPointer { resultsBuffer in
-            queryCString.withUnsafeBufferPointer { queryPtr in
-                // Create array of pointers to C strings
-                var candidatePtrs: [UnsafePointer<CChar>?] = candidateCStrings.map { cstring in
-                    cstring.withUnsafeBufferPointer { $0.baseAddress }
-                }
+        // Call Rust FFI - CRITICAL: Keep all C strings in scope during the entire call
+        // Pattern copied from RustBridge.swift (lines 238-274) which works correctly
+        let matchCount = queryCString.withUnsafeBufferPointer { queryPtr in
+            // Create array of pointers - must be created INSIDE a scope where candidateCStrings is alive
+            var ptrs: [UnsafePointer<CChar>?] = candidateCStrings.map { cstr in
+                cstr.withUnsafeBufferPointer { $0.baseAddress }
+            }
 
-                return candidatePtrs.withUnsafeMutableBufferPointer { ptrsBuffer in
+            return ptrs.withUnsafeMutableBufferPointer { candidatesPtr in
+                results.withUnsafeMutableBufferPointer { resultsBuffer in
                     rects.withUnsafeBufferPointer { rectsPtr in
                         focusedIndices.withUnsafeBufferPointer { indicesPtr in
                             search_with_context(
-                                queryPtr.baseAddress,
-                                UnsafePointer(ptrsBuffer.baseAddress),
+                                queryPtr.baseAddress!,
+                                candidatesPtr.baseAddress!,
                                 candidateCStrings.count,
                                 rectsPtr.baseAddress,
                                 rects.count,
                                 indicesPtr.baseAddress,
                                 focusedIndices.count,
-                                resultsBuffer.baseAddress,
+                                resultsBuffer.baseAddress!,
                                 resultsBuffer.count
                             )
                         }

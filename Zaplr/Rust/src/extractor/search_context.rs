@@ -1,6 +1,18 @@
 use super::fuzzy_matcher::{Rect, MatchResult, calculate_hybrid_score, normalize};
 use std::os::raw::c_char;
 use fuzzy_matcher::skim::SkimMatcherV2;
+use std::fs::OpenOptions;
+use std::io::Write;
+
+fn rust_log(msg: &str) {
+    if let Ok(mut file) = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open("/tmp/zaplr-rust-debug.log")
+    {
+        let _ = writeln!(file, "{}", msg);
+    }
+}
 
 /// Manages contextual search state for parent-child relationships
 pub struct SearchContext {
@@ -65,7 +77,9 @@ impl SearchContext {
         rects: &[Rect],
         parent_focused_index: usize,
     ) -> Vec<(usize, f64)> {
+        rust_log(&format!("🔍 Rust received query: '{}' (length={})", query, query.len()));
         let segments = self.parse_query(query);
+        rust_log(&format!("   Parsed into {} segments: {:?}", segments.len(), segments));
 
         if segments.len() == 1 {
             // Normal search - use fuzzy matcher directly
@@ -76,9 +90,17 @@ impl SearchContext {
         let parent_query = segments[0];
         let child_query = segments[1];
 
+        rust_log(&format!("🔍 Contextual search: parent='{}', child='{}'", parent_query, child_query));
+
         // First find parent matches
         let parent_matches = self.fuzzy_match_simple(parent_query, candidates);
+        rust_log(&format!("   Found {} parent matches for '{}'", parent_matches.len(), parent_query));
+        for (idx, score) in parent_matches.iter().take(5) {
+            rust_log(&format!("     - [{}] '{}' (score={})", idx, candidates[*idx], score));
+        }
+
         if parent_matches.is_empty() {
+            rust_log("   ❌ No parent matches found, returning empty");
             return Vec::new();
         }
 
@@ -100,12 +122,22 @@ impl SearchContext {
 
         // Filter parent_matches to only include the focused parent
         let parent_matches = vec![(focused_parent_idx, 1.0)];
+        rust_log(&format!("   Selected parent: [{}] '{}' at ({}, {})",
+            focused_parent_idx,
+            candidates[focused_parent_idx],
+            rects[focused_parent_idx].x,
+            rects[focused_parent_idx].y));
 
         // Find child matches with proximity scoring
         let child_matches = self.fuzzy_match_simple(child_query, candidates);
+        rust_log(&format!("   Found {} child matches for '{}'", child_matches.len(), child_query));
+        for (idx, score) in child_matches.iter().take(5) {
+            rust_log(&format!("     - [{}] '{}' (score={})", idx, candidates[*idx], score));
+        }
 
         // NEW ALGORITHM: For each child, find the BEST parent (closest one)
         // CRITICAL: Child must come AFTER parent in DOM order (child_idx > parent_idx)
+        rust_log(&format!("   Checking proximity for {} child candidates...", child_matches.len()));
         let mut results: Vec<(usize, f64)> = child_matches
             .into_iter()
             .filter_map(|(child_idx, text_score)| {
@@ -128,6 +160,8 @@ impl SearchContext {
                     // Allow ±100px vertical distance to handle elements above or below
                     let y_distance = (child_rect.y - parent_rect.y).abs();
                     if y_distance > 100.0 {
+                        rust_log(&format!("     [{}] '{}' at ({}, {}) REJECTED: y_distance={:.1}px > 100px from parent",
+                            child_idx, candidates[child_idx], child_rect.x, child_rect.y, y_distance));
                         continue;
                     }
 
@@ -138,6 +172,9 @@ impl SearchContext {
                         1, // Simplified: assume tree distance of 1
                     );
 
+                    rust_log(&format!("     [{}] '{}' at ({}, {}) ACCEPTED: y_distance={:.1}px, pixel_dist={:.1}px, proximity_score={:.3}",
+                        child_idx, candidates[child_idx], child_rect.x, child_rect.y, y_distance, pixel_dist, proximity_score));
+
                     // Track best parent for this child (closest in pixel distance)
                     if proximity_score > best_parent_score {
                         best_parent_score = proximity_score;
@@ -147,14 +184,19 @@ impl SearchContext {
                 }
 
                 // If no valid parent found, skip this child
-                let parent_idx = best_parent_idx?;
+                let _parent_idx = best_parent_idx?;
 
                 // Combine text score and proximity to best parent
                 let combined_score = 0.4 * text_score + 0.6 * best_parent_score;
 
+                rust_log(&format!("   ✅ Final result: [{}] '{}' combined_score={:.3} (text={:.3}, proximity={:.3})",
+                    child_idx, candidates[child_idx], combined_score, text_score, best_parent_score));
+
                 Some((child_idx, combined_score))
             })
             .collect();
+
+        rust_log(&format!("   Total results after proximity filtering: {}", results.len()));
 
         // Sort by combined score (descending)
         results.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap());

@@ -366,19 +366,8 @@ struct FocusableTextField: NSViewRepresentable {
                         return nil // Consume
                     }
 
-                    // ===== INTERCEPT Cmd+Backspace to clear text =====
-                    if event.keyCode == 51 {
-                        debugLog("🔑 CMD+Backspace detected - clearing search text")
-                        self.parent.text = ""
-                        if let textField = self.textField {
-                            textField.stringValue = ""
-                        }
-                        if TestingEnvironment.shared.isTestMode {
-                            ActionLogger.shared.log("key_pressed", context: ["key": "cmd+backspace"])
-                            ActionLogger.shared.log("search_text_cleared")
-                        }
-                        return nil // Consume
-                    }
+                    // Let NSTextField handle Cmd+Backspace natively
+                    // It will trigger controlTextDidChange which calls onSearchTextChange()
                 }
 
                 // ===== INTERCEPT Backspace on empty text =====

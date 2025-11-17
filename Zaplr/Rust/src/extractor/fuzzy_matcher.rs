@@ -7,7 +7,7 @@ use std::ffi::CStr;
 
 /// Normalise string: lowercase + remove diacritics
 /// Examples: "Boîte" -> "boite", "Café" -> "cafe"
-fn normalize(s: &str) -> String {
+pub fn normalize(s: &str) -> String {
     use unicode_normalization::char::is_combining_mark;
 
     s.nfd()
@@ -25,7 +25,7 @@ fn normalize(s: &str) -> String {
 /// 4. Final score = ((skim_score × 10) + levenshtein_score) × length_penalty_factor + word_bonus
 ///    → Word bonus is added AFTER penalty to avoid dilution by length differences
 ///    → This is a RANKER, not a FILTER. Every candidate gets a score.
-fn calculate_hybrid_score(
+pub fn calculate_hybrid_score(
     skim: &SkimMatcherV2,
     query: &str,
     candidate: &str,

@@ -1,5 +1,6 @@
-use super::fuzzy_matcher::{Rect, MatchResult};
+use super::fuzzy_matcher::{Rect, MatchResult, calculate_hybrid_score, normalize};
 use std::os::raw::c_char;
+use fuzzy_matcher::skim::SkimMatcherV2;
 
 /// Manages contextual search state for parent-child relationships
 pub struct SearchContext {
@@ -161,15 +162,28 @@ impl SearchContext {
         results
     }
 
-    /// Simple fuzzy matching wrapper (returns normalized scores 0-1)
+    /// Fuzzy matching wrapper using the same hybrid scoring as normal search
+    /// This ensures "zlx" matches "zlex", "fgpa" matches "FPGA", etc.
     fn fuzzy_match_simple(&self, query: &str, candidates: &[&str]) -> Vec<(usize, f64)> {
+        let matcher = SkimMatcherV2::default();
+        let norm_query = normalize(query);
+
         candidates
             .iter()
             .enumerate()
-            .filter(|(_, candidate)| {
-                candidate.to_lowercase().contains(&query.to_lowercase())
+            .filter_map(|(idx, candidate)| {
+                let norm_candidate = normalize(candidate);
+                let score = calculate_hybrid_score(&matcher, &norm_query, &norm_candidate);
+
+                // Only include matches with positive score
+                if score > 0 {
+                    // Normalize score to 0-1 range for proximity calculations
+                    let normalized = (score as f64 / 1000.0).min(1.0).max(0.0);
+                    Some((idx, normalized))
+                } else {
+                    None
+                }
             })
-            .map(|(idx, _)| (idx, 1.0))
             .collect()
     }
 }

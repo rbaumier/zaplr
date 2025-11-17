@@ -49,6 +49,7 @@ class ElementSearchService {
 
     /// Extract and filter elements for target app
     func extractAndFilter(targetApp: NSRunningApplication?, filterMode: FilterMode = .all) async -> Result<FilteredExtractionResult, AccessibilityError> {
+        debugLog("🔍 ElementSearchService.extractAndFilter() called for app: \(targetApp?.bundleIdentifier ?? "nil"), filterMode: \(filterMode.rawValue)")
         let result = await coordinator.extractAndFilter(targetApp: targetApp, filterMode: filterMode)
 
         if case .success(let filtered) = result {
@@ -57,17 +58,27 @@ class ElementSearchService {
                 filterMode.shouldShow(element: element)
             }
 
+            debugLog("🔍 ElementSearchService: Got \(filtered.elements.count) elements from coordinator, filtered to \(filteredElements.count)")
+
+            // Log first 3 element titles for debugging
+            let sampleTitles = filteredElements.prefix(3).map { $0.title }
+            debugLog("🔍 Sample elements: \(sampleTitles)")
+
             // Save to appropriate cache AND set as active
             if filterMode == .all {
                 self.cachedElementsAll = filteredElements
                 self.allElements = self.cachedElementsAll
+                debugLog("🔍 Updated cachedElementsAll and allElements with \(filteredElements.count) elements")
             } else {
                 self.cachedElementsInput = filteredElements
                 self.allElements = self.cachedElementsInput
+                debugLog("🔍 Updated cachedElementsInput and allElements with \(filteredElements.count) elements")
             }
 
             self.shortcutStartIndex = filtered.startIndex
             debugLog("🔍 ElementSearchService: Applied filterMode.\(filterMode.rawValue), \(filtered.elements.count) -> \(filteredElements.count) elements, cached")
+        } else {
+            debugLog("❌ ElementSearchService: Extraction failed with error")
         }
 
         return result

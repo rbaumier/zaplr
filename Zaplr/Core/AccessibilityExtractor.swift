@@ -338,6 +338,7 @@ class AccessibilityExtractor {
             if Constants.supportedBrowsers.contains(bundleID) {
                 currentURL = extractBrowserURL(from: appElement)
                 debugLog("🌐 Browser URL detected: \(currentURL ?? "unknown")")
+                debugLog("🌐 URL extraction timestamp: \(Date().timeIntervalSince1970)")
             }
         }
 
@@ -347,8 +348,11 @@ class AccessibilityExtractor {
             // For browsers: include URL in cache key to distinguish tabs
             let urlComponent = currentURL ?? "no-url"
             let titleComponent = windowTitle ?? "no-title"
-            windowID = "\(pid)-\(bundleID)-\(urlComponent.hashValue)-\(titleComponent.hashValue)"
+            let urlHash = urlComponent.hashValue
+            let titleHash = titleComponent.hashValue
+            windowID = "\(pid)-\(bundleID)-\(urlHash)-\(titleHash)"
             debugLog("🔑 Browser cache key: pid=\(pid), url=\(urlComponent), title=\(titleComponent)")
+            debugLog("🔑 Cache key components: urlHash=\(urlHash), titleHash=\(titleHash), fullKey=\(windowID)")
         } else {
             // For other apps: use window title if available
             let titleComponent = windowTitle ?? "no-title"
@@ -366,7 +370,9 @@ class AccessibilityExtractor {
         EventLogger.shared.log(.extractionStarted(targetApp: focusedApp.bundleIdentifier ?? "unknown"))
 
         // Check cache with validation
+        debugLog("🔍 Checking cache for key: \(windowID)")
         if let cached = accessibilityCache.getCachedElements(key: windowID) {
+            debugLog("📦 Found cached entry with \(cached.elements.count) elements, url=\(cached.url ?? "nil")")
             // Validate cache for browsers - URL must match
             if let bundleID = focusedApp.bundleIdentifier,
                Constants.supportedBrowsers.contains(bundleID) {
@@ -375,19 +381,24 @@ class AccessibilityExtractor {
                    let current = currentURL,
                    cachedURL == current {
                     debugLog("✅ Cache hit (URL matches): \(windowID)")
+                    debugLog("✅ Returning \(cached.elements.count) cached elements")
                     let filterContext = buildFilterContext(app: focusedApp, url: currentURL, windowTitle: windowTitle)
                     return .success((elements: cached.elements, context: filterContext))
                 } else {
                     // Cache invalid: URL is nil or doesn't match
                     debugLog("🔄 Cache invalidated: URL mismatch or nil (cached=\(cached.url ?? "nil"), current=\(currentURL ?? "nil"))")
+                    debugLog("🔄 Will perform fresh extraction")
                     // Continue with fresh extraction below
                 }
             } else {
                 // For non-browser apps, cache is valid if key matches
-                debugLog("✅ Cache hit: \(windowID)")
+                debugLog("✅ Cache hit (non-browser): \(windowID)")
+                debugLog("✅ Returning \(cached.elements.count) cached elements")
                 let filterContext = buildFilterContext(app: focusedApp, url: currentURL, windowTitle: windowTitle)
                 return .success((elements: cached.elements, context: filterContext))
             }
+        } else {
+            debugLog("📭 No cached entry found for this key")
         }
 
         debugLog("📭 Cache miss - extracting elements for window: \(windowID)")

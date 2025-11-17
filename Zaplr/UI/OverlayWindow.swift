@@ -525,6 +525,14 @@ class SearchInputWindowController: NSObject, ObservableObject {
             return
         }
 
+        // DEBUG: Log selected element title and details
+        let selectedElement = results[newIndex].element
+        debugLog("    📍 Selected element details:")
+        debugLog("       - Title: '\(selectedElement.title)'")
+        debugLog("       - Role: \(selectedElement.role)")
+        debugLog("       - Frame: \(selectedElement.frame)")
+        debugLog("       - IsStaticText: \(selectedElement.isStaticText)")
+
         debugLog("    → Moving cursor to element at index \(newIndex)")
         highlightCoordinator.moveCursorToElement(results[newIndex].element)
 

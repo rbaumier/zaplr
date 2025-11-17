@@ -273,6 +273,17 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         highlightLayers.removeAll()
         currentSelectedIndex = 0  // Reset selection tracking
 
+        // DEBUG: Log first selected element
+        if !highlights.isEmpty {
+            let firstElement = highlights[0]
+            debugLog("   📍 Initial selected element at index 0:")
+            debugLog("      - Frame: \(firstElement.frame)")
+            debugLog("      - Label: \(firstElement.label ?? "nil")")
+            debugLog("      - Alpha: \(firstElement.alpha)")
+            debugLog("      - LineWidth: \(firstElement.lineWidth)")
+            debugLog("      - IsStaticText: \(firstElement.isStaticText)")
+        }
+
         // Create label layers for highlights with labels
         guard let metalView = metalView else { return }
 
@@ -441,6 +452,18 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         }
 
         currentSelectedIndex = newIndex
+
+        // DEBUG: Log selected element details (NOTE: we don't have title here, need to get from controller)
+        if newIndex >= 0 && newIndex < highlights.count {
+            let selected = highlights[newIndex]
+            debugLog("   📍 Selected element at index \(newIndex):")
+            debugLog("      - Frame: \(selected.frame)")
+            debugLog("      - Label: \(selected.label ?? "nil")")
+            debugLog("      - Alpha: \(selected.alpha)")
+            debugLog("      - LineWidth: \(selected.lineWidth)")
+            debugLog("      - IsStaticText: \(selected.isStaticText)")
+            debugLog("      ⚠️  MISSING TITLE - need to log from SearchInputWindowController")
+        }
 
         // Update highlight colors for affected indices
         for index in [oldIndex, newIndex] {

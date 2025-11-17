@@ -125,10 +125,23 @@ class ElementSearchService {
             let rects = allElements.map { $0.frame }
             let matches = matcher.match(query: query, candidates: candidates, rects: rects, limit: limit)
 
+            // DEBUG: Log top 10 fuzzy match results
+            debugLog("🔍 Fuzzy search for '\(query)' - Top \(min(10, matches.count)) results:")
+            for (idx, match) in matches.prefix(10).enumerated() {
+                let element = allElements.first { $0.title == match.text }
+                debugLog("   [\(idx)] score=\(match.score) title='\(match.text)' isStaticText=\(element?.isStaticText ?? false)")
+            }
+
             var usedIndices = Set<Int>()
             return matches.compactMap { matchResult in
                 for (index, element) in allElements.enumerated() {
                     if !usedIndices.contains(index) && element.title == matchResult.text {
+                        // Filter out static text in normal search (keep them only for contextual search)
+                        // Static text can be used as parent in "text child" queries, but not shown in direct results
+                        if element.isStaticText {
+                            continue
+                        }
+
                         usedIndices.insert(index)
                         return SearchResult(element: element, score: matchResult.score, matchedIndices: matchResult.matchedIndices)
                     }

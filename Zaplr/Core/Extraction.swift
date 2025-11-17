@@ -85,12 +85,16 @@ class ElementPropertyExtractor {
             }
         } else {
             // For non-input elements: use standard priority
+            // Priority: title > description > help > value
             if let titleStr = getAttribute(element: axElement, attribute: kAXTitleAttribute) as? String, !titleStr.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 title = titleStr.trimmingCharacters(in: .whitespacesAndNewlines)
                 foundAttribute = "title"
             } else if let descStr = getAttribute(element: axElement, attribute: kAXDescriptionAttribute) as? String, !descStr.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 title = descStr.trimmingCharacters(in: .whitespacesAndNewlines)
                 foundAttribute = "desc"
+            } else if let helpStr = getAttribute(element: axElement, attribute: kAXHelpAttribute) as? String, !helpStr.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                title = helpStr.trimmingCharacters(in: .whitespacesAndNewlines)
+                foundAttribute = "help"
             } else if let valueStr = getAttribute(element: axElement, attribute: kAXValueAttribute) as? String, !valueStr.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 title = valueStr.trimmingCharacters(in: .whitespacesAndNewlines)
                 foundAttribute = "value"

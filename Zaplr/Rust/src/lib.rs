@@ -4,6 +4,8 @@
 pub mod extractor;
 pub mod state;
 pub mod ffi;
+pub mod bridge;
 
 // Re-export FFI functions
 pub use ffi::search_context_ffi::*;
+pub use bridge::*;

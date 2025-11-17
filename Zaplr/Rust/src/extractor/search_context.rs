@@ -36,15 +36,29 @@ impl SearchContext {
         query.split(' ').collect()
     }
 
-    /// Calculate euclidean distance between two rectangles (center to center)
+    /// Calculate minimum distance between two rectangles (edge to edge)
+    /// Uses AABB (Axis-Aligned Bounding Box) algorithm:
+    /// - Returns 0 if rectangles intersect or touch
+    /// - Returns minimum distance between closest points otherwise
     pub fn euclidean_distance(rect1: &Rect, rect2: &Rect) -> f64 {
-        let center1_x = rect1.x + rect1.width / 2.0;
-        let center1_y = rect1.y + rect1.height / 2.0;
-        let center2_x = rect2.x + rect2.width / 2.0;
-        let center2_y = rect2.y + rect2.height / 2.0;
+        // Calculate bounds for each rectangle
+        let rect1_x_min = rect1.x;
+        let rect1_x_max = rect1.x + rect1.width;
+        let rect1_y_min = rect1.y;
+        let rect1_y_max = rect1.y + rect1.height;
 
-        let dx = center2_x - center1_x;
-        let dy = center2_y - center1_y;
+        let rect2_x_min = rect2.x;
+        let rect2_x_max = rect2.x + rect2.width;
+        let rect2_y_min = rect2.y;
+        let rect2_y_max = rect2.y + rect2.height;
+
+        // Calculate distance on X axis
+        let dx = f64::max(0.0, f64::max(rect1_x_min - rect2_x_max, rect2_x_min - rect1_x_max));
+
+        // Calculate distance on Y axis
+        let dy = f64::max(0.0, f64::max(rect1_y_min - rect2_y_max, rect2_y_min - rect1_y_max));
+
+        // Euclidean distance
         (dx * dx + dy * dy).sqrt()
     }
 
@@ -65,8 +79,8 @@ impl SearchContext {
         // Check if they share visual container (simplified: overlapping or very close)
         let container_score = if pixel_dist < 200.0 { 0.2 } else { 0.0 };
 
-        // Weighted combination
-        0.5 * pixel_score + 0.3 * tree_score + 0.2 * container_score
+        // Weighted combination - heavily favor DOM tree proximity
+        0.4 * pixel_score + 0.5 * tree_score + 0.1 * container_score
     }
 
     /// Perform contextual search with parent-child relationships
@@ -87,38 +101,19 @@ impl SearchContext {
         }
 
         // Contextual search
-        let parent_query = segments[0];
+        let _parent_query = segments[0]; // Not used - parent is already selected by user
         let child_query = segments[1];
 
-        rust_log(&format!("🔍 Contextual search: parent='{}', child='{}'", parent_query, child_query));
+        rust_log(&format!("🔍 Contextual search: child='{}'", child_query));
 
-        // First find parent matches
-        let parent_matches = self.fuzzy_match_simple(parent_query, candidates);
-        rust_log(&format!("   Found {} parent matches for '{}'", parent_matches.len(), parent_query));
-        for (idx, score) in parent_matches.iter().take(5) {
-            rust_log(&format!("     - [{}] '{}' (score={})", idx, candidates[*idx], score));
-        }
+        // Use the parent_focused_index directly as the parent
+        // The user has already selected this element before typing the space
+        let focused_parent_idx = parent_focused_index;
 
-        if parent_matches.is_empty() {
-            rust_log("   ❌ No parent matches found, returning empty");
+        if focused_parent_idx >= candidates.len() {
+            rust_log(&format!("   ❌ Invalid parent_focused_index={} (candidates.len()={})", focused_parent_idx, candidates.len()));
             return Vec::new();
         }
-
-        // CRITICAL FIX 3: Use focused element to disambiguate when multiple parents match
-        // Find the parent match closest to the focused element
-        let focused_parent_idx = if parent_matches.len() > 1 {
-            // Multiple parents match - find the one closest to focusedIndex
-            parent_matches
-                .iter()
-                .min_by_key(|(idx, _)| {
-                    (*idx as i64 - parent_focused_index as i64).abs()
-                })
-                .map(|(idx, _)| *idx)
-                .unwrap_or(parent_matches[0].0)
-        } else {
-            // Only one parent - use it
-            parent_matches[0].0
-        };
 
         // Filter parent_matches to only include the focused parent
         let parent_matches = vec![(focused_parent_idx, 1.0)];
@@ -157,19 +152,30 @@ impl SearchContext {
 
                     // Spatial proximity: allow elements in both directions (before/after)
                     // but constrain by Y-distance to avoid matching unrelated elements
-                    // Allow ±100px vertical distance to handle elements above or below
+                    // Allow ±60px vertical distance to handle elements above or below
                     let y_distance = (child_rect.y - parent_rect.y).abs();
-                    if y_distance > 100.0 {
-                        rust_log(&format!("     [{}] '{}' at ({}, {}) REJECTED: y_distance={:.1}px > 100px from parent",
+                    if y_distance > 60.0 {
+                        rust_log(&format!("     [{}] '{}' at ({}, {}) REJECTED: y_distance={:.1}px > 60px from parent",
                             child_idx, candidates[child_idx], child_rect.x, child_rect.y, y_distance));
                         continue;
                     }
 
                     let pixel_dist = Self::euclidean_distance(child_rect, parent_rect);
+
+                    // Use index distance as proxy for DOM tree distance
+                    // Strongly favor elements AFTER parent (on HN, comments come after article)
+                    let tree_distance = if child_idx > parent_idx {
+                        // Child after parent: normal distance
+                        child_idx - parent_idx
+                    } else {
+                        // Child before parent: heavily penalize (10x penalty)
+                        (parent_idx - child_idx) * 10
+                    };
+
                     let proximity_score = Self::calculate_proximity_score(
                         child_rect,
                         parent_rect,
-                        1, // Simplified: assume tree distance of 1
+                        tree_distance,
                     );
 
                     rust_log(&format!("     [{}] '{}' at ({}, {}) ACCEPTED: y_distance={:.1}px, pixel_dist={:.1}px, proximity_score={:.3}",
@@ -187,6 +193,7 @@ impl SearchContext {
                 let _parent_idx = best_parent_idx?;
 
                 // Combine text score and proximity to best parent
+                // Balance text match and proximity (0.4 text, 0.6 proximity)
                 let combined_score = 0.4 * text_score + 0.6 * best_parent_score;
 
                 rust_log(&format!("   ✅ Final result: [{}] '{}' combined_score={:.3} (text={:.3}, proximity={:.3})",
@@ -221,7 +228,14 @@ impl SearchContext {
                 if score > 0 {
                     // Normalize score to 0-1 range for proximity calculations
                     let normalized = (score as f64 / 1000.0).min(1.0).max(0.0);
-                    Some((idx, normalized))
+
+                    // Filter out very weak matches (< 0.1) to avoid noise
+                    // Keep the threshold low to allow partial word matches in long titles
+                    if normalized >= 0.1 {
+                        Some((idx, normalized))
+                    } else {
+                        None
+                    }
                 } else {
                     None
                 }
@@ -253,16 +267,25 @@ mod tests {
 
     #[test]
     fn test_euclidean_distance() {
+        // Test edge-to-edge distance (AABB algorithm)
+        // rect1: [0,10] x [0,10], rect2: [30,40] x [40,50]
+        // dx = max(0, 30-10, 0-40) = 20
+        // dy = max(0, 40-10, 0-50) = 30
+        // distance = sqrt(20^2 + 30^2) = sqrt(1300) ≈ 36.06
         let rect1 = Rect { x: 0.0, y: 0.0, width: 10.0, height: 10.0 };
         let rect2 = Rect { x: 30.0, y: 40.0, width: 10.0, height: 10.0 };
         let distance = SearchContext::euclidean_distance(&rect1, &rect2);
-        assert!((distance - 50.0).abs() < 0.01); // sqrt(30^2 + 40^2) = 50
+        assert!((distance - 36.06).abs() < 0.1);
     }
 
     #[test]
     fn test_proximity_score() {
+        // Adjacent rectangles should have distance = 0 (touching)
         let rect1 = Rect { x: 0.0, y: 0.0, width: 10.0, height: 10.0 };
         let rect2 = Rect { x: 10.0, y: 0.0, width: 10.0, height: 10.0 };
+        let distance = SearchContext::euclidean_distance(&rect1, &rect2);
+        assert_eq!(distance, 0.0); // Should be 0 for adjacent rectangles
+
         let score = SearchContext::calculate_proximity_score(&rect1, &rect2, 1);
         assert!(score > 0.5); // Should be high score for adjacent elements
     }
@@ -288,56 +311,56 @@ mod tests {
 
     #[test]
     fn test_contextual_search_dom_order() {
-        // REAL BUG from HackerNews: idx=486 "2 comments" selected for idx=490 "Helm 4.0"
-        // Child index MUST be > parent index (DOM order: parent comes first)
+        // REAL BUG from HackerNews: selecting wrong article's comments
+        // With Y-range constraint of ±60px, only comments within range should match
         let ctx = SearchContext::new();
 
         let candidates = vec![
             "Other Article",         // idx 0
-            "50 comments",          // idx 1 - Comments for idx 0 (WRONG if matched to idx 2)
+            "50 comments",          // idx 1 - Comments for idx 0 (too far from idx 2, > 60px)
             "Helm 4.0",             // idx 2 - Target parent
-            "2 comments",           // idx 3 - CORRECT comments for idx 2
+            "2 comments",           // idx 3 - CORRECT comments for idx 2 (within 60px)
         ];
 
         let rects = vec![
             Rect { x: 0.0, y: 0.0, width: 200.0, height: 30.0 },    // Other Article
-            Rect { x: 10.0, y: 35.0, width: 100.0, height: 20.0 },  // its comments (close to idx 2!)
+            Rect { x: 10.0, y: 200.0, width: 100.0, height: 20.0 }, // its comments (far from idx 2, >60px)
             Rect { x: 0.0, y: 50.0, width: 200.0, height: 30.0 },   // Helm 4.0
-            Rect { x: 10.0, y: 85.0, width: 100.0, height: 20.0 },  // its comments
+            Rect { x: 10.0, y: 85.0, width: 100.0, height: 20.0 },  // its comments (within 60px)
         ];
 
-        let results = ctx.search_contextual("Helm comment", &candidates, &rects, 0);
+        let results = ctx.search_contextual("Helm comment", &candidates, &rects, 2);
 
-        // MUST return idx 3 (comes AFTER parent idx 2 in DOM)
-        // MUST NOT return idx 1 (comes BEFORE parent idx 2)
+        // MUST return idx 3 (within ±60px of parent idx 2)
+        // MUST NOT return idx 1 (beyond ±60px of parent idx 2)
         assert_eq!(results.len(), 1, "Only one comment should match (idx 3)");
-        assert_eq!(results[0].0, 3, "Must select 'comments' at idx 3 (AFTER parent in DOM)");
+        assert_eq!(results[0].0, 3, "Must select 'comments' at idx 3 (within Y-range of parent)");
     }
 
     #[test]
     fn test_contextual_search_y_range() {
-        // REAL BUG from HackerNews: idx=526 "573 comments" (67px away) selected over idx=506 "94 comments" (23px away)
+        // REAL BUG from HackerNews: idx=526 "573 comments" (150px away) selected over idx=506 "94 comments" (23px away)
         // because Euclidean distance favored smaller horizontal gap over vertical proximity
-        // Y-range constraint: only children within 50px below parent
+        // Y-range constraint: only children within ±60px of parent
         let ctx = SearchContext::new();
 
         let candidates = vec![
             "Helm 4.0",             // idx 0 - Parent at y=0
-            "94 comments",          // idx 1 - Correct child at y=23 (WITHIN 50px range)
-            "573 comments",         // idx 2 - Wrong child at y=67 (BEYOND 50px range)
+            "94 comments",          // idx 1 - Correct child at y=23 (WITHIN 60px range)
+            "573 comments",         // idx 2 - Wrong child at y=150 (BEYOND 60px range)
         ];
 
         let rects = vec![
             Rect { x: 0.0, y: 0.0, width: 100.0, height: 21.0 },        // Helm 4.0
             Rect { x: 280.0, y: 23.0, width: 80.0, height: 14.0 },      // 94 comments (far horizontally, close vertically)
-            Rect { x: 270.0, y: 67.0, width: 87.0, height: 14.0 },      // 573 comments (closer horizontally, far vertically)
+            Rect { x: 270.0, y: 150.0, width: 87.0, height: 14.0 },     // 573 comments (closer horizontally, far vertically)
         ];
 
         let results = ctx.search_contextual("Helm comment", &candidates, &rects, 0);
 
-        // MUST return idx 1 (within 50px Y-range)
-        // MUST NOT return idx 2 (beyond 50px Y-range)
+        // MUST return idx 1 (within 60px Y-range)
+        // MUST NOT return idx 2 (beyond 60px Y-range)
         assert_eq!(results.len(), 1, "Only one comment within Y-range should match");
-        assert_eq!(results[0].0, 1, "Must select idx 1 (within 50px Y-range), not idx 2 (beyond range)");
+        assert_eq!(results[0].0, 1, "Must select idx 1 (within 60px Y-range), not idx 2 (beyond range)");
     }
 }

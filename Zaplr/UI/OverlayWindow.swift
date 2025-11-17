@@ -84,6 +84,9 @@ class SearchInputWindowController: NSObject, ObservableObject {
 
     @Published var filterMode: FilterMode = .all  // Bound to SearchView filter mode indicator
 
+    // For contextual search: remember the parent element index when user types space
+    private var contextParentIndex: Int = 0
+
     // State management - @Published for SwiftUI view updates
     @Published var currentError: AccessibilityError?  // Triggers ErrorView display
     @Published var isVisible: Bool = false            // Controls window visibility
@@ -468,21 +471,28 @@ class SearchInputWindowController: NSObject, ObservableObject {
 
         debugLog("    → Searching with query='\(searchQuery)', limit=50")
 
-        // For contextual search (queries with space), pass the currently focused element's index
-        var focusedElementIndex = 0
-        if !results.isEmpty && selectedIndex < results.count {
-            let focusedElement = results[selectedIndex].element
-            // Find this element in allElements by comparing frame and title
-            focusedElementIndex = searchService.allElements.firstIndex(where: {
-                $0.title == focusedElement.title && $0.frame == focusedElement.frame
-            }) ?? 0
-            debugLog("    → Focused element: '\(focusedElement.title)' at index \(focusedElementIndex)")
-        }
+        // For contextual search (queries with space), use the saved contextParentIndex
+        let isContextualSearch = searchQuery.contains(" ")
+        let focusedIndexForSearch = isContextualSearch ? contextParentIndex : 0
 
-        results = searchService.search(query: searchQuery, limit: 50, focusedIndex: focusedElementIndex)
+        // Perform the search
+        results = searchService.search(query: searchQuery, limit: 50, focusedIndex: focusedIndexForSearch)
 
         let initialSelectedIndex = computeInitialSelection()
         debugLog("    → initialSelectedIndex=\(initialSelectedIndex), results.count=\(results.count)")
+
+        // Update contextParentIndex AFTER search for normal queries
+        // This ensures we use the NEW results to find the selected element
+        if !isContextualSearch && !results.isEmpty && initialSelectedIndex < results.count {
+            let focusedElement = results[initialSelectedIndex].element
+            // Find this element in allElements by comparing frame and title
+            contextParentIndex = searchService.allElements.firstIndex(where: {
+                $0.title == focusedElement.title && $0.frame == focusedElement.frame
+            }) ?? 0
+            debugLog("    → Updated context parent: '\(focusedElement.title)' at index \(contextParentIndex)")
+        } else if isContextualSearch {
+            debugLog("    → Using context parent at index \(contextParentIndex)")
+        }
 
         EventLogger.shared.log(.searchQueryChanged(query: searchQuery, resultsCount: results.count))
 
@@ -496,6 +506,13 @@ class SearchInputWindowController: NSObject, ObservableObject {
 
         debugLog("    → Setting selectedIndex=\(initialSelectedIndex)")
         selectedIndex = initialSelectedIndex
+
+        // Update highlight selection to show green highlight
+        if !results.isEmpty && initialSelectedIndex < results.count {
+            debugLog("    → Calling updateSelection(\(initialSelectedIndex)) to show green highlight")
+            updateSelection(to: initialSelectedIndex)
+        }
+
         debugLog("    → updateResults() COMPLETED")
     }
 

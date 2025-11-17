@@ -116,20 +116,17 @@ impl SearchContext {
                 let mut best_parent_dist = f64::MAX;
 
                 for &(parent_idx, _) in &parent_matches {
-                    // CRITICAL FIX: Child must be AFTER parent in DOM
-                    // On HN, article title comes before "N comments" link
-                    // idx=486 "2 comments" cannot be child of idx=490 "Helm 4.0"
-                    if child_idx <= parent_idx {
-                        continue;
-                    }
+                    // REMOVED: Child must be AFTER parent constraint
+                    // On HN, upvote comes BEFORE title in DOM, so we need to search both directions
+                    // and just find the closest element spatially
 
                     let parent_rect = &rects[parent_idx];
 
-                    // CRITICAL FIX 2: In vertical lists, Y-distance matters more than X-distance
-                    // Only consider children within 50px below the parent's top edge
-                    // Example: Helm at y=1158, correct comments at y=1181 (23px), wrong at y=1225 (67px)
-                    let y_distance = child_rect.y - parent_rect.y;
-                    if y_distance < 0.0 || y_distance > 50.0 {
+                    // Spatial proximity: allow elements in both directions (before/after)
+                    // but constrain by Y-distance to avoid matching unrelated elements
+                    // Allow ±100px vertical distance to handle elements above or below
+                    let y_distance = (child_rect.y - parent_rect.y).abs();
+                    if y_distance > 100.0 {
                         continue;
                     }
 
@@ -140,7 +137,7 @@ impl SearchContext {
                         1, // Simplified: assume tree distance of 1
                     );
 
-                    // Track best parent for this child
+                    // Track best parent for this child (closest in pixel distance)
                     if proximity_score > best_parent_score {
                         best_parent_score = proximity_score;
                         best_parent_idx = Some(parent_idx);

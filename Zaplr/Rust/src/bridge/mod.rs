@@ -19,35 +19,49 @@ mod ffi {
     }
 
     extern "Rust" {
+        // Original function - requires Vectorizable conformance (not available in swift-bridge 0.1)
+        // fn search_with_context_bridge(
+        //     query: String,
+        //     candidates: Vec<String>,
+        //     rects: Vec<ContextRect>,
+        //     focused_index: usize,
+        // ) -> Vec<ContextMatchResult>;
+
+        // Workaround: Flatten both inputs and outputs to primitive types
         fn search_with_context_bridge(
             query: String,
             candidates: Vec<String>,
-            rects: Vec<ContextRect>,
+            rects_x: Vec<f64>,
+            rects_y: Vec<f64>,
+            rects_width: Vec<f64>,
+            rects_height: Vec<f64>,
             focused_index: usize,
-        ) -> Vec<ContextMatchResult>;
+        ) -> Vec<u32>;  // Return just the indices instead of ContextMatchResult structs
     }
 }
 
 pub fn search_with_context_bridge(
     query: String,
     candidates: Vec<String>,
-    rects: Vec<ffi::ContextRect>,
+    rects_x: Vec<f64>,
+    rects_y: Vec<f64>,
+    rects_width: Vec<f64>,
+    rects_height: Vec<f64>,
     focused_index: usize,
-) -> Vec<ffi::ContextMatchResult> {
+) -> Vec<u32> {
     eprintln!("🦀 Rust: search_with_context_bridge called");
     eprintln!("🦀 Query: '{}' (length={})", query, query.len());
     eprintln!("🦀 Candidates: {} items", candidates.len());
-    eprintln!("🦀 Rects: {} items", rects.len());
+    eprintln!("🦀 Rects: {} items", rects_x.len());
     eprintln!("🦀 Focused index: {}", focused_index);
 
-    // Convert ContextRect to internal Rect
-    let rust_rects: Vec<Rect> = rects
-        .iter()
-        .map(|r| Rect {
-            x: r.x,
-            y: r.y,
-            width: r.width,
-            height: r.height,
+    // Reconstruct rects from flat arrays
+    let rust_rects: Vec<Rect> = (0..rects_x.len())
+        .map(|i| Rect {
+            x: rects_x[i],
+            y: rects_y[i],
+            width: rects_width[i],
+            height: rects_height[i],
         })
         .collect();
 
@@ -60,12 +74,9 @@ pub fn search_with_context_bridge(
 
     eprintln!("🦀 Rust: Found {} results", results.len());
 
-    // Convert to ContextMatchResult
+    // Return just the candidate indices (scores are not used on Swift side anyway)
     results
         .iter()
-        .map(|(idx, score)| ffi::ContextMatchResult {
-            candidate_index: *idx as u32,
-            score: (score * 1000.0) as i32,
-        })
+        .map(|(idx, _score)| *idx as u32)
         .collect()
 }

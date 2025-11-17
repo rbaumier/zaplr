@@ -2,33 +2,6 @@ import Foundation
 import AppKit
 import Combine
 
-// FFI types for contextual search
-struct ContextRect {
-    var x: Double
-    var y: Double
-    var width: Double
-    var height: Double
-}
-
-struct ContextMatchResult {
-    var candidate_index: UInt32
-    var score: Int32
-}
-
-// FFI function declaration
-@_silgen_name("search_with_context")
-func search_with_context(
-    _ query: UnsafePointer<CChar>?,
-    _ candidates: UnsafePointer<UnsafePointer<CChar>?>?,
-    _ candidates_len: Int,
-    _ rects: UnsafePointer<ContextRect>?,
-    _ rects_len: Int,
-    _ focused_indices: UnsafePointer<Int>?,
-    _ focused_indices_len: Int,
-    _ results_out: UnsafeMutablePointer<ContextMatchResult>?,
-    _ results_capacity: Int
-) -> Int
-
 /// Service responsible for element extraction and fuzzy matching
 class ElementSearchService {
     private let coordinator: ExtractionCoordinator
@@ -163,83 +136,57 @@ class ElementSearchService {
         }
     }
 
-    /// Perform contextual search using Rust FFI
+    /// Perform contextual search using swift-bridge
     private func searchContextual(
         query: String,
         elements: [UIElement],
         focusedIndices: [Int]
     ) -> [UIElement] {
-        // DEBUG: Log all elements to JSON for offline analysis
-        // logElementsToJSON(query: query, elements: elements, focusedIndices: focusedIndices)
+        debugLog("🔍 Swift: Contextual search via swift-bridge with query='\(query)'")
 
-        // Convert strings to C strings
-        guard let queryCString = query.cString(using: .utf8) else {
-            return []
+        // Convert elements to candidates (RustVec<RustString>)
+        var candidatesVec = RustVec<RustString>()
+        for element in elements {
+            candidatesVec.push(value: RustString(element.title))
         }
 
-        // DEBUG: Log the C string to verify it's correct
-        let queryCStringDebug = queryCString.withUnsafeBufferPointer { ptr in
-            if let baseAddr = ptr.baseAddress {
-                return String(cString: baseAddr)
-            }
-            return "nil"
-        }
-        debugLog("🔍 Swift: queryCString = '\(queryCStringDebug)' (bytes: \(queryCString))")
-
-        // Build array of C strings for candidates
-        let candidateCStrings: [[CChar]] = elements.map { element in
-            element.title.cString(using: .utf8) ?? []
+        // Flatten element frames into separate arrays (workaround for swift-bridge 0.1 limitation)
+        var rectsX = RustVec<Double>()
+        var rectsY = RustVec<Double>()
+        var rectsWidth = RustVec<Double>()
+        var rectsHeight = RustVec<Double>()
+        for element in elements {
+            rectsX.push(value: element.frame.origin.x)
+            rectsY.push(value: element.frame.origin.y)
+            rectsWidth.push(value: element.frame.size.width)
+            rectsHeight.push(value: element.frame.size.height)
         }
 
-        // Convert rects
-        let rects = elements.map { element in
-            ContextRect(
-                x: element.frame.origin.x,
-                y: element.frame.origin.y,
-                width: element.frame.size.width,
-                height: element.frame.size.height
-            )
-        }
+        let focusedIndex = focusedIndices.first ?? 0
 
-        // Prepare results buffer
-        var results = Array(repeating: ContextMatchResult(candidate_index: 0, score: 0), count: elements.count)
+        // Call Rust via swift-bridge (automatic memory management!)
+        let resultIndices = search_with_context_bridge(
+            RustString(query),
+            candidatesVec,
+            rectsX,
+            rectsY,
+            rectsWidth,
+            rectsHeight,
+            UInt(focusedIndex)
+        )
 
-        // Call Rust FFI - CRITICAL: Keep all C strings in scope during the entire call
-        // Pattern copied from RustBridge.swift (lines 238-274) which works correctly
-        let matchCount = queryCString.withUnsafeBufferPointer { queryPtr in
-            // Create array of pointers - must be created INSIDE a scope where candidateCStrings is alive
-            var ptrs: [UnsafePointer<CChar>?] = candidateCStrings.map { cstr in
-                cstr.withUnsafeBufferPointer { $0.baseAddress }
-            }
-
-            return ptrs.withUnsafeMutableBufferPointer { candidatesPtr in
-                results.withUnsafeMutableBufferPointer { resultsBuffer in
-                    rects.withUnsafeBufferPointer { rectsPtr in
-                        focusedIndices.withUnsafeBufferPointer { indicesPtr in
-                            search_with_context(
-                                queryPtr.baseAddress!,
-                                candidatesPtr.baseAddress!,
-                                candidateCStrings.count,
-                                rectsPtr.baseAddress,
-                                rects.count,
-                                indicesPtr.baseAddress,
-                                focusedIndices.count,
-                                resultsBuffer.baseAddress!,
-                                resultsBuffer.count
-                            )
-                        }
-                    }
+        // Convert result indices back to UIElements
+        var matchedElements: [UIElement] = []
+        for i in 0..<resultIndices.len() {
+            if let idx = resultIndices.get(index: UInt(i)) {
+                let elementIdx = Int(idx)
+                if elementIdx < elements.count {
+                    matchedElements.append(elements[elementIdx])
                 }
             }
         }
 
-        // Convert results back to UIElements
-        let matchedElements = (0..<matchCount).compactMap { i -> UIElement? in
-            let index = Int(results[i].candidate_index)
-            guard index < elements.count else { return nil }
-            return elements[index]
-        }
-
+        debugLog("🔍 Swift: Found \(matchedElements.count) matches via swift-bridge")
         return matchedElements
     }
 

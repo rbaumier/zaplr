@@ -5,6 +5,6 @@ typedef struct __swift_bridge__$ContextRect { double x; double y; double width; 
 typedef struct __swift_bridge__$Option$ContextRect { bool is_some; __swift_bridge__$ContextRect val; } __swift_bridge__$Option$ContextRect;
 typedef struct __swift_bridge__$ContextMatchResult { uint32_t candidate_index; int32_t score; } __swift_bridge__$ContextMatchResult;
 typedef struct __swift_bridge__$Option$ContextMatchResult { bool is_some; __swift_bridge__$ContextMatchResult val; } __swift_bridge__$Option$ContextMatchResult;
-void* __swift_bridge__$search_with_context_bridge(void* query, void* candidates, void* rects, uintptr_t focused_index);
+void* __swift_bridge__$search_with_context_bridge(void* query, void* candidates, void* rects_x, void* rects_y, void* rects_width, void* rects_height, uintptr_t focused_index);
 
 

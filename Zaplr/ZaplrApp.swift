@@ -215,14 +215,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // Log app launch for testing
         EventLogger.shared.log(.appLaunched)
 
-        // Test Rust bridge connection
-        let rustExtractor = RustExtractor()
-        if rustExtractor.testConnection() {
-            debugLog("✅ Rust extraction engine initialized")
-        } else {
-            debugLog("❌ Rust extraction engine connection failed")
-        }
-
         menuBarManager.setup()
         menuBarManager.onQuitClicked = {
             NSApp.terminate(nil)

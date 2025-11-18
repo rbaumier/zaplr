@@ -3,7 +3,6 @@
 
 pub mod extractor;
 pub mod state;
-pub mod ffi;
 pub mod bridge;
 
 // Re-export bridge functions

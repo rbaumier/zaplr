@@ -1,4 +1,3 @@
-use std::ffi::CString;
 use std::fs::OpenOptions;
 use std::io::Write;
 

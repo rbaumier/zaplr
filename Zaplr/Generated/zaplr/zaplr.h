@@ -5,6 +5,27 @@ typedef struct __swift_bridge__$ContextRect { double x; double y; double width; 
 typedef struct __swift_bridge__$Option$ContextRect { bool is_some; __swift_bridge__$ContextRect val; } __swift_bridge__$Option$ContextRect;
 typedef struct __swift_bridge__$ContextMatchResult { uint32_t candidate_index; int32_t score; } __swift_bridge__$ContextMatchResult;
 typedef struct __swift_bridge__$Option$ContextMatchResult { bool is_some; __swift_bridge__$ContextMatchResult val; } __swift_bridge__$Option$ContextMatchResult;
+typedef struct __swift_bridge__$StateDiffBridge { uint8_t tag; uintptr_t old_index; uintptr_t new_index; } __swift_bridge__$StateDiffBridge;
+typedef struct __swift_bridge__$Option$StateDiffBridge { bool is_some; __swift_bridge__$StateDiffBridge val; } __swift_bridge__$Option$StateDiffBridge;
+typedef struct ZaplrState ZaplrState;
+void __swift_bridge__$ZaplrState$_free(void* self);
+
+void* __swift_bridge__$Vec_ZaplrState$new(void);
+void __swift_bridge__$Vec_ZaplrState$drop(void* vec_ptr);
+void __swift_bridge__$Vec_ZaplrState$push(void* vec_ptr, void* item_ptr);
+void* __swift_bridge__$Vec_ZaplrState$pop(void* vec_ptr);
+void* __swift_bridge__$Vec_ZaplrState$get(void* vec_ptr, uintptr_t index);
+void* __swift_bridge__$Vec_ZaplrState$get_mut(void* vec_ptr, uintptr_t index);
+uintptr_t __swift_bridge__$Vec_ZaplrState$len(void* vec_ptr);
+void* __swift_bridge__$Vec_ZaplrState$as_ptr(void* vec_ptr);
+
 void* __swift_bridge__$search_with_context_bridge(void* query, void* candidates, void* rects_x, void* rects_y, void* rects_width, void* rects_height, uintptr_t focused_index);
+void* __swift_bridge__$ZaplrState$new(void);
+uintptr_t __swift_bridge__$ZaplrState$selected_index(void* self);
+uintptr_t __swift_bridge__$ZaplrState$shortcut_start_index(void* self);
+bool __swift_bridge__$ZaplrState$is_showing(void* self);
+struct __swift_bridge__$StateDiffBridge __swift_bridge__$ZaplrState$dispatch_show_bridge(void* self, void* x, void* y, void* width, void* height, void* titles, void* labels, uintptr_t selected_index, uintptr_t shortcut_start_index);
+struct __swift_bridge__$StateDiffBridge __swift_bridge__$ZaplrState$dispatch_select_index_bridge(void* self, uintptr_t index);
+struct __swift_bridge__$StateDiffBridge __swift_bridge__$ZaplrState$dispatch_hide_bridge(void* self);
 
 

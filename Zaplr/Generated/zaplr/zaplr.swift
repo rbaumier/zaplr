@@ -83,5 +83,152 @@ extension __swift_bridge__$Option$ContextMatchResult {
         }
     }
 }
+public struct StateDiffBridge {
+    public var tag: UInt8
+    public var old_index: UInt
+    public var new_index: UInt
+
+    public init(tag: UInt8,old_index: UInt,new_index: UInt) {
+        self.tag = tag
+        self.old_index = old_index
+        self.new_index = new_index
+    }
+
+    @inline(__always)
+    func intoFfiRepr() -> __swift_bridge__$StateDiffBridge {
+        { let val = self; return __swift_bridge__$StateDiffBridge(tag: val.tag, old_index: val.old_index, new_index: val.new_index); }()
+    }
+}
+extension __swift_bridge__$StateDiffBridge {
+    @inline(__always)
+    func intoSwiftRepr() -> StateDiffBridge {
+        { let val = self; return StateDiffBridge(tag: val.tag, old_index: val.old_index, new_index: val.new_index); }()
+    }
+}
+extension __swift_bridge__$Option$StateDiffBridge {
+    @inline(__always)
+    func intoSwiftRepr() -> Optional<StateDiffBridge> {
+        if self.is_some {
+            return self.val.intoSwiftRepr()
+        } else {
+            return nil
+        }
+    }
+
+    @inline(__always)
+    static func fromSwiftRepr(_ val: Optional<StateDiffBridge>) -> __swift_bridge__$Option$StateDiffBridge {
+        if let v = val {
+            return __swift_bridge__$Option$StateDiffBridge(is_some: true, val: v.intoFfiRepr())
+        } else {
+            return __swift_bridge__$Option$StateDiffBridge(is_some: false, val: __swift_bridge__$StateDiffBridge())
+        }
+    }
+}
+
+public class ZaplrState: ZaplrStateRefMut {
+    var isOwned: Bool = true
+
+    public override init(ptr: UnsafeMutableRawPointer) {
+        super.init(ptr: ptr)
+    }
+
+    deinit {
+        if isOwned {
+            __swift_bridge__$ZaplrState$_free(ptr)
+        }
+    }
+}
+extension ZaplrState {
+    public convenience init() {
+        self.init(ptr: __swift_bridge__$ZaplrState$new())
+    }
+}
+public class ZaplrStateRefMut: ZaplrStateRef {
+    public override init(ptr: UnsafeMutableRawPointer) {
+        super.init(ptr: ptr)
+    }
+}
+extension ZaplrStateRefMut {
+    public func dispatch_show_bridge<GenericIntoRustString: IntoRustString>(_ x: RustVec<Double>, _ y: RustVec<Double>, _ width: RustVec<Double>, _ height: RustVec<Double>, _ titles: RustVec<GenericIntoRustString>, _ labels: RustVec<GenericIntoRustString>, _ selected_index: UInt, _ shortcut_start_index: UInt) -> StateDiffBridge {
+        __swift_bridge__$ZaplrState$dispatch_show_bridge(ptr, { let val = x; val.isOwned = false; return val.ptr }(), { let val = y; val.isOwned = false; return val.ptr }(), { let val = width; val.isOwned = false; return val.ptr }(), { let val = height; val.isOwned = false; return val.ptr }(), { let val = titles; val.isOwned = false; return val.ptr }(), { let val = labels; val.isOwned = false; return val.ptr }(), selected_index, shortcut_start_index).intoSwiftRepr()
+    }
+
+    public func dispatch_select_index_bridge(_ index: UInt) -> StateDiffBridge {
+        __swift_bridge__$ZaplrState$dispatch_select_index_bridge(ptr, index).intoSwiftRepr()
+    }
+
+    public func dispatch_hide_bridge() -> StateDiffBridge {
+        __swift_bridge__$ZaplrState$dispatch_hide_bridge(ptr).intoSwiftRepr()
+    }
+}
+public class ZaplrStateRef {
+    var ptr: UnsafeMutableRawPointer
+
+    public init(ptr: UnsafeMutableRawPointer) {
+        self.ptr = ptr
+    }
+}
+extension ZaplrStateRef {
+    public func selected_index() -> UInt {
+        __swift_bridge__$ZaplrState$selected_index(ptr)
+    }
+
+    public func shortcut_start_index() -> UInt {
+        __swift_bridge__$ZaplrState$shortcut_start_index(ptr)
+    }
+
+    public func is_showing() -> Bool {
+        __swift_bridge__$ZaplrState$is_showing(ptr)
+    }
+}
+extension ZaplrState: Vectorizable {
+    public static func vecOfSelfNew() -> UnsafeMutableRawPointer {
+        __swift_bridge__$Vec_ZaplrState$new()
+    }
+
+    public static func vecOfSelfFree(vecPtr: UnsafeMutableRawPointer) {
+        __swift_bridge__$Vec_ZaplrState$drop(vecPtr)
+    }
+
+    public static func vecOfSelfPush(vecPtr: UnsafeMutableRawPointer, value: ZaplrState) {
+        __swift_bridge__$Vec_ZaplrState$push(vecPtr, {value.isOwned = false; return value.ptr;}())
+    }
+
+    public static func vecOfSelfPop(vecPtr: UnsafeMutableRawPointer) -> Optional<Self> {
+        let pointer = __swift_bridge__$Vec_ZaplrState$pop(vecPtr)
+        if pointer == nil {
+            return nil
+        } else {
+            return (ZaplrState(ptr: pointer!) as! Self)
+        }
+    }
+
+    public static func vecOfSelfGet(vecPtr: UnsafeMutableRawPointer, index: UInt) -> Optional<ZaplrStateRef> {
+        let pointer = __swift_bridge__$Vec_ZaplrState$get(vecPtr, index)
+        if pointer == nil {
+            return nil
+        } else {
+            return ZaplrStateRef(ptr: pointer!)
+        }
+    }
+
+    public static func vecOfSelfGetMut(vecPtr: UnsafeMutableRawPointer, index: UInt) -> Optional<ZaplrStateRefMut> {
+        let pointer = __swift_bridge__$Vec_ZaplrState$get_mut(vecPtr, index)
+        if pointer == nil {
+            return nil
+        } else {
+            return ZaplrStateRefMut(ptr: pointer!)
+        }
+    }
+
+    public static func vecOfSelfAsPtr(vecPtr: UnsafeMutableRawPointer) -> UnsafePointer<ZaplrStateRef> {
+        UnsafePointer<ZaplrStateRef>(OpaquePointer(__swift_bridge__$Vec_ZaplrState$as_ptr(vecPtr)))
+    }
+
+    public static func vecOfSelfLen(vecPtr: UnsafeMutableRawPointer) -> UInt {
+        __swift_bridge__$Vec_ZaplrState$len(vecPtr)
+    }
+}
+
 
 

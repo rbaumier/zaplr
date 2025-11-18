@@ -1,5 +1,4 @@
-use super::fuzzy_matcher::{Rect, MatchResult, calculate_hybrid_score, normalize};
-use std::os::raw::c_char;
+use super::fuzzy_matcher::{Rect, calculate_hybrid_score, normalize};
 use fuzzy_matcher::skim::SkimMatcherV2;
 use std::fs::OpenOptions;
 use std::io::Write;
@@ -15,9 +14,7 @@ fn rust_log(msg: &str) {
 }
 
 /// Manages contextual search state for parent-child relationships
-pub struct SearchContext {
-    segments: Vec<SearchSegment>,
-}
+pub struct SearchContext {}
 
 /// Represents a single search segment (parent, child, etc.)
 pub struct SearchSegment {
@@ -27,9 +24,7 @@ pub struct SearchSegment {
 
 impl SearchContext {
     pub fn new() -> Self {
-        SearchContext {
-            segments: Vec::new(),
-        }
+        SearchContext {}
     }
 
     pub fn parse_query<'a>(&self, query: &'a str) -> Vec<&'a str> {
@@ -141,7 +136,7 @@ impl SearchContext {
                 // Find best parent for this child
                 let mut best_parent_score = 0.0;
                 let mut best_parent_idx = None;
-                let mut best_parent_dist = f64::MAX;
+                let mut _best_parent_dist = f64::MAX;
 
                 for &(parent_idx, _) in &parent_matches {
                     // REMOVED: Child must be AFTER parent constraint
@@ -185,7 +180,7 @@ impl SearchContext {
                     if proximity_score > best_parent_score {
                         best_parent_score = proximity_score;
                         best_parent_idx = Some(parent_idx);
-                        best_parent_dist = pixel_dist;
+                        _best_parent_dist = pixel_dist;
                     }
                 }
 

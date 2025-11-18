@@ -92,16 +92,27 @@ class ElementPropertyExtractor {
                     &sizeValue
                 )
 
+                // Validate type before force-cast to prevent crashes
                 var point = CGPoint.zero
                 var size = CGSize.zero
-                if let positionValue = positionValue {
-                    AXValueGetValue(positionValue as! AXValue, .cgPoint, &point)
+                if let position = positionValue,
+                   CFGetTypeID(position as CFTypeRef) == AXValueGetTypeID() {
+                    AXValueGetValue(position as! AXValue, .cgPoint, &point)
                 }
-                if let sizeValue = sizeValue {
-                    AXValueGetValue(sizeValue as! AXValue, .cgSize, &size)
+                if let sz = sizeValue,
+                   CFGetTypeID(sz as CFTypeRef) == AXValueGetTypeID() {
+                    AXValueGetValue(sz as! AXValue, .cgSize, &size)
                 }
 
-                return CGRect(origin: point, size: size)
+                // Validate frame: must be at least 5x5 and have finite coordinates
+                let frame = CGRect(origin: point, size: size)
+                guard frame.width >= 5.0 && frame.height >= 5.0,
+                      frame.origin.x.isFinite && frame.origin.y.isFinite,
+                      frame.width.isFinite && frame.height.isFinite else {
+                    continue  // Invalid frame, skip this StaticText child
+                }
+
+                return frame
             }
         }
 

@@ -632,17 +632,27 @@ class SearchInputWindowController: NSObject, ObservableObject {
             return
         }
 
-        // Extract frames from elements and flatten to vectors for Rust
+        // Extract frames from elements, using labelFrame if available (for label-based navigation)
         var rectsX = RustVec<Double>()
         var rectsY = RustVec<Double>()
         var rectsWidth = RustVec<Double>()
         var rectsHeight = RustVec<Double>()
 
         for result in results {
-            rectsX.push(value: result.element.frame.origin.x)
-            rectsY.push(value: result.element.frame.origin.y)
-            rectsWidth.push(value: result.element.frame.size.width)
-            rectsHeight.push(value: result.element.frame.size.height)
+            // Use labelFrame if it exists, otherwise fallback to element frame
+            let navigationFrame = result.element.labelFrame ?? result.element.frame
+
+            rectsX.push(value: navigationFrame.origin.x)
+            rectsY.push(value: navigationFrame.origin.y)
+            rectsWidth.push(value: navigationFrame.size.width)
+            rectsHeight.push(value: navigationFrame.size.height)
+        }
+
+        debugLog("🎯 moveSelectionSpatial: Using frames for navigation:")
+        for (index, result) in results.enumerated() {
+            let frame = result.element.labelFrame ?? result.element.frame
+            let usingLabel = result.element.labelFrame != nil
+            debugLog("   [\(index)] \(result.element.title): \(usingLabel ? "LABEL" : "ICON") frame=\(frame)")
         }
 
         // Convert direction to u8 (0=Up, 1=Down, 2=Left, 3=Right)

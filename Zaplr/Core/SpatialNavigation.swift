@@ -220,6 +220,112 @@ func findNextElementIndex(
     currentIndex: Int?,
     in direction: NavigationDirection
 ) -> Int? {
+    // Use AABB + Angle algorithm instead of Android FocusFinder
+    return findNextElementIndexAABB(from: elements, currentIndex: currentIndex, in: direction)
+}
+
+// MARK: - AABB + Angle Algorithm
+// Simpler geometric approach using distance and angle
+
+/// Calculate AABB (Axis-Aligned Bounding Box) distance between two rectangles
+/// Returns 0 if rectangles intersect or touch
+private func aabbDistance(_ rect1: CGRect, _ rect2: CGRect) -> CGFloat {
+    // Distance on X axis
+    let dx = max(0, rect1.minX - rect2.maxX, rect2.minX - rect1.maxX)
+
+    // Distance on Y axis
+    let dy = max(0, rect1.minY - rect2.maxY, rect2.minY - rect1.maxY)
+
+    // Euclidean distance
+    return sqrt(dx * dx + dy * dy)
+}
+
+/// Find the closest points between two rectangles
+/// Returns (point on rect1, point on rect2)
+private func closestPoints(_ rect1: CGRect, _ rect2: CGRect) -> (CGPoint, CGPoint) {
+    // Clamp rect2's position to rect1's boundaries
+    let x1 = max(rect1.minX, min(rect2.minX, rect1.maxX))
+    let y1 = max(rect1.minY, min(rect2.minY, rect1.maxY))
+
+    // Clamp rect1's position to rect2's boundaries
+    let x2 = max(rect2.minX, min(rect1.minX, rect2.maxX))
+    let y2 = max(rect2.minY, min(rect1.minY, rect2.maxY))
+
+    return (CGPoint(x: x1, y: y1), CGPoint(x: x2, y: y2))
+}
+
+/// Calculate angle between two rectangles in the context of a navigation direction
+/// Returns angle in degrees relative to the navigation direction
+/// 0° = perfectly aligned with direction, 90° = perpendicular
+private func calculateAngle(_ source: CGRect, _ dest: CGRect, _ direction: NavigationDirection) -> CGFloat {
+    let (point1, point2) = closestPoints(source, dest)
+
+    let dx = point2.x - point1.x
+    let dy = point2.y - point1.y
+
+    // Calculate angle in radians
+    let angleRad = atan2(dy, dx)
+
+    // Convert to degrees
+    var angleDeg = angleRad * 180.0 / .pi
+
+    // Normalize angle relative to direction
+    // For each direction, 0° should mean "perfectly in that direction"
+    switch direction {
+    case .right:
+        // 0° = horizontal right
+        // Keep as is (atan2 gives 0° for right)
+        break
+    case .left:
+        // 0° = horizontal left
+        // Flip: left is 180° in atan2
+        angleDeg = abs(angleDeg - 180.0)
+    case .up:
+        // 0° = vertical up
+        // In macOS coordinates, up is negative Y
+        // atan2 gives -90° for up
+        angleDeg = abs(angleDeg + 90.0)
+    case .down:
+        // 0° = vertical down
+        // atan2 gives 90° for down
+        angleDeg = abs(angleDeg - 90.0)
+    }
+
+    // Normalize to [0, 180]
+    while angleDeg > 180 {
+        angleDeg -= 360
+    }
+    while angleDeg < 0 {
+        angleDeg += 360
+    }
+    if angleDeg > 180 {
+        angleDeg = 360 - angleDeg
+    }
+
+    return abs(angleDeg)
+}
+
+/// Calculate angle penalty using exponential curve
+/// e^(abs(angle) / 45)
+/// 0° → 1.0 (no penalty)
+/// 45° → 2.7
+/// 90° → 7.4 (strong penalty)
+private func anglePenalty(_ angle: CGFloat) -> CGFloat {
+    return exp(abs(angle) / 45.0)
+}
+
+/// Finds the next element index using AABB + Angle algorithm
+///
+/// - Parameters:
+///   - elements: All UI elements with their frames
+///   - currentIndex: Currently selected element index (nil if none selected)
+///   - direction: Direction to navigate
+/// - Returns: Index of best candidate, or nil if none found
+func findNextElementIndexAABB(
+    from elements: [UIElement],
+    currentIndex: Int?,
+    in direction: NavigationDirection
+) -> Int? {
     // Handle case when nothing is selected yet
     guard let currentIndex = currentIndex, currentIndex >= 0 && currentIndex < elements.count else {
         // Select starting element based on direction
@@ -251,29 +357,14 @@ func findNextElementIndex(
     let currentElement = elements[currentIndex]
     let sourceRect = currentElement.frame
 
-    debugLog("🧭 findNextElementIndex: current=\(currentIndex), direction=\(direction)")
+    debugLog("🧭 AABB: findNextElementIndex: current=\(currentIndex), direction=\(direction)")
     debugLog("   Source frame: \(sourceRect)")
     debugLog("   Elements count: \(elements.count)")
 
-    // Initialize best candidate to something impossible
-    var bestCandidateRect = sourceRect
-    switch direction {
-    case .left:
-        bestCandidateRect = bestCandidateRect.offsetBy(dx: sourceRect.width + 1, dy: 0)
-    case .right:
-        bestCandidateRect = bestCandidateRect.offsetBy(dx: -(sourceRect.width + 1), dy: 0)
-    case .up:
-        bestCandidateRect = bestCandidateRect.offsetBy(dx: 0, dy: sourceRect.height + 1)
-    case .down:
-        bestCandidateRect = bestCandidateRect.offsetBy(dx: 0, dy: -(sourceRect.height + 1))
-    }
+    var bestScore: CGFloat = .infinity
+    var bestIndex: Int? = nil
 
-    var closestIndex: Int? = nil
-
-    // Find best candidate
-    var candidatesChecked = 0
-    var bestCandidateIndex = -1
-
+    // Find best candidate using AABB + Angle
     for (index, element) in elements.enumerated() {
         // Skip current element
         if index == currentIndex {
@@ -281,19 +372,35 @@ func findNextElementIndex(
         }
 
         let candidateRect = element.frame
-        candidatesChecked += 1
 
-        debugLog("   Candidate [\(index)]: '\(element.title)' frame=\(candidateRect)")
-        let isValidCandidate = isCandidate(sourceRect, candidateRect, direction)
-        debugLog("      isCandidate=\(isValidCandidate)")
+        // Calculate AABB distance
+        let distance = aabbDistance(sourceRect, candidateRect)
 
-        if isBetterCandidate(direction, sourceRect, candidateRect, bestCandidateRect, index, bestCandidateIndex) {
-            bestCandidateRect = candidateRect
-            closestIndex = index
-            bestCandidateIndex = index
-            debugLog("   ✓ New best: [\(index)] '\(element.title)'")
+        // Calculate angle
+        let angle = calculateAngle(sourceRect, candidateRect, direction)
+
+        debugLog("   Candidate [\(index)]: '\(element.title)'")
+        debugLog("      distance=\(String(format: "%.1f", distance)) angle=\(String(format: "%.1f", angle))°")
+
+        // Reject if angle > 80°
+        if angle > 80.0 {
+            debugLog("      → REJECTED (angle > 80°)")
+            continue
+        }
+
+        // Calculate penalty and score
+        let penalty = anglePenalty(angle)
+        let score = distance * penalty
+
+        debugLog("      penalty=\(String(format: "%.2f", penalty)) score=\(String(format: "%.1f", score))")
+
+        // Update best candidate
+        if score < bestScore {
+            bestScore = score
+            bestIndex = index
+            debugLog("   ✓ New best: [\(index)] '\(element.title)' (score=\(String(format: "%.1f", score)))")
         }
     }
 
-    return closestIndex
+    return bestIndex
 }

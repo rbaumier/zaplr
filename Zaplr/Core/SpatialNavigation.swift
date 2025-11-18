@@ -13,20 +13,26 @@ enum NavigationDirection {
 /// Check if destRect is a candidate for the next focus given the direction
 /// A rect is a candidate only if it's truly in the given direction (no overlapping elements)
 private func isCandidate(_ source: CGRect, _ dest: CGRect, _ direction: NavigationDirection) -> Bool {
+    let result: Bool
     switch direction {
     case .left:
         // Dest must be to the left: its right edge before source's left edge
-        return dest.maxX <= source.minX
+        result = dest.maxX <= source.minX
+        debugLog("         isCandidate LEFT: dest.maxX(\(String(format: "%.1f", dest.maxX))) <= source.minX(\(String(format: "%.1f", source.minX))) = \(result)")
     case .right:
         // Dest must be to the right: its left edge after source's right edge
-        return dest.minX >= source.maxX
+        result = dest.minX >= source.maxX
+        debugLog("         isCandidate RIGHT: dest.minX(\(String(format: "%.1f", dest.minX))) >= source.maxX(\(String(format: "%.1f", source.maxX))) = \(result)")
     case .up:
         // Dest must be above: its bottom edge before source's top edge
-        return dest.maxY <= source.minY
+        result = dest.maxY <= source.minY
+        debugLog("         isCandidate UP: dest.maxY(\(String(format: "%.1f", dest.maxY))) <= source.minY(\(String(format: "%.1f", source.minY))) = \(result)")
     case .down:
         // Dest must be below: its top edge after source's bottom edge
-        return dest.minY >= source.maxY
+        result = dest.minY >= source.maxY
+        debugLog("         isCandidate DOWN: dest.minY(\(String(format: "%.1f", dest.minY))) >= source.maxY(\(String(format: "%.1f", source.maxY))) = \(result)")
     }
+    return result
 }
 
 /// Do the "beams" w.r.t the given direction's axis of rect1 and rect2 overlap?
@@ -131,15 +137,15 @@ private func minorAxisDistance(_ direction: NavigationDirection, _ source: CGRec
     }
 }
 
-/// Calculate weighted distance: heavily prioritize major axis (25:1 ratio)
-/// Increased from Android's 13:1 to better prioritize direct alignment
+/// Calculate weighted distance: prioritize major axis (13:1 ratio like Android)
+/// Combined with 10x beam bonus to favor well-aligned elements
 private func getWeightedDistanceFor(_ majorAxisDistance: CGFloat, _ minorAxisDistance: CGFloat) -> CGFloat {
-    return 25 * majorAxisDistance * majorAxisDistance + minorAxisDistance * minorAxisDistance
+    return 13 * majorAxisDistance * majorAxisDistance + minorAxisDistance * minorAxisDistance
 }
 
 /// Is rect1 a better candidate than rect2 for a focus search in a particular direction?
 /// This is the core routine that determines the order of focus searching
-private func isBetterCandidate(_ direction: NavigationDirection, _ source: CGRect, _ rect1: CGRect, _ rect2: CGRect) -> Bool {
+private func isBetterCandidate(_ direction: NavigationDirection, _ source: CGRect, _ rect1: CGRect, _ rect2: CGRect, _ index1: Int, _ index2: Int) -> Bool {
     // To be a better candidate, need to at least be a candidate in the first place
     if !isCandidate(source, rect1, direction) {
         return false
@@ -154,32 +160,49 @@ private func isBetterCandidate(_ direction: NavigationDirection, _ source: CGRec
     // This ensures reversibility: A → B → A should work when elements are adjacent
     let majorDist1 = majorAxisDistance(direction, source, rect1)
     let majorDist2 = majorAxisDistance(direction, source, rect2)
+    let minorDist1 = minorAxisDistance(direction, source, rect1)
+    let minorDist2 = minorAxisDistance(direction, source, rect2)
 
-    // If rect1 is adjacent (distance 0) and rect2 is not, rect1 wins
-    if majorDist1 == 0 && majorDist2 > 0 {
+    debugLog("      Comparing [\(index1)] vs [\(index2)]:")
+    debugLog("         [\(index1)] major=\(String(format: "%.1f", majorDist1)) minor=\(String(format: "%.1f", minorDist1))")
+    debugLog("         [\(index2)] major=\(String(format: "%.1f", majorDist2)) minor=\(String(format: "%.1f", minorDist2))")
+
+    // Adjacent elements (touching) only get priority if they also have beam overlap
+    // This prevents elements that barely touch but are far away on minor axis from winning
+    let rect1InBeam = beamsOverlap(direction, source, rect1)
+    let rect2InBeam = beamsOverlap(direction, source, rect2)
+
+    // If rect1 is adjacent AND in beam, but rect2 is not adjacent, rect1 wins
+    if majorDist1 == 0 && rect1InBeam && majorDist2 > 0 {
+        debugLog("         → [\(index1)] WINS (adjacent + in beam)")
         return true
     }
 
-    // If rect2 is adjacent and rect1 is not, rect1 loses
-    if majorDist2 == 0 && majorDist1 > 0 {
+    // If rect2 is adjacent AND in beam, but rect1 is not adjacent, rect1 loses
+    if majorDist2 == 0 && rect2InBeam && majorDist1 > 0 {
+        debugLog("         → [\(index2)] WINS (adjacent + in beam)")
         return false
     }
 
     // For non-adjacent elements, use weighted distance with beam bonus
-    // Being in the beam gives a 3x advantage (divides effective distance by 3)
-    let rect1InBeam = beamsOverlap(direction, source, rect1)
-    let rect2InBeam = beamsOverlap(direction, source, rect2)
+    // Being in the beam gives a 20x advantage (divides effective distance by 20)
+    var dist1 = getWeightedDistanceFor(majorDist1, minorDist1)
+    var dist2 = getWeightedDistanceFor(majorDist2, minorDist2)
 
-    var dist1 = getWeightedDistanceFor(majorDist1, minorAxisDistance(direction, source, rect1))
-    var dist2 = getWeightedDistanceFor(majorDist2, minorAxisDistance(direction, source, rect2))
+    debugLog("         [\(index1)] inBeam=\(rect1InBeam) weightedDist=\(String(format: "%.1f", dist1))")
+    debugLog("         [\(index2)] inBeam=\(rect2InBeam) weightedDist=\(String(format: "%.1f", dist2))")
 
-    // Apply beam bonus (3x advantage = divide distance by 3)
+    // Apply beam bonus (20x advantage = divide distance by 20)
     if rect1InBeam {
-        dist1 = dist1 / 3.0
+        dist1 = dist1 / 20.0
     }
     if rect2InBeam {
-        dist2 = dist2 / 3.0
+        dist2 = dist2 / 20.0
     }
+
+    debugLog("         [\(index1)] finalDist=\(String(format: "%.1f", dist1))")
+    debugLog("         [\(index2)] finalDist=\(String(format: "%.1f", dist2))")
+    debugLog("         → [\(dist1 < dist2 ? index1 : index2)] WINS")
 
     return dist1 < dist2
 }
@@ -249,6 +272,8 @@ func findNextElementIndex(
 
     // Find best candidate
     var candidatesChecked = 0
+    var bestCandidateIndex = -1
+
     for (index, element) in elements.enumerated() {
         // Skip current element
         if index == currentIndex {
@@ -258,17 +283,15 @@ func findNextElementIndex(
         let candidateRect = element.frame
         candidatesChecked += 1
 
-        // Log first 3 candidates for debugging
-        if candidatesChecked <= 3 {
-            debugLog("   Candidate \(index): frame=\(candidateRect)")
-            let isValidCandidate = isCandidate(sourceRect, candidateRect, direction)
-            debugLog("      isCandidate=\(isValidCandidate)")
-        }
+        debugLog("   Candidate [\(index)]: '\(element.title)' frame=\(candidateRect)")
+        let isValidCandidate = isCandidate(sourceRect, candidateRect, direction)
+        debugLog("      isCandidate=\(isValidCandidate)")
 
-        if isBetterCandidate(direction, sourceRect, candidateRect, bestCandidateRect) {
+        if isBetterCandidate(direction, sourceRect, candidateRect, bestCandidateRect, index, bestCandidateIndex) {
             bestCandidateRect = candidateRect
             closestIndex = index
-            debugLog("   ✓ New best: index=\(index)")
+            bestCandidateIndex = index
+            debugLog("   ✓ New best: [\(index)] '\(element.title)'")
         }
     }
 

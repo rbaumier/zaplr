@@ -19,7 +19,6 @@
 		3082C7BC77EE4F53AC5413AE /* OverlayWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 588E3F097C6F46BCB72F2F47 /* OverlayWindow.swift */; };
 		58F3CDABE9DBD2E292E8D9CF /* MenuBarManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 93F7062AAA652B91E08FE917 /* MenuBarManager.swift */; };
 		5AC83641B3EA404FA610C0DD /* HighlightRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75ED8A21439E4091A241241F /* HighlightRenderer.swift */; };
-2B3C4D5E6F7A8B9C0D1E2F3A /* SimpleHighlightRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F7A8B9C0D1E2F /* SimpleHighlightRenderer.swift */; };
 		5AF3F4252B2EA05E3F5A75F5 /* HotkeyManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EAF8E229388568B2B4519E7 /* HotkeyManager.swift */; };
 		640CD93741B84E69A9FDC78A /* SearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F11741D7DCB47FD911E1B00 /* SearchView.swift */; };
 		8B9F3C4A1E5B4D89A3E7F209 /* ErrorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C2D8F7B9A6E4F18B1C5A3E2 /* ErrorView.swift */; };
@@ -33,8 +32,7 @@
 		E1000015000000000000001 /* FuzzyMatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1000016000000000000001 /* FuzzyMatcher.swift */; };
 		E24B472BA2026CE2CDF4D694 /* UIElement.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DAB9A20FBA6F02CA1690B25 /* UIElement.swift */; };
 		B428ACCBC9FA40E1B70A1524 /* Shaders.metal in Sources */ = {isa = PBXBuildFile; fileRef = 6CBD95948DF6494FA66A4806 /* Shaders.metal */; };
-				E1999902000000000000001 /* PerformanceProfiler.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1999901000000000000001 /* PerformanceProfiler.swift */; };
-		9F8E7D6A5B4C3A2D1E0F8C7B /* SpatialNavigation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E7D6A5B4C3A2D1E0F8C7B9F /* SpatialNavigation.swift */; };
+				9F8E7D6A5B4C3A2D1E0F8C7B /* SpatialNavigation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E7D6A5B4C3A2D1E0F8C7B9F /* SpatialNavigation.swift */; };
 				0D8BCD88EE9644ACA3A36A01 /* TestEvent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D8BCD88EE9644ACA3A36A03 /* TestEvent.swift */; };
 		759E77F51EDA418287A30601 /* EventLogger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 759E77F51EDA418287A30699 /* EventLogger.swift */; };
 				6ACBF5F46A504EC297F24D95 /* PolarConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB887DB0D5BA435C994CE697 /* PolarConfig.swift */; };
@@ -95,7 +93,6 @@
 		6CBD95948DF6494FA66A4806 /* Shaders.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = Shaders.metal; sourceTree = "<group>"; };
 		6DAB9A20FBA6F02CA1690B25 /* UIElement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UIElement.swift; sourceTree = "<group>"; };
 		75ED8A21439E4091A241241F /* HighlightRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HighlightRenderer.swift; sourceTree = "<group>"; };
-1A2B3C4D5E6F7A8B9C0D1E2F /* SimpleHighlightRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SimpleHighlightRenderer.swift; sourceTree = "<group>"; };
 		7EAF8E229388568B2B4519E7 /* HotkeyManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotkeyManager.swift; sourceTree = "<group>"; };
 		93F7062AAA652B91E08FE917 /* MenuBarManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarManager.swift; sourceTree = "<group>"; };
 		D59B21768C825F07F918553C /* AccessibilityExtractor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessibilityExtractor.swift; sourceTree = "<group>"; };
@@ -109,8 +106,7 @@
 		E1000004000000000000001 /* Zaplr.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Zaplr.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		E1000016000000000000001 /* FuzzyMatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FuzzyMatcher.swift; sourceTree = "<group>"; };
 		E1000018000000000000001 /* ZaplrTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ZaplrTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		E1999901000000000000001 /* PerformanceProfiler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PerformanceProfiler.swift; sourceTree = "<group>"; };
-		8E7D6A5B4C3A2D1E0F8C7B9F /* SpatialNavigation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpatialNavigation.swift; sourceTree = "<group>"; };
+			8E7D6A5B4C3A2D1E0F8C7B9F /* SpatialNavigation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpatialNavigation.swift; sourceTree = "<group>"; };
 				0D8BCD88EE9644ACA3A36A03 /* TestEvent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestEvent.swift; sourceTree = "<group>"; };
 		759E77F51EDA418287A30699 /* EventLogger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventLogger.swift; sourceTree = "<group>"; };
 				CB887DB0D5BA435C994CE697 /* PolarConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PolarConfig.swift; path = PolarConfig.swift; sourceTree = "<group>"; };
@@ -264,7 +260,6 @@
 			isa = PBXGroup;
 			children = (
 				75ED8A21439E4091A241241F /* HighlightRenderer.swift */,
-				1A2B3C4D5E6F7A8B9C0D1E2F /* SimpleHighlightRenderer.swift */,
 				6CBD95948DF6494FA66A4806 /* Shaders.metal */,
 			);
 			path = Rendering;
@@ -291,7 +286,6 @@
 		E1999903000000000000001 /* Utils */ = {
 			isa = PBXGroup;
 			children = (
-				E1999901000000000000001 /* PerformanceProfiler.swift */,
 			);
 			path = Utils;
 			sourceTree = "<group>";
@@ -416,11 +410,9 @@
 				640CD93741B84E69A9FDC78A /* SearchView.swift in Sources */,
 				3082C7BC77EE4F53AC5413AE /* OverlayWindow.swift in Sources */,
 				5AC83641B3EA404FA610C0DD /* HighlightRenderer.swift in Sources */,
-				2B3C4D5E6F7A8B9C0D1E2F3A /* SimpleHighlightRenderer.swift in Sources */,
-				8B9F3C4A1E5B4D89A3E7F209 /* ErrorView.swift in Sources */,
+						8B9F3C4A1E5B4D89A3E7F209 /* ErrorView.swift in Sources */,
 				B428ACCBC9FA40E1B70A1524 /* Shaders.metal in Sources */,
-				E1999902000000000000001 /* PerformanceProfiler.swift in Sources */,
-				9F8E7D6A5B4C3A2D1E0F8C7B /* SpatialNavigation.swift in Sources */,
+						9F8E7D6A5B4C3A2D1E0F8C7B /* SpatialNavigation.swift in Sources */,
 				0D8BCD88EE9644ACA3A36A01 /* TestEvent.swift in Sources */,
 				759E77F51EDA418287A30601 /* EventLogger.swift in Sources */,
 				C7A03E9A975F4FEAB69140A1 /* LicenseManager.swift in Sources */,

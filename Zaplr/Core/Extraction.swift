@@ -49,6 +49,65 @@ class ElementPropertyExtractor {
 
     // MARK: - UI Element Creation
 
+    /// Extract the frame of the first StaticText child from an AXUIElement
+    /// Returns nil if no StaticText child exists
+    private func extractStaticTextChildFrame(from element: AXUIElement) -> CGRect? {
+        // Get children array
+        var children: AnyObject?
+        let result = AXUIElementCopyAttributeValue(
+            element,
+            kAXChildrenAttribute as CFString,
+            &children
+        )
+
+        guard result == .success,
+              let childrenArray = children as? [AXUIElement] else {
+            return nil
+        }
+
+        // Find first StaticText child
+        for child in childrenArray {
+            var roleValue: AnyObject?
+            guard AXUIElementCopyAttributeValue(
+                child,
+                kAXRoleAttribute as CFString,
+                &roleValue
+            ) == .success,
+                  let childRole = roleValue as? String else {
+                continue
+            }
+
+            if childRole == AXRole.staticText.rawValue {
+                // Get frame of this StaticText
+                var positionValue: AnyObject?
+                var sizeValue: AnyObject?
+                AXUIElementCopyAttributeValue(
+                    child,
+                    kAXPositionAttribute as CFString,
+                    &positionValue
+                )
+                AXUIElementCopyAttributeValue(
+                    child,
+                    kAXSizeAttribute as CFString,
+                    &sizeValue
+                )
+
+                var point = CGPoint.zero
+                var size = CGSize.zero
+                if let positionValue = positionValue {
+                    AXValueGetValue(positionValue as! AXValue, .cgPoint, &point)
+                }
+                if let sizeValue = sizeValue {
+                    AXValueGetValue(sizeValue as! AXValue, .cgSize, &size)
+                }
+
+                return CGRect(origin: point, size: size)
+            }
+        }
+
+        return nil
+    }
+
     /// Create a UIElement from an AXUIElement by extracting its properties
     /// Returns nil if the element has no displayable text
     func createUIElement(from axElement: AXUIElement) -> UIElement? {
@@ -173,8 +232,11 @@ class ElementPropertyExtractor {
 
         let frame = CGRect(origin: point, size: rectSize)
 
+        // Extract label frame if this element has StaticText children
+        let labelFrame = extractStaticTextChildFrame(from: axElement)
+
         // Web elements are always from main content
-        return UIElement(title: title, role: role, frame: frame, axElement: axElement, isFromMainContent: true)
+        return UIElement(title: title, role: role, frame: frame, labelFrame: labelFrame, axElement: axElement, isFromMainContent: true)
     }
 
     /// Find a label sibling for an input element
@@ -779,6 +841,9 @@ class ElementTreeTraversal {
             return nil
         }
 
-        return UIElement(title: title!, role: role, frame: frame, axElement: element, isFromMainContent: isInMainContent)
+        // Extract label frame if this element has StaticText children
+        let labelFrame = extractStaticTextChildFrame(from: element)
+
+        return UIElement(title: title!, role: role, frame: frame, labelFrame: labelFrame, axElement: element, isFromMainContent: isInMainContent)
     }
 }

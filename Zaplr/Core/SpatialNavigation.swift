@@ -258,6 +258,68 @@ private func closestPoints(_ rect1: CGRect, _ rect2: CGRect) -> (CGPoint, CGPoin
 /// Returns angle in degrees relative to the navigation direction
 /// 0° = perfectly aligned with direction, 90° = perpendicular
 private func calculateAngle(_ source: CGRect, _ dest: CGRect, _ direction: NavigationDirection) -> CGFloat {
+    // Special case: adjacent/touching rectangles in the navigation direction
+    // Check if they're touching on the axis AND in the correct direction
+    switch direction {
+    case .right:
+        // Check if dest is to the right
+        let isToRight = dest.minX >= source.maxX - 0.1  // Allow tiny overlap
+        debugLog("         RIGHT check: isToRight=\(isToRight) (src.maxX=\(String(format: "%.1f", source.maxX)) dst.minX=\(String(format: "%.1f", dest.minX)))")
+        // If dest is to the left (wrong direction), reject it
+        if !isToRight {
+            debugLog("         → WRONG DIRECTION: returning 180°")
+            return 180.0  // Will be rejected by 80° threshold
+        }
+        // If adjacent and in right direction, perfect alignment
+        let touchDist = abs(source.maxX - dest.minX)
+        if touchDist < 0.1 {
+            debugLog("         → ADJACENT: returning 0°")
+            return 0.0
+        }
+    case .left:
+        // Check if dest is to the left
+        let isToLeft = dest.maxX <= source.minX + 0.1  // Allow tiny overlap
+        debugLog("         LEFT check: isToLeft=\(isToLeft) (dst.maxX=\(String(format: "%.1f", dest.maxX)) src.minX=\(String(format: "%.1f", source.minX)))")
+        // If dest is to the right (wrong direction), reject it
+        if !isToLeft {
+            debugLog("         → WRONG DIRECTION: returning 180°")
+            return 180.0
+        }
+        let touchDist = abs(dest.maxX - source.minX)
+        if touchDist < 0.1 {
+            debugLog("         → ADJACENT: returning 0°")
+            return 0.0
+        }
+    case .down:
+        // Check if dest is below
+        let isBelow = dest.minY >= source.maxY - 0.1  // Allow tiny overlap
+        debugLog("         DOWN check: isBelow=\(isBelow)")
+        // If dest is above (wrong direction), reject it
+        if !isBelow {
+            debugLog("         → WRONG DIRECTION: returning 180°")
+            return 180.0
+        }
+        let touchDist = abs(source.maxY - dest.minY)
+        if touchDist < 0.1 {
+            debugLog("         → ADJACENT: returning 0°")
+            return 0.0
+        }
+    case .up:
+        // Check if dest is above
+        let isAbove = dest.maxY <= source.minY + 0.1  // Allow tiny overlap
+        debugLog("         UP check: isAbove=\(isAbove)")
+        // If dest is below (wrong direction), reject it
+        if !isAbove {
+            debugLog("         → WRONG DIRECTION: returning 180°")
+            return 180.0
+        }
+        let touchDist = abs(dest.maxY - source.minY)
+        if touchDist < 0.1 {
+            debugLog("         → ADJACENT: returning 0°")
+            return 0.0
+        }
+    }
+
     let (point1, point2) = closestPoints(source, dest)
 
     let dx = point2.x - point1.x

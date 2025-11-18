@@ -51,7 +51,7 @@ class ElementPropertyExtractor {
 
     /// Extract the frame of the first StaticText child from an AXUIElement
     /// Returns nil if no StaticText child exists
-    private func extractStaticTextChildFrame(from element: AXUIElement) -> CGRect? {
+    func extractStaticTextChildFrame(from element: AXUIElement) -> CGRect? {
         // Get children array
         var children: AnyObject?
         let result = AXUIElementCopyAttributeValue(
@@ -842,7 +842,7 @@ class ElementTreeTraversal {
         }
 
         // Extract label frame if this element has StaticText children
-        let labelFrame = extractStaticTextChildFrame(from: element)
+        let labelFrame = propertyExtractor.extractStaticTextChildFrame(from: element)
 
         return UIElement(title: title!, role: role, frame: frame, labelFrame: labelFrame, axElement: element, isFromMainContent: isInMainContent)
     }

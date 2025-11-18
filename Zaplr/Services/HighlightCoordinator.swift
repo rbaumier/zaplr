@@ -184,10 +184,15 @@ class HighlightCoordinator {
 
     /// Move cursor to element
     func moveCursorToElement(_ element: UIElement) {
+        // Use labelFrame if available, otherwise use icon frame
+        let targetFrame = element.labelFrame ?? element.frame
+
         let centerPoint = CGPoint(
-            x: element.frame.origin.x + element.frame.width / 2,
-            y: element.frame.origin.y + element.frame.height / 2
+            x: targetFrame.origin.x + targetFrame.width / 2,
+            y: targetFrame.origin.y + targetFrame.height / 2
         )
         CGWarpMouseCursorPosition(centerPoint)
+
+        debugLog("🖱️ moveCursorToElement: target=\(element.title), usingLabel=\(element.labelFrame != nil), position=\(centerPoint)")
     }
 }

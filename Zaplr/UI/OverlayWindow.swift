@@ -519,14 +519,8 @@ class SearchInputWindowController: NSObject, ObservableObject {
     private func computeInitialSelection() -> Int {
         guard !results.isEmpty else { return 0 }
 
-        if searchQuery.isEmpty && filterMode == .all {
-            // Spatial navigation: find top-left element
-            let elements = results.map { $0.element }
-            return findNextElementIndex(from: elements, currentIndex: nil, in: .down) ?? 0
-        } else {
-            // Filtered or input mode: select first result
-            return 0
-        }
+        // Always select first result
+        return 0
     }
 
     private func updateSelection(to newIndex: Int) {

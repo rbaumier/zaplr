@@ -1,6 +1,16 @@
 import Foundation
 import ApplicationServices
 
+// MARK: - Navigation Direction
+
+/// Direction for spatial navigation
+enum NavigationDirection {
+    case up
+    case down
+    case left
+    case right
+}
+
 // MARK: - Filter Mode
 
 /// Filter mode for element visibility

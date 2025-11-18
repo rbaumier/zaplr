@@ -630,7 +630,7 @@ class SearchInputWindowController: NSObject, ObservableObject {
         }
     }
 
-    /// Spatial navigation using 2D position
+    /// Spatial navigation using 2D position (Rust implementation)
     func moveSelectionSpatial(direction: NavigationDirection) {
         debugLog("🎯 moveSelectionSpatial called: direction=\(direction), results.count=\(results.count), selectedIndex=\(selectedIndex)")
         guard !results.isEmpty else {
@@ -638,20 +638,45 @@ class SearchInputWindowController: NSObject, ObservableObject {
             return
         }
 
-        // Extract just the elements from results
-        let elements = results.map { $0.element }
+        // Extract frames from elements and flatten to vectors for Rust
+        var rectsX = RustVec<Double>()
+        var rectsY = RustVec<Double>()
+        var rectsWidth = RustVec<Double>()
+        var rectsHeight = RustVec<Double>()
 
-        // Find next index using spatial algorithm
-        if let nextIndex = findNextElementIndex(
-            from: elements,
-            currentIndex: selectedIndex,
-            in: direction
-        ) {
-            debugLog("🎯 moveSelectionSpatial: nextIndex=\(nextIndex), calling updateSelection")
-            // Only call updateSelection - it will update selectedIndex internally
-            updateSelection(to: nextIndex)
+        for result in results {
+            rectsX.push(value: result.element.frame.origin.x)
+            rectsY.push(value: result.element.frame.origin.y)
+            rectsWidth.push(value: result.element.frame.size.width)
+            rectsHeight.push(value: result.element.frame.size.height)
+        }
+
+        // Convert direction to u8 (0=Up, 1=Down, 2=Left, 3=Right)
+        let directionValue: UInt8 = switch direction {
+        case .up: 0
+        case .down: 1
+        case .left: 2
+        case .right: 3
+        }
+
+        // Convert current index to i32 (-1 if none selected)
+        let currentIdx = Int32(selectedIndex)
+
+        // Call Rust spatial navigation
+        let nextIndex = spatial_navigation_bridge(
+            rectsX,
+            rectsY,
+            rectsWidth,
+            rectsHeight,
+            currentIdx,
+            directionValue
+        )
+
+        if nextIndex >= 0 {
+            debugLog("🎯 moveSelectionSpatial: Rust returned nextIndex=\(nextIndex), calling updateSelection")
+            updateSelection(to: Int(nextIndex))
         } else {
-            debugLog("⚠️ moveSelectionSpatial: findNextElementIndex returned nil")
+            debugLog("⚠️ moveSelectionSpatial: Rust returned no valid candidate")
         }
     }
 

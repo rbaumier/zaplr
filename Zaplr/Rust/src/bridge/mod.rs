@@ -46,6 +46,17 @@ mod ffi {
             rects_height: Vec<f64>,
             focused_index: usize,
         ) -> Vec<u32>;  // Return just the indices instead of ContextMatchResult structs
+
+        // Spatial navigation - AABB + Angle algorithm
+        // direction: 0=Up, 1=Down, 2=Left, 3=Right
+        fn spatial_navigation_bridge(
+            rects_x: Vec<f64>,
+            rects_y: Vec<f64>,
+            rects_width: Vec<f64>,
+            rects_height: Vec<f64>,
+            current_index: i32,  // -1 if none selected
+            direction: u8,
+        ) -> i32;  // Returns index or -1 if none found
     }
 
     // ============================================================================
@@ -253,5 +264,62 @@ fn convert_diff_to_bridge(diff: crate::state::StateDiff) -> ffi::StateDiffBridge
             old_index: 0,
             new_index: 0,
         },
+    }
+}
+
+// ============================================================================
+// Spatial Navigation Bridge
+// ============================================================================
+
+pub fn spatial_navigation_bridge(
+    rects_x: Vec<f64>,
+    rects_y: Vec<f64>,
+    rects_width: Vec<f64>,
+    rects_height: Vec<f64>,
+    current_index: i32,
+    direction: u8,
+) -> i32 {
+    use crate::spatial_navigation::{Rect, Direction, find_next_element};
+
+    // Validate all arrays have same length
+    let len = rects_x.len();
+    if rects_y.len() != len || rects_width.len() != len || rects_height.len() != len {
+        eprintln!("🦀 ERROR: Spatial navigation rect arrays have mismatched lengths");
+        return -1;
+    }
+
+    // Reconstruct rects from flat arrays
+    let rects: Vec<Rect> = (0..len)
+        .map(|i| Rect {
+            x: rects_x[i],
+            y: rects_y[i],
+            width: rects_width[i],
+            height: rects_height[i],
+        })
+        .collect();
+
+    // Convert direction from u8 to enum
+    let dir = match direction {
+        0 => Direction::Up,
+        1 => Direction::Down,
+        2 => Direction::Left,
+        3 => Direction::Right,
+        _ => {
+            eprintln!("🦀 ERROR: Invalid direction: {}", direction);
+            return -1;
+        }
+    };
+
+    // Convert current_index from i32 to Option<usize>
+    let current_idx = if current_index >= 0 {
+        Some(current_index as usize)
+    } else {
+        None
+    };
+
+    // Call spatial navigation
+    match find_next_element(&rects, current_idx, dir) {
+        Some(idx) => idx as i32,
+        None => -1,
     }
 }

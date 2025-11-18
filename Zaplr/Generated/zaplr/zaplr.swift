@@ -1,6 +1,9 @@
 public func search_with_context_bridge<GenericIntoRustString: IntoRustString>(_ query: GenericIntoRustString, _ candidates: RustVec<GenericIntoRustString>, _ rects_x: RustVec<Double>, _ rects_y: RustVec<Double>, _ rects_width: RustVec<Double>, _ rects_height: RustVec<Double>, _ focused_index: UInt) -> RustVec<UInt32> {
     RustVec(ptr: __swift_bridge__$search_with_context_bridge({ let rustString = query.intoRustString(); rustString.isOwned = false; return rustString.ptr }(), { let val = candidates; val.isOwned = false; return val.ptr }(), { let val = rects_x; val.isOwned = false; return val.ptr }(), { let val = rects_y; val.isOwned = false; return val.ptr }(), { let val = rects_width; val.isOwned = false; return val.ptr }(), { let val = rects_height; val.isOwned = false; return val.ptr }(), focused_index))
 }
+public func spatial_navigation_bridge(_ rects_x: RustVec<Double>, _ rects_y: RustVec<Double>, _ rects_width: RustVec<Double>, _ rects_height: RustVec<Double>, _ current_index: Int32, _ direction: UInt8) -> Int32 {
+    __swift_bridge__$spatial_navigation_bridge({ let val = rects_x; val.isOwned = false; return val.ptr }(), { let val = rects_y; val.isOwned = false; return val.ptr }(), { let val = rects_width; val.isOwned = false; return val.ptr }(), { let val = rects_height; val.isOwned = false; return val.ptr }(), current_index, direction)
+}
 public struct ContextRect {
     public var x: Double
     public var y: Double

@@ -4,6 +4,7 @@
 pub mod extractor;
 pub mod state;
 pub mod bridge;
+pub mod spatial_navigation;
 
 // Re-export bridge functions
 pub use bridge::*;

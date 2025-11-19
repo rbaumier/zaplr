@@ -203,6 +203,10 @@ class ClickHandler {
         if let targetApp = targetApp {
             targetApp.activate(options: .activateIgnoringOtherApps)
             debugLog("   ✅ Activated target app: \(targetApp.bundleIdentifier ?? "unknown")")
+
+            // Give the app a moment to become active before clicking
+            Thread.sleep(forTimeInterval: 0.05)  // 50ms delay
+            debugLog("   ⏱️ Waited 50ms for app to become active")
         }
 
         // Special handling for static text: select all text instead of clicking
@@ -223,12 +227,15 @@ class ClickHandler {
         if clickType == .normal, let axElement = element.axElement, element.role != "AXLink" {
             debugLog("   Trying AXPress action (element has axElement, role=\(element.role))")
             let result = AXUIElementPerformAction(axElement, kAXPressAction as CFString)
+            debugLog("   AXPress result code: \(result.rawValue)")
             if result == .success {
-                debugLog("   ✅ AXPress succeeded")
+                debugLog("   ✅ AXPress succeeded - should have clicked element")
                 return
             } else {
                 debugLog("   ⚠️ AXPress failed (\(result.rawValue)), falling back to mouse simulation")
             }
+        } else {
+            debugLog("   Skipping AXPress: clickType=\(clickType), hasAxElement=\(element.axElement != nil), role=\(element.role)")
         }
 
         // Find a safe click point that avoids overlapping elements
@@ -254,37 +261,45 @@ class ClickHandler {
         let needsDoubleClick = isFinder
 
         if needsDoubleClick {
-            debugLog("   Simulating double-click for Finder")
+            debugLog("   Simulating double-click for Finder at \(point)")
 
             let event = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: point, mouseButton: .left)
+            debugLog("      Created CGEvent: \(event != nil ? "✅" : "❌")")
             event?.setIntegerValueField(.mouseEventClickState, value: 1)
             event?.flags = .init()
 
             // First click
-            event?.post(tap: .cghidEventTap)
+            event?.post(tap: .cgSessionEventTap)
             event?.type = .leftMouseUp
-            event?.post(tap: .cghidEventTap)
+            event?.post(tap: .cgSessionEventTap)
 
             // Second click
             event?.setIntegerValueField(.mouseEventClickState, value: 2)
             event?.type = .leftMouseDown
-            event?.post(tap: .cghidEventTap)
+            event?.post(tap: .cgSessionEventTap)
             event?.type = .leftMouseUp
-            event?.post(tap: .cghidEventTap)
+            event?.post(tap: .cgSessionEventTap)
 
-            debugLog("   Double-click sent")
+            debugLog("   Double-click sent ✅")
         } else {
-            debugLog("   Simulating single-click")
+            debugLog("   Simulating single-click at \(point)")
 
             let event = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: point, mouseButton: .left)
+            debugLog("      Created CGEvent: \(event != nil ? "✅" : "❌")")
+            guard event != nil else {
+                debugLog("      ❌ FAILED to create CGEvent - check accessibility permissions!")
+                return
+            }
             event?.setIntegerValueField(.mouseEventClickState, value: 1)
             event?.flags = .init()
 
-            event?.post(tap: .cghidEventTap)
+            event?.post(tap: .cgSessionEventTap)
+            debugLog("      Posted mouseDown to cgSessionEventTap ✅")
             event?.type = .leftMouseUp
-            event?.post(tap: .cghidEventTap)
+            event?.post(tap: .cgSessionEventTap)
+            debugLog("      Posted mouseUp to cgSessionEventTap ✅")
 
-            debugLog("   Single-click sent")
+            debugLog("   Single-click sent ✅")
         }
     }
 
@@ -295,9 +310,9 @@ class ClickHandler {
         event?.setIntegerValueField(.mouseEventClickState, value: 1)
         event?.flags = .maskCommand
 
-        event?.post(tap: .cghidEventTap)
+        event?.post(tap: .cgSessionEventTap)
         event?.type = .leftMouseUp
-        event?.post(tap: .cghidEventTap)
+        event?.post(tap: .cgSessionEventTap)
 
         debugLog("   Cmd+click sent")
     }
@@ -309,15 +324,17 @@ class ClickHandler {
         event?.setIntegerValueField(.mouseEventClickState, value: 1)
         event?.flags = .init()
 
-        event?.post(tap: .cghidEventTap)
+        event?.post(tap: .cgSessionEventTap)
         event?.type = .rightMouseUp
-        event?.post(tap: .cghidEventTap)
+        event?.post(tap: .cgSessionEventTap)
 
         debugLog("   Right-click sent")
     }
 
     /// Find a safe click point that avoids overlapping elements
     private func findSafeClickPoint(for targetElement: UIElement) -> CGPoint {
+        // Always use element frame for clicking (not labelFrame)
+        // labelFrame is for navigation/cursor, but clicks should target the interactive element itself
         let targetFrame = targetElement.frame
 
         // Find overlapping elements (excluding self)

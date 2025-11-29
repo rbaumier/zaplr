@@ -83,55 +83,29 @@ class ElementSearchService {
         return result
     }
 
-    /// Search elements with fuzzy matching (with contextual support)
+    /// Search elements with fuzzy matching (with alias and contextual support)
+    /// All searches now go through Rust for consistent alias handling
     func search(query: String, limit: Int = 50, focusedIndex: Int = 0) -> [SearchResult] {
         if query.isEmpty {
             // Return all elements
             return allElements.map { element in
                 SearchResult(element: element, score: 100, matchedIndices: [])
             }
-        } else if query.contains(" ") {
-            // Contextual search using Rust
-            debugLog("🔍 Swift: Contextual search triggered with query='\(query)' (length=\(query.count))")
+        } else {
+            // All searches use Rust (supports aliases + contextual search)
+            debugLog("🔍 Swift: Search with query='\(query)' (length=\(query.count))")
             let matchedElements = searchContextual(
                 query: query,
                 elements: allElements,
                 focusedIndices: [focusedIndex]
             )
 
+            // Filter out static text (keep them only for contextual/parent search)
+            let filtered = matchedElements.filter { !$0.isStaticText }
+
             // Convert to SearchResult
-            return matchedElements.prefix(limit).map { element in
+            return filtered.prefix(limit).map { element in
                 SearchResult(element: element, score: 100, matchedIndices: [])
-            }
-        } else {
-            // Normal fuzzy matching with tiebreaker (done in Rust)
-            // Use title only (not searchableText) so elements with same title get same score
-            let candidates = allElements.map { $0.title }
-            let rects = allElements.map { $0.frame }
-            let matches = matcher.match(query: query, candidates: candidates, rects: rects, limit: limit)
-
-            // DEBUG: Log top 10 fuzzy match results
-            debugLog("🔍 Fuzzy search for '\(query)' - Top \(min(10, matches.count)) results:")
-            for (idx, match) in matches.prefix(10).enumerated() {
-                let element = allElements.first { $0.title == match.text }
-                debugLog("   [\(idx)] score=\(match.score) title='\(match.text)' isStaticText=\(element?.isStaticText ?? false)")
-            }
-
-            var usedIndices = Set<Int>()
-            return matches.compactMap { matchResult in
-                for (index, element) in allElements.enumerated() {
-                    if !usedIndices.contains(index) && element.title == matchResult.text {
-                        // Filter out static text in normal search (keep them only for contextual search)
-                        // Static text can be used as parent in "text child" queries, but not shown in direct results
-                        if element.isStaticText {
-                            continue
-                        }
-
-                        usedIndices.insert(index)
-                        return SearchResult(element: element, score: matchResult.score, matchedIndices: matchResult.matchedIndices)
-                    }
-                }
-                return nil
             }
         }
     }
@@ -144,10 +118,14 @@ class ElementSearchService {
     ) -> [UIElement] {
         debugLog("🔍 Swift: Contextual search via swift-bridge with query='\(query)'")
 
-        // Convert elements to candidates (RustVec<RustString>)
+        // Convert elements to candidates and aliases (RustVec<RustString>)
         var candidatesVec = RustVec<RustString>()
+        var aliasesVec = RustVec<RustString>()
         for element in elements {
             candidatesVec.push(value: RustString(element.title))
+            // Join aliases with "|" separator (empty string if no aliases)
+            let aliasStr = element.searchAliases.joined(separator: "|")
+            aliasesVec.push(value: RustString(aliasStr))
         }
 
         // Flatten element frames into separate arrays (workaround for swift-bridge 0.1 limitation)
@@ -168,6 +146,7 @@ class ElementSearchService {
         let resultIndices = search_with_context_bridge(
             RustString(query),
             candidatesVec,
+            aliasesVec,
             rectsX,
             rectsY,
             rectsWidth,

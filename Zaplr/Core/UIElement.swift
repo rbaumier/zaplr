@@ -123,6 +123,7 @@ struct UIElement {
     let role: String  // Keep String for Rust FFI compatibility
     let frame: CGRect
     let labelFrame: CGRect?  // Frame of first StaticText child, if exists
+    let searchAliases: [String]  // Alternative search terms (e.g., placeholder for input fields)
     let source: ElementSource
     let isFromMainContent: Bool
 
@@ -318,21 +319,23 @@ struct UIElement {
     // MARK: - Initializers
 
     /// Initialize from Swift AX extraction
-    init(title: String, role: String, frame: CGRect, labelFrame: CGRect? = nil, axElement: AXUIElement, isFromMainContent: Bool) {
+    init(title: String, role: String, frame: CGRect, labelFrame: CGRect? = nil, searchAliases: [String] = [], axElement: AXUIElement, isFromMainContent: Bool) {
         self.title = title
         self.role = role
         self.frame = frame
         self.labelFrame = labelFrame
+        self.searchAliases = searchAliases
         self.source = .swift(axElement)
         self.isFromMainContent = isFromMainContent
     }
 
     /// Initialize from Rust extraction
-    init(title: String, role: String, frame: CGRect, labelFrame: CGRect? = nil, isFromMainContent: Bool) {
+    init(title: String, role: String, frame: CGRect, labelFrame: CGRect? = nil, searchAliases: [String] = [], isFromMainContent: Bool) {
         self.title = title
         self.role = role
         self.frame = frame
         self.labelFrame = labelFrame
+        self.searchAliases = searchAliases
         self.source = .rust
         self.isFromMainContent = isFromMainContent
     }

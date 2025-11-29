@@ -1,6 +1,37 @@
 use crate::extractor::search_context::SearchContext;
 use crate::extractor::fuzzy_matcher::Rect;
 use crate::state::State as InternalState;
+use crate::state::Element;
+
+// ============================================================================
+// Helper Functions for Array Reconstruction
+// ============================================================================
+
+/// Reconstruct Vec<Rect> from flattened coordinate arrays.
+/// Returns None if arrays have mismatched lengths.
+fn reconstruct_rects(x: &[f64], y: &[f64], w: &[f64], h: &[f64]) -> Option<Vec<Rect>> {
+    let len = x.len();
+    if y.len() != len || w.len() != len || h.len() != len {
+        return None;
+    }
+    Some((0..len).map(|i| Rect { x: x[i], y: y[i], width: w[i], height: h[i] }).collect())
+}
+
+/// Reconstruct Vec<Element> from flattened arrays.
+/// Returns None if arrays have mismatched lengths.
+fn reconstruct_elements(
+    x: &[f64], y: &[f64], w: &[f64], h: &[f64],
+    titles: &[String], labels: &[String]
+) -> Option<Vec<Element>> {
+    let len = x.len();
+    if y.len() != len || w.len() != len || h.len() != len || titles.len() != len || labels.len() != len {
+        return None;
+    }
+    Some((0..len).map(|i| Element {
+        x: x[i], y: y[i], width: w[i], height: h[i],
+        title: titles[i].clone(), label: labels[i].clone()
+    }).collect())
+}
 
 #[swift_bridge::bridge]
 mod ffi {
@@ -40,6 +71,7 @@ mod ffi {
         fn search_with_context_bridge(
             query: String,
             candidates: Vec<String>,
+            aliases: Vec<String>,  // Aliases for each candidate, separated by "|" (empty string = no aliases)
             rects_x: Vec<f64>,
             rects_y: Vec<f64>,
             rects_width: Vec<f64>,
@@ -136,6 +168,7 @@ impl ZaplrState {
 pub fn search_with_context_bridge(
     query: String,
     candidates: Vec<String>,
+    aliases: Vec<String>,  // Aliases for each candidate, separated by "|" (empty string = no aliases)
     rects_x: Vec<f64>,
     rects_y: Vec<f64>,
     rects_width: Vec<f64>,
@@ -145,32 +178,43 @@ pub fn search_with_context_bridge(
     eprintln!("🦀 Rust: search_with_context_bridge called");
     eprintln!("🦀 Query: '{}' (length={})", query, query.len());
     eprintln!("🦀 Candidates: {} items", candidates.len());
+    eprintln!("🦀 Aliases: {} items", aliases.len());
     eprintln!("🦀 Rects: {} items", rects_x.len());
     eprintln!("🦀 Focused index: {}", focused_index);
 
-    // Validate all arrays have same length
-    let len = rects_x.len();
-    if rects_y.len() != len || rects_width.len() != len || rects_height.len() != len {
-        eprintln!("🦀 ERROR: Rect arrays have mismatched lengths");
-        return Vec::new();
+    // Debug: print first 10 candidates with their aliases
+    for (i, (c, a)) in candidates.iter().zip(aliases.iter()).enumerate().take(10) {
+        if !a.is_empty() {
+            eprintln!("🦀   [{}] '{}' aliases='{}'", i, c, a);
+        }
     }
 
     // Reconstruct rects from flat arrays
-    let rust_rects: Vec<Rect> = (0..rects_x.len())
-        .map(|i| Rect {
-            x: rects_x[i],
-            y: rects_y[i],
-            width: rects_width[i],
-            height: rects_height[i],
-        })
-        .collect();
+    let rust_rects = match reconstruct_rects(&rects_x, &rects_y, &rects_width, &rects_height) {
+        Some(r) => r,
+        None => {
+            eprintln!("🦀 ERROR: Rect arrays have mismatched lengths");
+            return Vec::new();
+        }
+    };
 
     // Convert Vec<String> to Vec<&str>
     let candidates_refs: Vec<&str> = candidates.iter().map(|s| s.as_str()).collect();
 
-    // Perform contextual search
+    // Parse aliases: each string contains aliases separated by "|"
+    let aliases_parsed: Vec<Vec<&str>> = aliases.iter()
+        .map(|s| {
+            if s.is_empty() {
+                Vec::new()
+            } else {
+                s.split('|').collect()
+            }
+        })
+        .collect();
+
+    // Perform contextual search with aliases
     let ctx = SearchContext::new();
-    let results = ctx.search_contextual(&query, &candidates_refs, &rust_rects, focused_index);
+    let results = ctx.search_contextual_with_aliases(&query, &candidates_refs, &aliases_parsed, &rust_rects, focused_index);
 
     eprintln!("🦀 Rust: Found {} results", results.len());
 
@@ -198,26 +242,16 @@ impl ZaplrState {
         selected_index: usize,
         shortcut_start_index: usize,
     ) -> ffi::StateDiffBridge {
-        use crate::state::{Action, Element};
-
-        // Validate all arrays have same length
-        let len = x.len();
-        if y.len() != len || width.len() != len || height.len() != len || titles.len() != len || labels.len() != len {
-            eprintln!("🦀 ERROR: Element arrays have mismatched lengths");
-            return ffi::StateDiffBridge { tag: 2, old_index: 0, new_index: 0 }; // Hide
-        }
+        use crate::state::Action;
 
         // Reconstruct elements from flat arrays
-        let elements: Vec<Element> = (0..len)
-            .map(|i| Element {
-                x: x[i],
-                y: y[i],
-                width: width[i],
-                height: height[i],
-                title: titles[i].clone(),
-                label: labels[i].clone(),
-            })
-            .collect();
+        let elements = match reconstruct_elements(&x, &y, &width, &height, &titles, &labels) {
+            Some(e) => e,
+            None => {
+                eprintln!("🦀 ERROR: Element arrays have mismatched lengths");
+                return ffi::StateDiffBridge { tag: 2, old_index: 0, new_index: 0 };
+            }
+        };
 
         // Dispatch action
         let diff = self.state.dispatch(Action::Show {
@@ -279,24 +313,17 @@ pub fn spatial_navigation_bridge(
     current_index: i32,
     direction: u8,
 ) -> i32 {
-    use crate::spatial_navigation::{Rect, Direction, find_next_element};
+    use crate::spatial_navigation::{Direction, find_next_element};
+    use crate::common::Rect as SpatialRect;
 
-    // Validate all arrays have same length
-    let len = rects_x.len();
-    if rects_y.len() != len || rects_width.len() != len || rects_height.len() != len {
-        eprintln!("🦀 ERROR: Spatial navigation rect arrays have mismatched lengths");
-        return -1;
-    }
-
-    // Reconstruct rects from flat arrays
-    let rects: Vec<Rect> = (0..len)
-        .map(|i| Rect {
-            x: rects_x[i],
-            y: rects_y[i],
-            width: rects_width[i],
-            height: rects_height[i],
-        })
-        .collect();
+    // Reconstruct rects from flat arrays using helper, then convert to spatial Rect
+    let rects: Vec<SpatialRect> = match reconstruct_rects(&rects_x, &rects_y, &rects_width, &rects_height) {
+        Some(r) => r.into_iter().map(|rect| SpatialRect::new(rect.x, rect.y, rect.width, rect.height)).collect(),
+        None => {
+            eprintln!("🦀 ERROR: Spatial navigation rect arrays have mismatched lengths");
+            return -1;
+        }
+    };
 
     // Convert direction from u8 to enum
     let dir = match direction {

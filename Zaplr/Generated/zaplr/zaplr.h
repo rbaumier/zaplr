@@ -19,7 +19,7 @@ void* __swift_bridge__$Vec_ZaplrState$get_mut(void* vec_ptr, uintptr_t index);
 uintptr_t __swift_bridge__$Vec_ZaplrState$len(void* vec_ptr);
 void* __swift_bridge__$Vec_ZaplrState$as_ptr(void* vec_ptr);
 
-void* __swift_bridge__$search_with_context_bridge(void* query, void* candidates, void* rects_x, void* rects_y, void* rects_width, void* rects_height, uintptr_t focused_index);
+void* __swift_bridge__$search_with_context_bridge(void* query, void* candidates, void* aliases, void* rects_x, void* rects_y, void* rects_width, void* rects_height, uintptr_t focused_index);
 int32_t __swift_bridge__$spatial_navigation_bridge(void* rects_x, void* rects_y, void* rects_width, void* rects_height, int32_t current_index, uint8_t direction);
 void* __swift_bridge__$ZaplrState$new(void);
 uintptr_t __swift_bridge__$ZaplrState$selected_index(void* self);

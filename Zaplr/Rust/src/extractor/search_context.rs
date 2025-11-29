@@ -2,6 +2,7 @@ use super::fuzzy_matcher::{Rect, calculate_hybrid_score, normalize};
 use fuzzy_matcher::skim::SkimMatcherV2;
 use std::fs::OpenOptions;
 use std::io::Write;
+use crate::common::{Rect as CommonRect, aabb_distance};
 
 fn rust_log(msg: &str) {
     if let Ok(mut file) = OpenOptions::new()
@@ -32,29 +33,11 @@ impl SearchContext {
     }
 
     /// Calculate minimum distance between two rectangles (edge to edge)
-    /// Uses AABB (Axis-Aligned Bounding Box) algorithm:
-    /// - Returns 0 if rectangles intersect or touch
-    /// - Returns minimum distance between closest points otherwise
+    /// Uses shared AABB (Axis-Aligned Bounding Box) algorithm
     pub fn euclidean_distance(rect1: &Rect, rect2: &Rect) -> f64 {
-        // Calculate bounds for each rectangle
-        let rect1_x_min = rect1.x;
-        let rect1_x_max = rect1.x + rect1.width;
-        let rect1_y_min = rect1.y;
-        let rect1_y_max = rect1.y + rect1.height;
-
-        let rect2_x_min = rect2.x;
-        let rect2_x_max = rect2.x + rect2.width;
-        let rect2_y_min = rect2.y;
-        let rect2_y_max = rect2.y + rect2.height;
-
-        // Calculate distance on X axis
-        let dx = f64::max(0.0, f64::max(rect1_x_min - rect2_x_max, rect2_x_min - rect1_x_max));
-
-        // Calculate distance on Y axis
-        let dy = f64::max(0.0, f64::max(rect1_y_min - rect2_y_max, rect2_y_min - rect1_y_max));
-
-        // Euclidean distance
-        (dx * dx + dy * dy).sqrt()
+        let r1 = CommonRect::new(rect1.x, rect1.y, rect1.width, rect1.height);
+        let r2 = CommonRect::new(rect2.x, rect2.y, rect2.width, rect2.height);
+        aabb_distance(&r1, &r2)
     }
 
     /// Calculate proximity score between child and parent
@@ -86,13 +69,36 @@ impl SearchContext {
         rects: &[Rect],
         parent_focused_index: usize,
     ) -> Vec<(usize, f64)> {
+        // Delegate to search_contextual_with_aliases with empty aliases
+        let empty_aliases: Vec<Vec<&str>> = vec![Vec::new(); candidates.len()];
+        self.search_contextual_with_aliases(query, candidates, &empty_aliases, rects, parent_focused_index)
+    }
+
+    /// Perform contextual search with parent-child relationships and search aliases
+    pub fn search_contextual_with_aliases(
+        &self,
+        query: &str,
+        candidates: &[&str],
+        aliases: &[Vec<&str>],
+        rects: &[Rect],
+        parent_focused_index: usize,
+    ) -> Vec<(usize, f64)> {
         rust_log(&format!("🔍 Rust received query: '{}' (length={})", query, query.len()));
         let segments = self.parse_query(query);
         rust_log(&format!("   Parsed into {} segments: {:?}", segments.len(), segments));
 
         if segments.len() == 1 {
-            // Normal search - use fuzzy matcher directly
-            return self.fuzzy_match_simple(segments[0], candidates);
+            // Normal search - use fuzzy matcher with aliases
+            rust_log(&format!("   Single segment search, using fuzzy_match_with_aliases"));
+            // Debug: log aliases that are not empty
+            for (i, alias_list) in aliases.iter().enumerate() {
+                if !alias_list.is_empty() {
+                    rust_log(&format!("   [{}] '{}' has aliases: {:?}", i, candidates[i], alias_list));
+                }
+            }
+            let results = self.fuzzy_match_with_aliases(segments[0], candidates, aliases);
+            rust_log(&format!("   Results: {:?}", results.iter().take(5).collect::<Vec<_>>()));
+            return results;
         }
 
         // Contextual search
@@ -118,8 +124,8 @@ impl SearchContext {
             rects[focused_parent_idx].x,
             rects[focused_parent_idx].y));
 
-        // Find child matches with proximity scoring
-        let child_matches = self.fuzzy_match_simple(child_query, candidates);
+        // Find child matches with proximity scoring (use aliases for child search too)
+        let child_matches = self.fuzzy_match_with_aliases(child_query, candidates, aliases);
         rust_log(&format!("   Found {} child matches for '{}'", child_matches.len(), child_query));
         for (idx, score) in child_matches.iter().take(5) {
             rust_log(&format!("     - [{}] '{}' (score={})", idx, candidates[*idx], score));
@@ -203,6 +209,53 @@ impl SearchContext {
         // Sort by combined score (descending)
         results.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap());
 
+        results
+    }
+
+    /// Fuzzy matching with aliases - checks title AND aliases, returns best score
+    fn fuzzy_match_with_aliases(&self, query: &str, candidates: &[&str], aliases: &[Vec<&str>]) -> Vec<(usize, f64)> {
+        let matcher = SkimMatcherV2::default();
+        let norm_query = normalize(query);
+
+        let mut results: Vec<(usize, f64)> = candidates
+            .iter()
+            .enumerate()
+            .filter_map(|(idx, candidate)| {
+                // Score the main candidate
+                let norm_candidate = normalize(candidate);
+                let main_score = calculate_hybrid_score(&matcher, &norm_query, &norm_candidate);
+
+                // Score each alias and find the best
+                let alias_score = if idx < aliases.len() {
+                    aliases[idx].iter()
+                        .map(|alias| {
+                            let norm_alias = normalize(alias);
+                            calculate_hybrid_score(&matcher, &norm_query, &norm_alias)
+                        })
+                        .max()
+                        .unwrap_or(0)
+                } else {
+                    0
+                };
+
+                // Use the best score between title and aliases
+                let best_score = main_score.max(alias_score);
+
+                if best_score > 0 {
+                    let normalized = (best_score as f64 / 1000.0).min(1.0).max(0.0);
+                    if normalized >= 0.1 {
+                        Some((idx, normalized))
+                    } else {
+                        None
+                    }
+                } else {
+                    None
+                }
+            })
+            .collect();
+
+        // Sort by score descending (best matches first)
+        results.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
         results
     }
 
@@ -357,5 +410,45 @@ mod tests {
         // MUST NOT return idx 2 (beyond 60px Y-range)
         assert_eq!(results.len(), 1, "Only one comment within Y-range should match");
         assert_eq!(results[0].0, 1, "Must select idx 1 (within 60px Y-range), not idx 2 (beyond range)");
+    }
+
+    #[test]
+    fn test_fuzzy_match_with_aliases() {
+        // User searches "john" - should match "Full name" input via placeholder alias "John Doe"
+        let ctx = SearchContext::new();
+
+        let candidates = vec!["Full name", "Company name", "Email"];
+        let aliases: Vec<Vec<&str>> = vec![
+            vec!["John Doe"],      // Full name has placeholder "John Doe"
+            vec!["Acme Inc"],      // Company name has placeholder "Acme Inc"
+            vec![],                // Email has no alias
+        ];
+
+        let results = ctx.fuzzy_match_with_aliases("john", &candidates, &aliases);
+
+        // Should find "Full name" via alias "John Doe"
+        assert!(!results.is_empty(), "Should find match via alias");
+        assert_eq!(results[0].0, 0, "Full name (idx 0) should be top match via 'John Doe' alias");
+    }
+
+    #[test]
+    fn test_search_contextual_with_aliases() {
+        // Single segment search should use aliases
+        let ctx = SearchContext::new();
+
+        let candidates = vec!["Full name", "Company name"];
+        let aliases: Vec<Vec<&str>> = vec![
+            vec!["John Doe"],
+            vec!["Acme Inc"],
+        ];
+        let rects = vec![
+            Rect { x: 0.0, y: 0.0, width: 100.0, height: 20.0 },
+            Rect { x: 0.0, y: 30.0, width: 100.0, height: 20.0 },
+        ];
+
+        let results = ctx.search_contextual_with_aliases("john", &candidates, &aliases, &rects, 0);
+
+        assert!(!results.is_empty(), "Should find match");
+        assert_eq!(results[0].0, 0, "Full name should match via alias");
     }
 }

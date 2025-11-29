@@ -92,16 +92,14 @@ class ElementPropertyExtractor {
                     &sizeValue
                 )
 
-                // Validate type before force-cast to prevent crashes
+                // Extract position and size using safe casts
                 var point = CGPoint.zero
                 var size = CGSize.zero
-                if let position = positionValue,
-                   CFGetTypeID(position as CFTypeRef) == AXValueGetTypeID() {
-                    AXValueGetValue(position as! AXValue, .cgPoint, &point)
+                if let pos = AXSafeCast.toCGPoint(positionValue) {
+                    point = pos
                 }
-                if let sz = sizeValue,
-                   CFGetTypeID(sz as CFTypeRef) == AXValueGetTypeID() {
-                    AXValueGetValue(sz as! AXValue, .cgSize, &size)
+                if let sz = AXSafeCast.toCGSize(sizeValue) {
+                    size = sz
                 }
 
                 // Validate frame: must be at least 5x5 and have finite coordinates
@@ -129,6 +127,7 @@ class ElementPropertyExtractor {
         // Try to get title, description, or value
         var title = ""
         var foundAttribute = ""
+        var searchAliases: [String] = []
 
         // Special handling for text fields and text areas - prioritize label sibling over placeholder
         let isInputField = role == AXRole.textField.rawValue || role == AXRole.textArea.rawValue
@@ -152,6 +151,15 @@ class ElementPropertyExtractor {
                 title = placeholderStr.trimmingCharacters(in: .whitespacesAndNewlines)
                 foundAttribute = "placeholder"
                 debugLog("✅ Input field: using placeholder '\(title)'")
+            }
+
+            // Add placeholder as search alias if we didn't use it as title
+            if foundAttribute != "placeholder" {
+                if let placeholderStr = getAttribute(element: axElement, attribute: "AXPlaceholderValue" as String) as? String, !placeholderStr.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    let placeholder = placeholderStr.trimmingCharacters(in: .whitespacesAndNewlines)
+                    searchAliases.append(placeholder)
+                    debugLog("✅ Input field: added placeholder '\(placeholder)' as search alias")
+                }
             }
         } else {
             // For non-input elements: use standard priority
@@ -229,16 +237,14 @@ class ElementPropertyExtractor {
         var point = CGPoint.zero
         var rectSize = CGSize.zero
 
-        if let position = getAttribute(element: axElement, attribute: kAXPositionAttribute) {
-            if CFGetTypeID(position as CFTypeRef) == AXValueGetTypeID() {
-                AXValueGetValue(position as! AXValue, .cgPoint, &point)
-            }
+        if let position = getAttribute(element: axElement, attribute: kAXPositionAttribute),
+           let pos = AXSafeCast.toCGPoint(position) {
+            point = pos
         }
 
-        if let size = getAttribute(element: axElement, attribute: kAXSizeAttribute) {
-            if CFGetTypeID(size as CFTypeRef) == AXValueGetTypeID() {
-                AXValueGetValue(size as! AXValue, .cgSize, &rectSize)
-            }
+        if let size = getAttribute(element: axElement, attribute: kAXSizeAttribute),
+           let sz = AXSafeCast.toCGSize(size) {
+            rectSize = sz
         }
 
         let frame = CGRect(origin: point, size: rectSize)
@@ -247,7 +253,7 @@ class ElementPropertyExtractor {
         let labelFrame = extractStaticTextChildFrame(from: axElement)
 
         // Web elements are always from main content
-        return UIElement(title: title, role: role, frame: frame, labelFrame: labelFrame, axElement: axElement, isFromMainContent: true)
+        return UIElement(title: title, role: role, frame: frame, labelFrame: labelFrame, searchAliases: searchAliases, axElement: axElement, isFromMainContent: true)
     }
 
     /// Find a label sibling for an input element
@@ -255,11 +261,10 @@ class ElementPropertyExtractor {
     private func findLabelSibling(for element: AXUIElement) -> String? {
         // Get parent element
         guard let parentValue = getAttribute(element: element, attribute: kAXParentAttribute),
-              CFGetTypeID(parentValue) == AXUIElementGetTypeID() else {
+              let parent = AXSafeCast.toAXElement(parentValue) else {
             debugLog("🔍 findLabelSibling: no parent found")
             return nil
         }
-        let parent = parentValue as! AXUIElement
 
         // Get all children of the parent
         guard let siblings = getAttribute(element: parent, attribute: kAXChildrenAttribute) as? [AXUIElement] else {
@@ -359,18 +364,14 @@ class SpecialCaseHandlers {
 
         // Strategy 1: Safari and Chrome - AXDocument attribute on focused window
         debugLog("🌐 extractBrowserURL: Trying Strategy 1 (AXDocument on focused window)")
-        if let focusedWindowValue = propertyExtractor.getAttribute(element: appElement, attribute: kAXFocusedWindowAttribute) {
+        if let focusedWindowValue = propertyExtractor.getAttribute(element: appElement, attribute: kAXFocusedWindowAttribute),
+           let focusedWindow = AXSafeCast.toAXElement(focusedWindowValue) {
             debugLog("   ✅ Got focused window")
-            if let focusedWindow = (focusedWindowValue as! AXUIElement) as AXUIElement? {
-                debugLog("   ✅ Cast to AXUIElement successful")
-                if let document = propertyExtractor.getAttribute(element: focusedWindow, attribute: "AXDocument") as? String, !document.isEmpty {
-                    debugLog("   ✅ Got AXDocument: \(document)")
-                    return document
-                } else {
-                    debugLog("   ❌ AXDocument attribute is empty or not found")
-                }
+            if let document = propertyExtractor.getAttribute(element: focusedWindow, attribute: "AXDocument") as? String, !document.isEmpty {
+                debugLog("   ✅ Got AXDocument: \(document)")
+                return document
             } else {
-                debugLog("   ❌ Cast to AXUIElement failed")
+                debugLog("   ❌ AXDocument attribute is empty or not found")
             }
         } else {
             debugLog("   ❌ No focused window")
@@ -477,8 +478,12 @@ class SpecialCaseHandlers {
 // MARK: - Accessibility Cache
 
 /// Manages caching of AXUIElements and extracted UI elements
-/// Provides TTL-based cache with automatic cleanup
+/// Provides TTL-based cache with automatic cleanup and generation tracking
 class AccessibilityCache {
+    // Generation counter - increments on each invalidation
+    // Cached entries with older generation are considered stale
+    private var cacheGeneration: UInt64 = 0
+
     // UI Elements cache with timestamp
     private var elementsCache: [String: CachedElements] = [:]
     private let elementsCacheTimeout: TimeInterval = 5.0
@@ -493,6 +498,16 @@ class AccessibilityCache {
         let windowID: String
         let url: String?  // Store URL for cache validation
         let windowTitle: String?  // Store window title for cache validation
+        let generation: UInt64  // Generation at cache time
+
+        init(elements: [UIElement], timestamp: Date, windowID: String, url: String?, windowTitle: String?, generation: UInt64 = 0) {
+            self.elements = elements
+            self.timestamp = timestamp
+            self.windowID = windowID
+            self.url = url
+            self.windowTitle = windowTitle
+            self.generation = generation
+        }
     }
 
     // MARK: - AXUIElement Cache
@@ -524,24 +539,54 @@ class AccessibilityCache {
 
     // MARK: - UI Elements Cache
 
-    /// Invalidate all cached elements
+    /// Invalidate all cached elements by incrementing generation
+    /// Existing cache entries will be rejected on next access
     func invalidateCache() {
-        debugLog("Cache invalidated")
+        cacheGeneration += 1
+        debugLog("Cache invalidated (generation now: \(cacheGeneration))")
         elementsCache.removeAll()
     }
 
-    /// Get cached UI elements if valid
+    /// Get cached UI elements if valid (TTL and generation check)
     func getCachedElements(key: String) -> CachedElements? {
-        guard let cached = elementsCache[key],
-              Date().timeIntervalSince(cached.timestamp) < elementsCacheTimeout else {
+        guard let cached = elementsCache[key] else {
             return nil
         }
+
+        // Check TTL
+        guard Date().timeIntervalSince(cached.timestamp) < elementsCacheTimeout else {
+            debugLog("🔄 Cache expired (TTL): \(key)")
+            elementsCache.removeValue(forKey: key)
+            return nil
+        }
+
+        // Check generation (cache was invalidated since this entry was stored)
+        guard cached.generation == cacheGeneration else {
+            debugLog("🔄 Cache stale (generation \(cached.generation) < \(cacheGeneration)): \(key)")
+            elementsCache.removeValue(forKey: key)
+            return nil
+        }
+
         return cached
     }
 
-    /// Store UI elements in cache
+    /// Current cache generation (for storing with new entries)
+    var currentGeneration: UInt64 {
+        return cacheGeneration
+    }
+
+    /// Store UI elements in cache with current generation
     func setCachedElements(key: String, elements: CachedElements) {
-        elementsCache[key] = elements
+        // Store with current generation
+        let entryWithGeneration = CachedElements(
+            elements: elements.elements,
+            timestamp: elements.timestamp,
+            windowID: elements.windowID,
+            url: elements.url,
+            windowTitle: elements.windowTitle,
+            generation: cacheGeneration
+        )
+        elementsCache[key] = entryWithGeneration
     }
 }
 
@@ -657,11 +702,9 @@ class ElementTreeTraversal {
         // GEOMETRIC PRUNING: Skip elements entirely outside the window frame
         if let windowFrame = windowFrame, role != "AXApplication" {
             if let position = attrs[kAXPositionAttribute],
-               let size = attrs[kAXSizeAttribute] {
-                var point = CGPoint.zero
-                var rectSize = CGSize.zero
-                AXValueGetValue(position as! AXValue, .cgPoint, &point)
-                AXValueGetValue(size as! AXValue, .cgSize, &rectSize)
+               let size = attrs[kAXSizeAttribute],
+               let point = AXSafeCast.toCGPoint(position),
+               let rectSize = AXSafeCast.toCGSize(size) {
                 let elementFrame = CGRect(origin: point, size: rectSize)
 
                 if !windowFrame.intersects(elementFrame) && elementFrame != .zero {
@@ -821,20 +864,18 @@ class ElementTreeTraversal {
             }
         }
 
-        // Extract position and size
+        // Extract position and size using safe casts
         var point = CGPoint.zero
         var rectSize = CGSize.zero
 
-        if let position = attrs[kAXPositionAttribute] {
-            if CFGetTypeID(position as CFTypeRef) == AXValueGetTypeID() {
-                AXValueGetValue(position as! AXValue, .cgPoint, &point)
-            }
+        if let position = attrs[kAXPositionAttribute],
+           let pos = AXSafeCast.toCGPoint(position) {
+            point = pos
         }
 
-        if let size = attrs[kAXSizeAttribute] {
-            if CFGetTypeID(size as CFTypeRef) == AXValueGetTypeID() {
-                AXValueGetValue(size as! AXValue, .cgSize, &rectSize)
-            }
+        if let size = attrs[kAXSizeAttribute],
+           let sz = AXSafeCast.toCGSize(size) {
+            rectSize = sz
         }
 
         let frame = CGRect(origin: point, size: rectSize)
@@ -855,6 +896,20 @@ class ElementTreeTraversal {
         // Extract label frame if this element has StaticText children
         let labelFrame = propertyExtractor.extractStaticTextChildFrame(from: element)
 
-        return UIElement(title: title!, role: role, frame: frame, labelFrame: labelFrame, axElement: element, isFromMainContent: isInMainContent)
+        // Extract search aliases (placeholder for input fields)
+        var searchAliases: [String] = []
+        let isInputField = role == AXRole.textField.rawValue || role == AXRole.textArea.rawValue
+        if isInputField {
+            if let placeholderStr = propertyExtractor.getAttribute(element: element, attribute: "AXPlaceholderValue" as String) as? String,
+               !placeholderStr.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                let placeholder = placeholderStr.trimmingCharacters(in: .whitespacesAndNewlines)
+                // Only add as alias if different from title
+                if placeholder != title {
+                    searchAliases.append(placeholder)
+                }
+            }
+        }
+
+        return UIElement(title: title!, role: role, frame: frame, labelFrame: labelFrame, searchAliases: searchAliases, axElement: element, isFromMainContent: isInMainContent)
     }
 }

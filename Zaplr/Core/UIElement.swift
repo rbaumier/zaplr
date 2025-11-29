@@ -169,7 +169,7 @@ struct UIElement {
             return false
         }
 
-        // Check if any child is StaticText
+        // Check if any child is StaticText with VISIBLE content
         for child in childrenArray {
             var roleValue: AnyObject?
             guard AXUIElementCopyAttributeValue(
@@ -182,7 +182,26 @@ struct UIElement {
             }
 
             if childRole == AXRole.staticText.rawValue {
-                return true
+                // Check if StaticText has visible content (not just whitespace/zero-width chars)
+                var titleValue: AnyObject?
+                AXUIElementCopyAttributeValue(child, kAXTitleAttribute as CFString, &titleValue)
+                var valueValue: AnyObject?
+                AXUIElementCopyAttributeValue(child, kAXValueAttribute as CFString, &valueValue)
+
+                let title = (titleValue as? String) ?? ""
+                let value = (valueValue as? String) ?? ""
+                let content = title.isEmpty ? value : title
+
+                // Filter out invisible characters (zero-width space U+200B, etc.)
+                let visibleContent = content.filter { char in
+                    !char.isWhitespace && char != "\u{200B}" && char != "\u{FEFF}"
+                }
+
+                // Ignore very short text (1-2 chars) - likely just symbols like "#" or "×"
+                // These are not meaningful visible text that describes the element
+                if visibleContent.count > 2 {
+                    return true
+                }
             }
         }
 

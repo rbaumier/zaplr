@@ -203,6 +203,11 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         metalView.framebufferOnly = false
         metalView.delegate = self
 
+        // IMPORTANT: Disable continuous rendering - only draw when setNeedsDisplay is called
+        // This prevents 60fps redraw and only redraws when selection changes
+        metalView.enableSetNeedsDisplay = true
+        metalView.isPaused = true
+
         window.contentView = metalView
 
         self.highlightWindow = window

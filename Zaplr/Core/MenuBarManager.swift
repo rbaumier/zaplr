@@ -15,13 +15,10 @@ class MenuBarManager {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
 
         if let button = statusItem?.button {
-            // Use the Zaplr logo for menubar
-            if let resourcePath = Bundle.main.resourcePath,
-               let image = NSImage(contentsOfFile: resourcePath + "/menubar-icon.png") {
-                button.image = image
-                button.image?.isTemplate = true
-            } else if let image = NSImage(named: "menubar-icon") {
-                // Try loading from Assets as fallback
+            // Load from Assets.xcassets - automatically selects @2x/@3x for Retina
+            if let image = NSImage(named: "menubar-icon") {
+                // Set size to 16x16 points for better visual balance in menu bar
+                image.size = NSSize(width: 16, height: 16)
                 button.image = image
                 button.image?.isTemplate = true
             } else {

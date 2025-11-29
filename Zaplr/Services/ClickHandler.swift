@@ -229,7 +229,7 @@ class ClickHandler {
 
         // Special handling for input fields: set focus instead of clicking
         // AXPress on text fields doesn't reliably focus them
-        if clickType == .normal && element.hasAnyRole([.textField, .textArea]) {
+        if clickType == .normal && element.hasAnyRole([.textField, .textArea, .comboBox, .searchField]) {
             debugLog("   ⌨️ Element is input field, setting focus instead of clicking")
             setFocusOnElement(element, targetApp: targetApp)
             return

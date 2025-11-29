@@ -34,7 +34,8 @@ enum FilterMode: String {
         case .all:
             return true
         case .input:
-            return element.hasAnyRole([AXRole.textField, AXRole.textArea])
+            // Include all input-like roles (text fields, search, combo boxes)
+            return element.hasAnyRole([.textField, .textArea, .comboBox, .searchField])
         }
     }
 }
@@ -71,6 +72,8 @@ enum AXRole: String {
     case radioButton = "AXRadioButton"
     case checkBox = "AXCheckBox"
     case textArea = "AXTextArea"
+    case comboBox = "AXComboBox"
+    case searchField = "AXSearchField"
     case document = "AXDocument"
     case splitter = "AXSplitter"
     case heading = "AXHeading"

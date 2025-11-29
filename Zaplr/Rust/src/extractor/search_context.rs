@@ -83,22 +83,11 @@ impl SearchContext {
         rects: &[Rect],
         parent_focused_index: usize,
     ) -> Vec<(usize, f64)> {
-        rust_log(&format!("🔍 Rust received query: '{}' (length={})", query, query.len()));
         let segments = self.parse_query(query);
-        rust_log(&format!("   Parsed into {} segments: {:?}", segments.len(), segments));
 
         if segments.len() == 1 {
             // Normal search - use fuzzy matcher with aliases
-            rust_log(&format!("   Single segment search, using fuzzy_match_with_aliases"));
-            // Debug: log aliases that are not empty
-            for (i, alias_list) in aliases.iter().enumerate() {
-                if !alias_list.is_empty() {
-                    rust_log(&format!("   [{}] '{}' has aliases: {:?}", i, candidates[i], alias_list));
-                }
-            }
-            let results = self.fuzzy_match_with_aliases(segments[0], candidates, aliases);
-            rust_log(&format!("   Results: {:?}", results.iter().take(5).collect::<Vec<_>>()));
-            return results;
+            return self.fuzzy_match_with_aliases(segments[0], candidates, aliases);
         }
 
         // Contextual search

@@ -31,7 +31,6 @@
 		E1001111000000000000001 /* ClickHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1001111000000000000002 /* ClickHandler.swift */; };
 		E1002222000000000000001 /* KeyboardEventRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1002222000000000000002 /* KeyboardEventRouter.swift */; };
 		E1000001000000000000001 /* ZaplrApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1000002000000000000001 /* ZaplrApp.swift */; };
-		E1000015000000000000001 /* FuzzyMatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1000016000000000000001 /* FuzzyMatcher.swift */; };
 		E24B472BA2026CE2CDF4D694 /* UIElement.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DAB9A20FBA6F02CA1690B25 /* UIElement.swift */; };
 		B428ACCBC9FA40E1B70A1524 /* Shaders.metal in Sources */ = {isa = PBXBuildFile; fileRef = 6CBD95948DF6494FA66A4806 /* Shaders.metal */; };
 				0D8BCD88EE9644ACA3A36A01 /* TestEvent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D8BCD88EE9644ACA3A36A03 /* TestEvent.swift */; };
@@ -107,7 +106,6 @@
 		E1000002000000000000001 /* ZaplrApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZaplrApp.swift; sourceTree = "<group>"; };
 		E1000003000000000000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		E1000004000000000000001 /* Zaplr.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Zaplr.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		E1000016000000000000001 /* FuzzyMatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FuzzyMatcher.swift; sourceTree = "<group>"; };
 		E1000018000000000000001 /* ZaplrTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ZaplrTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 				0D8BCD88EE9644ACA3A36A03 /* TestEvent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestEvent.swift; sourceTree = "<group>"; };
 		759E77F51EDA418287A30699 /* EventLogger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventLogger.swift; sourceTree = "<group>"; };
@@ -209,7 +207,6 @@
 				ERRHDL00000000000000002 /* ErrorHandling.swift */,
 				B20BB748863D46C6B47BA433 /* ElementFilter.swift */,
 				6DAB9A20FBA6F02CA1690B25 /* UIElement.swift */,
-				E1000016000000000000001 /* FuzzyMatcher.swift */,
 				0D8BCD88EE9644ACA3A36A03 /* TestEvent.swift */,
 				759E77F51EDA418287A30699 /* EventLogger.swift */,
 				AE9BEF20521243FBA25E3565 /* LicenseManager.swift */,
@@ -411,7 +408,6 @@
 				9347BB85E76F4961A0D41E70 /* ElementFilter.swift in Sources */,
 				E24B472BA2026CE2CDF4D694 /* UIElement.swift in Sources */,
 				E1000001000000000000001 /* ZaplrApp.swift in Sources */,
-				E1000015000000000000001 /* FuzzyMatcher.swift in Sources */,
 				640CD93741B84E69A9FDC78A /* SearchView.swift in Sources */,
 				3082C7BC77EE4F53AC5413AE /* OverlayWindow.swift in Sources */,
 				5AC83641B3EA404FA610C0DD /* HighlightRenderer.swift in Sources */,

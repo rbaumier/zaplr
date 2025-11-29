@@ -130,7 +130,8 @@ class ElementPropertyExtractor {
         var searchAliases: [String] = []
 
         // Special handling for text fields and text areas - prioritize label sibling over placeholder
-        let isInputField = role == AXRole.textField.rawValue || role == AXRole.textArea.rawValue
+        let inputRoles = [AXRole.textField.rawValue, AXRole.textArea.rawValue, AXRole.comboBox.rawValue, AXRole.searchField.rawValue]
+        let isInputField = inputRoles.contains(role)
 
         if isInputField {
             // For input fields: check label sibling FIRST, then aria-label, then placeholder
@@ -220,7 +221,12 @@ class ElementPropertyExtractor {
                 AXRole.link.rawValue,
                 AXRole.button.rawValue,
                 AXRole.image.rawValue,
-                AXRole.graphic.rawValue
+                AXRole.graphic.rawValue,
+                // Input fields can have placeholder but no title
+                AXRole.textField.rawValue,
+                AXRole.textArea.rawValue,
+                AXRole.comboBox.rawValue,
+                AXRole.searchField.rawValue
             ]
 
             if !allowedWithoutText.contains(role) {
@@ -228,10 +234,25 @@ class ElementPropertyExtractor {
                 return nil
             }
 
-            // For allowed roles without text, use role as fallback title
-            title = role.replacingOccurrences(of: "AX", with: "")
-            foundAttribute = "role-fallback"
-            debugLog("✅ Keeping [\(role)] without text - using role as title: '\(title)'")
+            // For input fields, try to use placeholder as title
+            if inputRoles.contains(role) {
+                if let placeholder = getAttribute(element: axElement, attribute: "AXPlaceholderValue") as? String,
+                   !placeholder.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    title = placeholder.trimmingCharacters(in: .whitespacesAndNewlines)
+                    foundAttribute = "placeholder-fallback"
+                    debugLog("✅ Keeping [\(role)] - using placeholder as title: '\(title)'")
+                } else {
+                    // Use role as fallback
+                    title = role.replacingOccurrences(of: "AX", with: "")
+                    foundAttribute = "role-fallback"
+                    debugLog("✅ Keeping [\(role)] without text - using role as title: '\(title)'")
+                }
+            } else {
+                // For other allowed roles without text, use role as fallback title
+                title = role.replacingOccurrences(of: "AX", with: "")
+                foundAttribute = "role-fallback"
+                debugLog("✅ Keeping [\(role)] without text - using role as title: '\(title)'")
+            }
         }
 
         var point = CGPoint.zero
@@ -683,8 +704,10 @@ class ElementTreeTraversal {
 
         // FILTER MODE PRUNING: In input mode, skip non-input elements early
         if filterMode == .input {
-            let inputRoles = [AXRole.textField.rawValue, AXRole.textArea.rawValue]
-            if !inputRoles.contains(role) {
+            let inputRolesForFilter = [AXRole.textField.rawValue, AXRole.textArea.rawValue, AXRole.comboBox.rawValue, AXRole.searchField.rawValue]
+            // DEBUG: Log all roles seen in input mode
+            debugLog("   🔍 INPUT MODE: role=\(role), isInput=\(inputRolesForFilter.contains(role))")
+            if !inputRolesForFilter.contains(role) {
                 // Not an input - check if it might contain inputs (recurse through containers)
                 let containerRoles = [
                     "AXGroup", "AXWindow", "AXWebArea", "AXApplication",
@@ -738,7 +761,7 @@ class ElementTreeTraversal {
         // Check if element is clickable
         let clickableRoles = ["AXButton", "AXLink", "AXMenuItem", "AXPopUpButton",
                               "AXCheckBox", "AXRadioButton", "AXTextField", "AXTextArea",
-                              "AXRow", "AXStaticText"]
+                              "AXComboBox", "AXSearchField", "AXRow", "AXStaticText"]
 
         // Try to extract element if it's a clickable role
         if clickableRoles.contains(role) {
@@ -898,13 +921,19 @@ class ElementTreeTraversal {
 
         // Extract search aliases (placeholder for input fields)
         var searchAliases: [String] = []
-        let isInputField = role == AXRole.textField.rawValue || role == AXRole.textArea.rawValue
+        let inputRolesForAlias = [AXRole.textField.rawValue, AXRole.textArea.rawValue, AXRole.comboBox.rawValue, AXRole.searchField.rawValue]
+        let isInputField = inputRolesForAlias.contains(role)
         if isInputField {
+            // For inputs: use placeholder as title if no title found
             if let placeholderStr = propertyExtractor.getAttribute(element: element, attribute: "AXPlaceholderValue" as String) as? String,
                !placeholderStr.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 let placeholder = placeholderStr.trimmingCharacters(in: .whitespacesAndNewlines)
-                // Only add as alias if different from title
-                if placeholder != title {
+                // If title is just the role fallback, use placeholder as title instead
+                let roleFallback = role.replacingOccurrences(of: "AX", with: "")
+                if title == roleFallback || title == nil || title?.isEmpty == true {
+                    title = placeholder
+                } else if placeholder != title {
+                    // Add as alias if different from title
                     searchAliases.append(placeholder)
                 }
             }

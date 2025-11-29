@@ -12,9 +12,6 @@ pub mod fuzzy_matcher;
 pub mod label_placement;
 pub mod search_context;
 
-// Re-export fuzzy matcher FFI function
-pub use fuzzy_matcher::fuzzy_match_hybrid;
-
 // ============================================================================
 // Label Placement FFI
 // ============================================================================

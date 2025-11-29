@@ -5,7 +5,6 @@ import Combine
 /// Service responsible for element extraction and fuzzy matching
 class ElementSearchService {
     private let coordinator: ExtractionCoordinator
-    private let matcher: FuzzyMatcher
 
     // Dual cache: separate caches per filter mode for instant switching
     private var cachedElementsAll: [UIElement] = []
@@ -17,7 +16,6 @@ class ElementSearchService {
 
     init(coordinator: ExtractionCoordinator) {
         self.coordinator = coordinator
-        self.matcher = FuzzyMatcher()
     }
 
     /// Extract and filter elements for target app

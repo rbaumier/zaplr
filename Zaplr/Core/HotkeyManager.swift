@@ -77,12 +77,18 @@ class HotkeyManager {
     private let preferencesHotkeyID = EventHotKeyID(signature: OSType(0x50524546), id: 3) // 'PREF'
     private let inputFilterHotkeyID = EventHotKeyID(signature: OSType(0x494E5054), id: 4) // 'INPT'
 
+    /// Setup the Carbon event handler for hotkeys
+    /// SAFETY: Uses passUnretained because HotkeyManager is owned by AppDelegate
+    /// which lives for the entire app lifetime. The deinit calls unregisterHotkey()
+    /// which removes the handler before self is deallocated.
     func setupEventHandler() -> Bool {
         // Install event handler ONCE - handles all hotkeys
         var eventType = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
 
         let handler: EventHandlerUPP = { (nextHandler, event, userData) -> OSStatus in
             guard let userData = userData else { return OSStatus(eventNotHandledErr) }
+            // SAFETY: We use takeUnretainedValue because HotkeyManager outlives this callback
+            // (owned by AppDelegate which lives for entire app lifetime)
             let manager = Unmanaged<HotkeyManager>.fromOpaque(userData).takeUnretainedValue()
 
 
@@ -124,6 +130,7 @@ class HotkeyManager {
             return noErr
         }
 
+        // SAFETY: passUnretained is safe here - see setupEventHandler() comment
         let selfPointer = UnsafeMutableRawPointer(Unmanaged.passUnretained(self).toOpaque())
 
         let installStatus = InstallEventHandler(
@@ -140,6 +147,24 @@ class HotkeyManager {
             return false
         }
 
+        return true
+    }
+
+    /// Generic hotkey registration - reduces duplication across register* methods
+    private func registerHotkeyGeneric(
+        keyCode: UInt32,
+        modifiers: UInt32,
+        hotkeyID: EventHotKeyID,
+        hotkeyRef: inout EventHotKeyRef?,
+        name: String
+    ) -> Bool {
+        debugLog("🔧 Registering \(name) hotkey: keyCode=\(keyCode), modifiers=\(modifiers)")
+        let status = RegisterEventHotKey(keyCode, modifiers, hotkeyID, GetApplicationEventTarget(), 0, &hotkeyRef)
+        guard status == noErr else {
+            debugLog("❌ Failed to register \(name): status=\(status)")
+            return false
+        }
+        debugLog("✅ \(name) hotkey registered")
         return true
     }
 
@@ -180,21 +205,13 @@ class HotkeyManager {
     }
 
     func registerRefreshHotkey(keyCode: UInt32, modifiers: UInt32) -> Bool {
-        let registerStatus = RegisterEventHotKey(
-            keyCode,
-            modifiers,
-            refreshHotkeyID,
-            GetApplicationEventTarget(),
-            0,
-            &refreshHotKeyRef
+        return registerHotkeyGeneric(
+            keyCode: keyCode,
+            modifiers: modifiers,
+            hotkeyID: refreshHotkeyID,
+            hotkeyRef: &refreshHotKeyRef,
+            name: "refresh"
         )
-
-        guard registerStatus == noErr else {
-            print("Failed to register refresh hotkey: \(registerStatus)")
-            return false
-        }
-
-        return true
     }
 
     func registerPreferencesHotkey(keyCode: UInt32 = 43, modifiers: UInt32 = UInt32(cmdKey | optionKey)) -> Bool {
@@ -230,23 +247,13 @@ class HotkeyManager {
     }
 
     func registerInputFilterHotkey(keyCode: UInt32, modifiers: UInt32) -> Bool {
-        debugLog("🔧 Registering input filter hotkey: keyCode=\(keyCode), modifiers=\(modifiers) (Option+I)")
-        let registerStatus = RegisterEventHotKey(
-            keyCode,
-            modifiers,
-            inputFilterHotkeyID,
-            GetApplicationEventTarget(),
-            0,
-            &inputFilterHotKeyRef
+        return registerHotkeyGeneric(
+            keyCode: keyCode,
+            modifiers: modifiers,
+            hotkeyID: inputFilterHotkeyID,
+            hotkeyRef: &inputFilterHotKeyRef,
+            name: "input filter"
         )
-
-        guard registerStatus == noErr else {
-            debugLog("❌ Failed to register input filter hotkey: status=\(registerStatus)")
-            return false
-        }
-
-        debugLog("✅ Input filter hotkey registered: keyCode=\(keyCode), modifiers=\(modifiers)")
-        return true
     }
 
     func updateTriggerHotkey(keyCode: UInt32, modifiers: UInt32) -> Bool {
@@ -259,32 +266,29 @@ class HotkeyManager {
         return registerRefreshHotkey(keyCode: keyCode, modifiers: modifiers)
     }
 
-    private func unregisterTriggerHotkey() {
-        if let hotKeyRef = hotKeyRef {
-            UnregisterEventHotKey(hotKeyRef)
-            self.hotKeyRef = nil
+    /// Generic hotkey unregistration
+    private func unregisterHotkeyGeneric(hotkeyRef: inout EventHotKeyRef?, name: String) {
+        if let ref = hotkeyRef {
+            UnregisterEventHotKey(ref)
+            hotkeyRef = nil
+            debugLog("🔧 Unregistered \(name) hotkey")
         }
+    }
+
+    private func unregisterTriggerHotkey() {
+        unregisterHotkeyGeneric(hotkeyRef: &hotKeyRef, name: "trigger")
     }
 
     private func unregisterRefreshHotkey() {
-        if let refreshHotKeyRef = refreshHotKeyRef {
-            UnregisterEventHotKey(refreshHotKeyRef)
-            self.refreshHotKeyRef = nil
-        }
+        unregisterHotkeyGeneric(hotkeyRef: &refreshHotKeyRef, name: "refresh")
     }
 
     private func unregisterPreferencesHotkey() {
-        if let preferencesHotKeyRef = preferencesHotKeyRef {
-            UnregisterEventHotKey(preferencesHotKeyRef)
-            self.preferencesHotKeyRef = nil
-        }
+        unregisterHotkeyGeneric(hotkeyRef: &preferencesHotKeyRef, name: "preferences")
     }
 
     private func unregisterInputFilterHotkey() {
-        if let inputFilterHotKeyRef = inputFilterHotKeyRef {
-            UnregisterEventHotKey(inputFilterHotKeyRef)
-            self.inputFilterHotKeyRef = nil
-        }
+        unregisterHotkeyGeneric(hotkeyRef: &inputFilterHotKeyRef, name: "input filter")
     }
 
     func setupCmdCommaInterceptor() -> Bool {
@@ -371,6 +375,7 @@ class HotkeyManager {
                     return Unmanaged.passRetained(event)
                 }
             },
+            // SAFETY: passUnretained is safe - HotkeyManager outlives this tap (owned by AppDelegate)
             userInfo: UnsafeMutableRawPointer(Unmanaged.passUnretained(self).toOpaque())
         ) else {
             debugLog("❌ Failed to create CGEventTap - check Accessibility permissions")

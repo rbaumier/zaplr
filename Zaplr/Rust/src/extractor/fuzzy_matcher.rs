@@ -4,6 +4,7 @@ use strsim::damerau_levenshtein;
 use unicode_normalization::UnicodeNormalization;
 use std::os::raw::c_char;
 use std::ffi::CStr;
+use crate::common::Rect as CommonRect;
 
 /// Normalise string: lowercase + remove diacritics
 /// Examples: "Boîte" -> "boite", "Café" -> "cafe"
@@ -162,6 +163,11 @@ impl Rect {
 
     fn min_x(&self) -> f64 {
         self.x
+    }
+
+    /// Convert to common Rect for internal calculations
+    pub fn to_common(&self) -> CommonRect {
+        CommonRect::new(self.x, self.y, self.width, self.height)
     }
 }
 

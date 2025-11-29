@@ -5,40 +5,10 @@
 //! directional angle to find the best next element to navigate to.
 
 use std::f64::consts::PI;
+use crate::common::aabb_distance;
 
-#[derive(Debug, Clone, Copy)]
-pub struct Rect {
-    pub x: f64,
-    pub y: f64,
-    pub width: f64,
-    pub height: f64,
-}
-
-impl Rect {
-    fn min_x(&self) -> f64 {
-        self.x
-    }
-
-    fn max_x(&self) -> f64 {
-        self.x + self.width
-    }
-
-    fn min_y(&self) -> f64 {
-        self.y
-    }
-
-    fn max_y(&self) -> f64 {
-        self.y + self.height
-    }
-
-    fn mid_x(&self) -> f64 {
-        self.x + self.width / 2.0
-    }
-
-    fn mid_y(&self) -> f64 {
-        self.y + self.height / 2.0
-    }
-}
+// Re-export Rect for API compatibility
+pub use crate::common::Rect;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Direction {
@@ -46,25 +16,6 @@ pub enum Direction {
     Down,
     Left,
     Right,
-}
-
-/// Calculate AABB distance between two rectangles
-/// Returns 0 if rectangles intersect or touch
-fn aabb_distance(rect1: &Rect, rect2: &Rect) -> f64 {
-    // Distance on X axis
-    let dx = f64::max(
-        0.0,
-        f64::max(rect1.min_x() - rect2.max_x(), rect2.min_x() - rect1.max_x()),
-    );
-
-    // Distance on Y axis
-    let dy = f64::max(
-        0.0,
-        f64::max(rect1.min_y() - rect2.max_y(), rect2.min_y() - rect1.max_y()),
-    );
-
-    // Euclidean distance
-    (dx * dx + dy * dy).sqrt()
 }
 
 /// Find the closest points between two rectangles

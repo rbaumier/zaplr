@@ -73,6 +73,25 @@ enum Constants {
     /// License validation endpoint timeout
     static let licenseValidationTimeout: TimeInterval = 10.0
 
+    // MARK: - Click Handling
+
+    /// Padding from element edges for safe click points (pixels)
+    static let clickSafePadding: CGFloat = 5.0
+
+    /// Delay between triple-click actions (seconds)
+    static let tripleClickDelay: TimeInterval = 0.015
+
+    /// Delay for app activation before click (seconds)
+    static let appActivationDelay: TimeInterval = 0.05
+
+    // MARK: - Overlay Dimensions
+
+    /// Width of the search overlay window
+    static let overlayWidth: CGFloat = 200
+
+    /// Height of the search overlay window
+    static let overlayHeight: CGFloat = 500
+
     // MARK: - Supported Applications
 
     /// List of supported browser bundle identifiers
@@ -100,6 +119,10 @@ enum Constants {
 
 /// Centralized logging utility for Zaplr
 /// Provides thread-safe file-based logging with timestamps
+///
+/// Thread-safety: All file operations are serialized via a DispatchQueue.
+/// The serial queue ensures that seekToEndOfFile() + write() operations
+/// are atomic within this process, preventing interleaved output.
 class Logger {
     // Singleton instance
     static let shared = Logger()

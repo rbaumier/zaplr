@@ -325,11 +325,9 @@ class AccessibilityExtractor {
 
         // Get window title for unique cache key
         var windowTitle: String? = nil
-        if let focusedWindowValue = getAttribute(element: appElement, attribute: kAXFocusedWindowAttribute) {
-            if CFGetTypeID(focusedWindowValue as CFTypeRef) == AXUIElementGetTypeID() {
-                let focusedWindow = focusedWindowValue as! AXUIElement
-                windowTitle = getAttribute(element: focusedWindow, attribute: kAXTitleAttribute) as? String
-            }
+        if let focusedWindowValue = getAttribute(element: appElement, attribute: kAXFocusedWindowAttribute),
+           let focusedWindow = AXSafeCast.toAXElement(focusedWindowValue) {
+            windowTitle = getAttribute(element: focusedWindow, attribute: kAXTitleAttribute) as? String
         }
 
         // Extract URL for browser apps (needed for URL-specific filtering)
@@ -412,8 +410,9 @@ class AccessibilityExtractor {
         var windowFrame: CGRect?
 
         // Try focused window with a quick timeout check
-        if let focusedWindowValue = getAttribute(element: appElement, attribute: kAXFocusedWindowAttribute) {
-            focusedWindowElement = (focusedWindowValue as! AXUIElement)
+        if let focusedWindowValue = getAttribute(element: appElement, attribute: kAXFocusedWindowAttribute),
+           let window = AXSafeCast.toAXElement(focusedWindowValue) {
+            focusedWindowElement = window
         } else {
             // Fallback: Get first visible window from windows list
             // This is faster than waiting for focused window on some apps
@@ -424,15 +423,17 @@ class AccessibilityExtractor {
             }
         }
 
-        if focusedWindowElement != nil {
+        if let windowElement = focusedWindowElement {
             // Get window frame for visibility filtering
             var point = CGPoint.zero
             var rectSize = CGSize.zero
-            if let position = getAttribute(element: focusedWindowElement!, attribute: kAXPositionAttribute) {
-                AXValueGetValue(position as! AXValue, .cgPoint, &point)
+            if let position = getAttribute(element: windowElement, attribute: kAXPositionAttribute),
+               let pos = AXSafeCast.toCGPoint(position) {
+                point = pos
             }
-            if let size = getAttribute(element: focusedWindowElement!, attribute: kAXSizeAttribute) {
-                AXValueGetValue(size as! AXValue, .cgSize, &rectSize)
+            if let size = getAttribute(element: windowElement, attribute: kAXSizeAttribute),
+               let sz = AXSafeCast.toCGSize(size) {
+                rectSize = sz
             }
             windowFrame = CGRect(origin: point, size: rectSize)
 

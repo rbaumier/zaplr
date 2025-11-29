@@ -71,6 +71,7 @@
 use std::collections::HashMap;
 use std::fs::OpenOptions;
 use std::io::Write;
+use crate::common::Rect as CommonRect;
 
 /// Write log to file
 fn log_to_file(msg: &str) {
@@ -151,10 +152,9 @@ struct Rect {
 
 impl Rect {
     fn intersects(&self, other: &Rect) -> bool {
-        self.x < other.x + other.width
-            && self.x + self.width > other.x
-            && self.y < other.y + other.height
-            && self.y + self.height > other.y
+        let self_common = CommonRect::new(self.x, self.y, self.width, self.height);
+        let other_common = CommonRect::new(other.x, other.y, other.width, other.height);
+        self_common.intersects(&other_common)
     }
 }
 

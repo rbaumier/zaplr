@@ -24,6 +24,8 @@
 		8B9F3C4A1E5B4D89A3E7F209 /* ErrorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C2D8F7B9A6E4F18B1C5A3E2 /* ErrorView.swift */; };
 		A949F44A4CACCD819C4DDB29 /* AccessibilityExtractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = D59B21768C825F07F918553C /* AccessibilityExtractor.swift */; };
 		E1000777000000000000777 /* Extraction.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1000777000000000000778 /* Extraction.swift */; };
+		AXSAFE00000000000000001 /* AXSafeCast.swift in Sources */ = {isa = PBXBuildFile; fileRef = AXSAFE00000000000000002 /* AXSafeCast.swift */; };
+		ERRHDL00000000000000001 /* ErrorHandling.swift in Sources */ = {isa = PBXBuildFile; fileRef = ERRHDL00000000000000002 /* ErrorHandling.swift */; };
 		E1000888000000000000001 /* ElementSearchService.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1000888000000000000002 /* ElementSearchService.swift */; };
 		E1000999000000000000001 /* HighlightCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1000999000000000000002 /* HighlightCoordinator.swift */; };
 		E1001111000000000000001 /* ClickHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1001111000000000000002 /* ClickHandler.swift */; };
@@ -96,6 +98,8 @@
 		93F7062AAA652B91E08FE917 /* MenuBarManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarManager.swift; sourceTree = "<group>"; };
 		D59B21768C825F07F918553C /* AccessibilityExtractor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessibilityExtractor.swift; sourceTree = "<group>"; };
 		E1000777000000000000778 /* Extraction.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Extraction.swift; sourceTree = "<group>"; };
+		AXSAFE00000000000000002 /* AXSafeCast.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AXSafeCast.swift; sourceTree = "<group>"; };
+		ERRHDL00000000000000002 /* ErrorHandling.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ErrorHandling.swift; sourceTree = "<group>"; };
 		E1000888000000000000002 /* ElementSearchService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ElementSearchService.swift; sourceTree = "<group>"; };
 		E1000999000000000000002 /* HighlightCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HighlightCoordinator.swift; sourceTree = "<group>"; };
 		E1001111000000000000002 /* ClickHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClickHandler.swift; sourceTree = "<group>"; };
@@ -201,6 +205,8 @@
 				FD8FE86A05874A5997296C59 /* KeyboardEventManager.swift */,
 				D59B21768C825F07F918553C /* AccessibilityExtractor.swift */,
 				E1000777000000000000778 /* Extraction.swift */,
+				AXSAFE00000000000000002 /* AXSafeCast.swift */,
+				ERRHDL00000000000000002 /* ErrorHandling.swift */,
 				B20BB748863D46C6B47BA433 /* ElementFilter.swift */,
 				6DAB9A20FBA6F02CA1690B25 /* UIElement.swift */,
 				E1000016000000000000001 /* FuzzyMatcher.swift */,
@@ -396,6 +402,8 @@
 				58D0FF7623DE4D249C4565F5 /* KeyboardEventManager.swift in Sources */,
 				A949F44A4CACCD819C4DDB29 /* AccessibilityExtractor.swift in Sources */,
 				E1000777000000000000777 /* Extraction.swift in Sources */,
+				AXSAFE00000000000000001 /* AXSafeCast.swift in Sources */,
+				ERRHDL00000000000000001 /* ErrorHandling.swift in Sources */,
 				E1000888000000000000001 /* ElementSearchService.swift in Sources */,
 				E1000999000000000000001 /* HighlightCoordinator.swift in Sources */,
 				E1001111000000000000001 /* ClickHandler.swift in Sources */,

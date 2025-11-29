@@ -1,6 +1,7 @@
 // Zaplr Rust library
 // Contains both the accessibility extractor and state machine
 
+pub mod common;
 pub mod extractor;
 pub mod state;
 pub mod bridge;

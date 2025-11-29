@@ -128,6 +128,15 @@ class SearchInputWindowController: NSObject, ObservableObject {
         // only when needed, with proper isVisible guards
     }
 
+    deinit {
+        // Ensure click monitor is removed to prevent resource leak
+        if let monitor = clickOutsideMonitor {
+            NSEvent.removeMonitor(monitor)
+            clickOutsideMonitor = nil
+            debugLog("🧹 SearchInputWindowController deinit - click monitor cleaned up")
+        }
+    }
+
     func prewarmWindow() {
         // Create window if not exists
         if window == nil {
@@ -165,8 +174,8 @@ class SearchInputWindowController: NSObject, ObservableObject {
         guard let window = window else { return }
 
         // Fixed overlay size - centered on target window or screen
-        let overlayWidth: CGFloat = 200
-        let overlayHeight: CGFloat = 500
+        let overlayWidth: CGFloat = Constants.overlayWidth
+        let overlayHeight: CGFloat = Constants.overlayHeight
 
         // Try to get the focused window frame from the target app
         var targetFrame: CGRect? = nil
@@ -175,33 +184,30 @@ class SearchInputWindowController: NSObject, ObservableObject {
             var focusedWindow: CFTypeRef?
             let result = AXUIElementCopyAttributeValue(app, kAXFocusedWindowAttribute as CFString, &focusedWindow)
 
-            if result == .success, let window = focusedWindow {
+            if result == .success,
+               let window = focusedWindow,
+               let windowElement = AXSafeCast.toAXElement(window) {
                 var positionValue: CFTypeRef?
                 var sizeValue: CFTypeRef?
 
-                if AXUIElementCopyAttributeValue(window as! AXUIElement, kAXPositionAttribute as CFString, &positionValue) == .success,
-                   AXUIElementCopyAttributeValue(window as! AXUIElement, kAXSizeAttribute as CFString, &sizeValue) == .success {
-
-                    var position = CGPoint.zero
-                    var size = CGSize.zero
-
-                    if AXValueGetValue(positionValue as! AXValue, .cgPoint, &position),
-                       AXValueGetValue(sizeValue as! AXValue, .cgSize, &size) {
-                        // Convert from AX coordinates to NSScreen coordinates
-                        let screenHeight = CoordinateConverter.getScreenHeight()
-                        guard screenHeight > 0 else {
-                            print("⚠️  No screen available for coordinate conversion")
-                            return
-                        }
-
-                        let screenPosition = CoordinateConverter.axToScreen(
-                            axPosition: position,
-                            size: size,
-                            screenHeight: screenHeight
-                        )
-
-                        targetFrame = CGRect(origin: screenPosition, size: size)
+                if AXUIElementCopyAttributeValue(windowElement, kAXPositionAttribute as CFString, &positionValue) == .success,
+                   AXUIElementCopyAttributeValue(windowElement, kAXSizeAttribute as CFString, &sizeValue) == .success,
+                   let position = AXSafeCast.toCGPoint(positionValue),
+                   let size = AXSafeCast.toCGSize(sizeValue) {
+                    // Convert from AX coordinates to NSScreen coordinates
+                    let screenHeight = CoordinateConverter.getScreenHeight()
+                    guard screenHeight > 0 else {
+                        print("⚠️  No screen available for coordinate conversion")
+                        return
                     }
+
+                    let screenPosition = CoordinateConverter.axToScreen(
+                        axPosition: position,
+                        size: size,
+                        screenHeight: screenHeight
+                    )
+
+                    targetFrame = CGRect(origin: screenPosition, size: size)
                 }
             }
         }

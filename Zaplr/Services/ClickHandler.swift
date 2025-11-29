@@ -7,6 +7,9 @@ class ClickHandler {
     // Store all elements for overlap detection
     private var allElements: [UIElement] = []
 
+    // Shared property extractor to avoid code duplication
+    private let propertyExtractor = ElementPropertyExtractor()
+
     /// Update the list of all elements for overlap detection
     func setAllElements(_ elements: [UIElement]) {
         allElements = elements
@@ -87,12 +90,11 @@ class ClickHandler {
         while depth < maxDepth {
             // Get parent
             guard let parentValue = getAttribute(element: current, attribute: kAXParentAttribute),
-                  CFGetTypeID(parentValue) == AXUIElementGetTypeID() else {
+                  let parent = AXSafeCast.toAXElement(parentValue) else {
                 debugLog("      No more parents at depth \(depth)")
                 return nil
             }
 
-            let parent = parentValue as! AXUIElement
             depth += 1
 
             // Check if parent is focusable by testing if kAXFocusedAttribute is settable
@@ -112,11 +114,9 @@ class ClickHandler {
         return nil
     }
 
-    /// Get attribute value from AXUIElement
+    /// Get attribute value from AXUIElement (delegated to shared property extractor)
     private func getAttribute(element: AXUIElement, attribute: String) -> AnyObject? {
-        var value: AnyObject?
-        let result = AXUIElementCopyAttributeValue(element, attribute as CFString, &value)
-        return result == .success ? value : nil
+        return propertyExtractor.getAttribute(element: element, attribute: attribute)
     }
 
     /// Select all text in a static text element
@@ -160,7 +160,10 @@ class ClickHandler {
         let source = CGEventSource(stateID: .hidSystemState)
 
         // Timing configuration for triple-click
-        let clickDelay: TimeInterval = 0.015  // 15ms between clicks for reliability
+        // NOTE: Thread.sleep is used intentionally here for precise timing between clicks.
+        // CGEvent click detection requires specific inter-click delays. Using async dispatch
+        // would introduce timing variability that could break triple-click detection.
+        let clickDelay: TimeInterval = Constants.tripleClickDelay
 
         // First click
         var event = CGEvent(mouseEventSource: source, mouseType: .leftMouseDown, mouseCursorPosition: clickPoint, mouseButton: .left)
@@ -205,7 +208,10 @@ class ClickHandler {
             debugLog("   ✅ Activated target app: \(targetApp.bundleIdentifier ?? "unknown")")
 
             // Give the app a moment to become active before clicking
-            Thread.sleep(forTimeInterval: 0.05)  // 50ms delay
+            // NOTE: Blocking delay is acceptable here - async dispatch would complicate
+            // the flow significantly for minimal benefit. CGEvents must be posted after
+            // the target app is fully active to be received correctly.
+            Thread.sleep(forTimeInterval: Constants.appActivationDelay)
             debugLog("   ⏱️ Waited 50ms for app to become active")
         }
 
@@ -218,6 +224,14 @@ class ClickHandler {
                 // Optionally, could perform normal click as fallback
                 // performNormalClick(at: findSafeClickPoint(for: element), isFinder: false)
             }
+            return
+        }
+
+        // Special handling for input fields: set focus instead of clicking
+        // AXPress on text fields doesn't reliably focus them
+        if clickType == .normal && element.hasAnyRole([.textField, .textArea]) {
+            debugLog("   ⌨️ Element is input field, setting focus instead of clicking")
+            setFocusOnElement(element, targetApp: targetApp)
             return
         }
 
@@ -371,7 +385,7 @@ class ClickHandler {
 
         // Try to find a point in the target that's NOT in any overlap
         // Strategy: try multiple points - corners and edges
-        let padding: CGFloat = 5.0  // Stay 5px from edges
+        let padding: CGFloat = Constants.clickSafePadding  // Stay from edges
         let testPoints = [
             // Left edge (vertical center)
             CGPoint(x: targetFrame.minX + padding, y: targetFrame.midY),

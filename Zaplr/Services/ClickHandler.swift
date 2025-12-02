@@ -235,10 +235,17 @@ class ClickHandler {
             return
         }
 
-        // Try AXPress for elements that have axElement (Swift-extracted elements)
-        // This works better for browser tabs and other AXRadioButton elements
-        // EXCEPT for links (AXLink) where AXPress returns success but doesn't actually click
-        if clickType == .normal, let axElement = element.axElement, element.role != "AXLink" {
+        // Try AXPress ONLY for native macOS elements where it works reliably
+        // Web elements (buttons, links, images in browsers) report success but don't actually click
+        // Use whitelist approach: only these native roles work well with AXPress
+        let rolesWithReliableAXPress: Set<String> = [
+            AXRole.radioButton.rawValue,    // Browser tabs, native radio buttons
+            AXRole.checkBox.rawValue,       // Native checkboxes
+            AXRole.popUpButton.rawValue,    // Native popup menus
+            AXRole.menuItem.rawValue,       // Menu items
+            AXRole.menuBarItem.rawValue,    // Menu bar items
+        ]
+        if clickType == .normal, let axElement = element.axElement, rolesWithReliableAXPress.contains(element.role) {
             debugLog("   Trying AXPress action (element has axElement, role=\(element.role))")
             let result = AXUIElementPerformAction(axElement, kAXPressAction as CFString)
             debugLog("   AXPress result code: \(result.rawValue)")

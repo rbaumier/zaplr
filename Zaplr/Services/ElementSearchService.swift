@@ -98,11 +98,12 @@ class ElementSearchService {
                 focusedIndices: [focusedIndex]
             )
 
-            // Filter out static text (keep them only for contextual/parent search)
-            let filtered = matchedElements.filter { !$0.isStaticText }
+            // Don't filter static text - they can still be clicked via mouse simulation
+            // (Previously filtered to avoid non-interactive text, but this breaks
+            // clickable text elements like Twitter usernames extracted as AXStaticText)
 
             // Convert to SearchResult
-            return filtered.prefix(limit).map { element in
+            return matchedElements.prefix(limit).map { element in
                 SearchResult(element: element, score: 100, matchedIndices: [])
             }
         }

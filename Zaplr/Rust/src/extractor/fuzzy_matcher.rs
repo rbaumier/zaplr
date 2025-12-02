@@ -687,4 +687,27 @@ mod tests {
         );
     }
 
+    #[test]
+    fn test_romain_twitter_account_switch() {
+        // Bug: "Romain" should match "Romain Baumier" (exact word match)
+        // better than a long tweet that happens to contain "R", "o", "m", "a", "i", "n"
+        let candidates = vec![
+            "So, I had verbal argument with a female colleague at work and now she is claiming that she felt abused because she is a woman. Me to HR: I also feel abused because I am black.",
+            "Romain Baumier",
+        ];
+
+        let results = fuzzy_match("Romain", &candidates, 10);
+
+        println!("\n=== Twitter Account Switch: 'Romain' ===");
+        for (idx, score) in &results {
+            println!("  [{}] '{}...' -> score: {}", idx, &candidates[*idx][..candidates[*idx].len().min(50)], score);
+        }
+
+        assert!(!results.is_empty(), "Should find matches");
+        assert_eq!(results[0].0, 1,
+            "'Romain Baumier' should score higher than tweet with scattered letters, got idx {}",
+            results[0].0
+        );
+    }
+
 }

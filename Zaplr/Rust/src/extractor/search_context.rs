@@ -206,7 +206,7 @@ impl SearchContext {
         let matcher = SkimMatcherV2::default();
         let norm_query = normalize(query);
 
-        let mut results: Vec<(usize, f64)> = candidates
+        let mut results: Vec<(usize, i64, f64)> = candidates
             .iter()
             .enumerate()
             .filter_map(|(idx, candidate)| {
@@ -233,7 +233,7 @@ impl SearchContext {
                 if best_score > 0 {
                     let normalized = (best_score as f64 / 1000.0).min(1.0).max(0.0);
                     if normalized >= 0.1 {
-                        Some((idx, normalized))
+                        Some((idx, best_score, normalized))
                     } else {
                         None
                     }
@@ -241,11 +241,14 @@ impl SearchContext {
                     None
                 }
             })
-            .collect();
+            .collect::<Vec<_>>();
 
-        // Sort by score descending (best matches first)
-        results.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
-        results
+        // Sort by RAW score descending (not normalized!) to preserve ranking
+        // Normalized scores are capped at 1.0, so sorting by them loses precision
+        results.sort_by(|a, b| b.1.cmp(&a.1));
+
+        // Return only index and normalized score
+        results.into_iter().map(|(idx, _, norm)| (idx, norm)).collect()
     }
 
     /// Fuzzy matching wrapper using the same hybrid scoring as normal search

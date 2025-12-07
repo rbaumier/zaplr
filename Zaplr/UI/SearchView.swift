@@ -387,11 +387,8 @@ struct FocusableTextField: NSViewRepresentable {
                     return event
                 }
 
-                // ===== BLOCK other Option/Control shortcuts (don't pass anywhere) =====
-                if deviceIndependentFlags.contains(.option) || deviceIndependentFlags.contains(.control) {
-                    debugLog("🔑 Option/Control shortcut: keyCode \(event.keyCode) - blocking")
-                    return nil // Consume
-                }
+                // NOTE: Don't block Option/Control - needed for special characters on non-US keyboards
+                // (e.g., Option+Shift+( for "[" on French keyboard)
 
                 // ===== DEFAULT: Let NSTextField handle everything else =====
                 // This includes Cmd+A, Cmd+C, Cmd+V, Cmd+X, Cmd+Z, etc.

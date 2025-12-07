@@ -206,13 +206,6 @@ class ClickHandler {
         if let targetApp = targetApp {
             targetApp.activate(options: .activateIgnoringOtherApps)
             debugLog("   ✅ Activated target app: \(targetApp.bundleIdentifier ?? "unknown")")
-
-            // Give the app a moment to become active before clicking
-            // NOTE: Blocking delay is acceptable here - async dispatch would complicate
-            // the flow significantly for minimal benefit. CGEvents must be posted after
-            // the target app is fully active to be received correctly.
-            Thread.sleep(forTimeInterval: Constants.appActivationDelay)
-            debugLog("   ⏱️ Waited 50ms for app to become active")
         }
 
         // Special handling for static text: select all text instead of clicking

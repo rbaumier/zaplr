@@ -4,13 +4,18 @@ use strsim::damerau_levenshtein;
 use unicode_normalization::UnicodeNormalization;
 use crate::common::Rect as CommonRect;
 
-/// Normalise string: lowercase + remove diacritics
-/// Examples: "Boîte" -> "boite", "Café" -> "cafe"
+/// Normalise string: lowercase + remove diacritics + normalize dashes
+/// Examples: "Boîte" -> "boite", "Café" -> "cafe", "[–]" -> "[-]"
 pub fn normalize(s: &str) -> String {
     use unicode_normalization::char::is_combining_mark;
 
     s.nfd()
         .filter(|c| !is_combining_mark(*c))
+        .map(|c| match c {
+            // Normalize all dash-like characters to ASCII hyphen
+            '–' | '—' | '−' | '‐' | '‑' | '⁃' => '-',  // en-dash, em-dash, minus, hyphens
+            _ => c,
+        })
         .collect::<String>()
         .to_lowercase()
 }

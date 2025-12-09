@@ -561,6 +561,13 @@ class SearchInputWindowController: NSObject, ObservableObject {
         selectedIndex = newIndex
         debugLog("    → selectedIndex now = \(selectedIndex)")
 
+        // Update contextParentIndex so contextual search (space) uses the newly selected element
+        let focusedElement = results[newIndex].element
+        contextParentIndex = searchService.allElements.firstIndex(where: {
+            $0.title == focusedElement.title && $0.frame == focusedElement.frame
+        }) ?? 0
+        debugLog("    → Updated contextParentIndex to \(contextParentIndex) for '\(focusedElement.title.prefix(30))'")
+
         debugLog("    ✅ updateSelection completed")
     }
 

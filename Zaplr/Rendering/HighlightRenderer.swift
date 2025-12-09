@@ -72,7 +72,7 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         var red: CGFloat
         var green: CGFloat
         var blue: CGFloat
-        let alpha: CGFloat
+        var alpha: CGFloat  // Mutable to allow showing static text when selected
         var lineWidth: CGFloat
         let connectionStart: CGPoint
         let connectionEnd: CGPoint
@@ -483,6 +483,10 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
             highlights[index].blue = style.blue
             highlights[index].lineWidth = style.lineWidth
             highlights[index].fillAlpha = style.fillAlpha
+            // Make static text visible when selected, invisible otherwise
+            highlights[index].alpha = isSelected ? 1.0 : (isStaticText ? 0.0 : 1.0)
+
+            debugLog("   🎨 Updated index \(index): isSelected=\(isSelected), isStaticText=\(isStaticText), alpha=\(highlights[index].alpha), lineWidth=\(highlights[index].lineWidth), rgb=(\(highlights[index].red), \(highlights[index].green), \(highlights[index].blue))")
 
             // Update text label background color (CALayer updates are immediate)
             if index < highlightLayers.count, let textLayer = highlightLayers[index].textLayer {
@@ -672,12 +676,25 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
     }
 
     private func drawHighlights(in renderEncoder: MTLRenderCommandEncoder, screenSize: CGSize) {
-        // If no dirty tracking, draw all (fallback)
-        let indicesToDraw = dirtyHighlightIndices.isEmpty ? Set(highlights.indices) : dirtyHighlightIndices
+        // Always draw ALL highlights - Metal clears the buffer each frame
+        // Dirty tracking is only used for CALayer updates, not Metal rendering
 
-        for index in indicesToDraw {
+        // Get the selected element's frame to handle overlapping elements
+        let selectedFrame = currentSelectedIndex >= 0 && currentSelectedIndex < highlights.count
+            ? highlights[currentSelectedIndex].frame
+            : nil
+
+        for index in highlights.indices {
             guard index < highlights.count else { continue }
             let highlight = highlights[index]
+
+            // Skip non-selected elements that overlap with the selected element
+            // This prevents yellow borders from being drawn over green selected borders
+            if index != currentSelectedIndex,
+               let selectedFrame = selectedFrame,
+               highlight.frame == selectedFrame {
+                continue
+            }
 
             // Draw fill if selected
             if highlight.fillAlpha > 0.0 {

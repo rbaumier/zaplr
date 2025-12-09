@@ -89,19 +89,20 @@ class HighlightCoordinator {
             var title = result.element.title
             let isSelected = index == selectedIndex
 
-            // Skip highlight for static text - create invisible placeholder to maintain index alignment
+            // Static text: invisible unless selected
             if result.element.isStaticText {
+                let style = HighlightRenderer.styleForSelection(isSelected: isSelected, isStaticText: true)
                 highlights.append(HighlightRenderer.Highlight(
                     frame: result.element.frame,
-                    red: 0.0,
-                    green: 0.0,
-                    blue: 0.0,
-                    alpha: 0.0,  // Invisible
-                    lineWidth: 0.0,  // No border
+                    red: style.red,
+                    green: style.green,
+                    blue: style.blue,
+                    alpha: isSelected ? 1.0 : 0.0,  // Visible only when selected
+                    lineWidth: style.lineWidth,
                     connectionStart: .zero,
                     connectionEnd: .zero,
                     label: nil,
-                    fillAlpha: 0.0,  // No fill
+                    fillAlpha: style.fillAlpha,
                     isStaticText: true
                 ))
                 continue

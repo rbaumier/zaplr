@@ -225,9 +225,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     var preferencesWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // Set to .regular to allow reliable keyboard focus
-        // LSUIElement in Info.plist prevents Dock icon
-        NSApp.setActivationPolicy(.regular)
+        // Set to .accessory to hide from Dock and Cmd+Tab
+        // while still allowing windows and keyboard focus
+        NSApp.setActivationPolicy(.accessory)
 
         // Initialize test environment (detects -isTesting argument)
         let testEnv = TestingEnvironment.shared

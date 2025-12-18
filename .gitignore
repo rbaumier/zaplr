@@ -36,3 +36,4 @@ rust-extractor/target
 zaplr-core/target
 zaplr-core/zaplr-core
 Zaplr/Rust/target
+.sparkle-keys/

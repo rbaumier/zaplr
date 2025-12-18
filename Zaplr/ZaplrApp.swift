@@ -1,5 +1,6 @@
 import SwiftUI
 import Carbon
+import Sparkle
 
 /// Centralized constants for Zaplr application
 /// Provides configuration values used across multiple components
@@ -212,6 +213,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     let hotkeyManager = HotkeyManager()
     let overlayController = SearchInputWindowController()
 
+    // Sparkle updater controller
+    let updaterController = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
+
     // Services
     private let clickHandler = ClickHandler()
     private let keyboardRouter = KeyboardEventRouter()
@@ -254,6 +258,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
         menuBarManager.onPreferencesClicked = { [weak self] in
             self?.openPreferences()
+        }
+        menuBarManager.onCheckForUpdatesClicked = { [weak self] in
+            self?.updaterController.checkForUpdates(nil)
         }
 
         setupHotkeys()

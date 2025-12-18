@@ -10,6 +10,7 @@ class MenuBarManager {
     var onEnterLicenseClicked: (() -> Void)?
     var onBuyLicenseClicked: (() -> Void)?
     var onRemoveLicenseClicked: (() -> Void)?
+    var onCheckForUpdatesClicked: (() -> Void)?
 
     func setup() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -100,6 +101,9 @@ class MenuBarManager {
 
         menu.addItem(NSMenuItem.separator())
 
+        // Check for Updates
+        menu.addItem(NSMenuItem(title: "Check for Updates...", action: #selector(checkForUpdatesClicked), keyEquivalent: ""))
+
         // Preferences
         menu.addItem(NSMenuItem(title: "Preferences...", action: #selector(preferencesClicked), keyEquivalent: ","))
 
@@ -141,6 +145,10 @@ class MenuBarManager {
 
     @objc private func removeLicenseClicked() {
         onRemoveLicenseClicked?()
+    }
+
+    @objc private func checkForUpdatesClicked() {
+        onCheckForUpdatesClicked?()
     }
 
     func updateIcon(enabled: Bool) {

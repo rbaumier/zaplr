@@ -70,10 +70,11 @@ class HighlightCoordinator {
             return true
         }
 
-        // For links/buttons/checkboxes: show label only if NO visible text (icon-only)
+        // For links/buttons/checkboxes/popups: show label only if NO visible text (icon-only)
         // Example: upvote arrow has title="upvote" but no StaticText child
         // Example: theme switch has role="switch" (AXCheckBox) with title but no visible text
-        if element.hasAnyRole([.link, .button, .checkBox]) {
+        // Example: Gmail settings icon has role="popUpButton" with aria-label but only SVG child
+        if element.hasAnyRole([.link, .button, .checkBox, .popUpButton, .menuItem]) {
             return !element.hasStaticTextChild()
         }
 

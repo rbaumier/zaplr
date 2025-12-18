@@ -231,10 +231,10 @@ class ClickHandler {
         // Try AXPress ONLY for native macOS elements where it works reliably
         // Web elements (buttons, links, images in browsers) report success but don't actually click
         // Use whitelist approach: only these native roles work well with AXPress
+        // NOTE: popUpButton removed - works for native but not web elements (e.g., Gmail settings)
         let rolesWithReliableAXPress: Set<String> = [
             AXRole.radioButton.rawValue,    // Browser tabs, native radio buttons
             AXRole.checkBox.rawValue,       // Native checkboxes
-            AXRole.popUpButton.rawValue,    // Native popup menus
             AXRole.menuItem.rawValue,       // Menu items
             AXRole.menuBarItem.rawValue,    // Menu bar items
         ]

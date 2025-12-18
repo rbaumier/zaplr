@@ -217,11 +217,19 @@ class ElementPropertyExtractor {
         // Allow links and buttons without text (icons)
         // For other elements, require text
         if title.isEmpty {
+            // Images/graphics without labels are not useful - skip them
+            let skipWithoutText = [
+                AXRole.image.rawValue,
+                AXRole.graphic.rawValue
+            ]
+            if skipWithoutText.contains(role) {
+                debugLog("❌ Filtered [\(role)] - image/graphic without title")
+                return nil
+            }
+
             let allowedWithoutText = [
                 AXRole.link.rawValue,
                 AXRole.button.rawValue,
-                AXRole.image.rawValue,
-                AXRole.graphic.rawValue,
                 // Input fields can have placeholder but no title
                 AXRole.textField.rawValue,
                 AXRole.textArea.rawValue,
@@ -761,7 +769,8 @@ class ElementTreeTraversal {
         // Check if element is clickable
         let clickableRoles = ["AXButton", "AXLink", "AXMenuItem", "AXPopUpButton",
                               "AXCheckBox", "AXRadioButton", "AXTextField", "AXTextArea",
-                              "AXComboBox", "AXSearchField", "AXRow", "AXStaticText"]
+                              "AXComboBox", "AXSearchField", "AXRow", "AXStaticText",
+                              "AXTab", "AXRadioGroup"]
 
         // Try to extract element if it's a clickable role
         if clickableRoles.contains(role) {
@@ -877,7 +886,15 @@ class ElementTreeTraversal {
         }
 
         // PRIORITY 3: Check subrole, then role as fallback
+        // Skip elements that only have role/subrole as title (e.g., "Image" for icons)
         if title == nil || title?.isEmpty == true {
+            // For images/graphics without real labels, skip them entirely
+            let skipRolesWithoutTitle = ["AXImage", "AXGroup", "AXGenericElement"]
+            if skipRolesWithoutTitle.contains(role) || (subrole != nil && skipRolesWithoutTitle.contains(subrole!)) {
+                debugLog("   ❌ Skipping element with no title and role: \(role)")
+                return nil
+            }
+
             if let subrole = subrole {
                 title = subrole.replacingOccurrences(of: "AX", with: "")
                 debugLog("   📝 No title found, using subrole: '\(title!)'")

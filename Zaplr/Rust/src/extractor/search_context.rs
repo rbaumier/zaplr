@@ -250,38 +250,6 @@ impl SearchContext {
         // Return only index and normalized score
         results.into_iter().map(|(idx, _, norm)| (idx, norm)).collect()
     }
-
-    /// Fuzzy matching wrapper using the same hybrid scoring as normal search
-    /// This ensures "zlx" matches "zlex", "fgpa" matches "FPGA", etc.
-    fn fuzzy_match_simple(&self, query: &str, candidates: &[&str]) -> Vec<(usize, f64)> {
-        let matcher = SkimMatcherV2::default();
-        let norm_query = normalize(query);
-
-        candidates
-            .iter()
-            .enumerate()
-            .filter_map(|(idx, candidate)| {
-                let norm_candidate = normalize(candidate);
-                let score = calculate_hybrid_score(&matcher, &norm_query, &norm_candidate);
-
-                // Only include matches with positive score
-                if score > 0 {
-                    // Normalize score to 0-1 range for proximity calculations
-                    let normalized = (score as f64 / 1000.0).min(1.0).max(0.0);
-
-                    // Filter out very weak matches (< 0.1) to avoid noise
-                    // Keep the threshold low to allow partial word matches in long titles
-                    if normalized >= 0.1 {
-                        Some((idx, normalized))
-                    } else {
-                        None
-                    }
-                } else {
-                    None
-                }
-            })
-            .collect()
-    }
 }
 
 #[cfg(test)]

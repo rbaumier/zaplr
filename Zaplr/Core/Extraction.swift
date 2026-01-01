@@ -119,8 +119,35 @@ class ElementPropertyExtractor {
 
     /// Create a UIElement from an AXUIElement by extracting its properties
     /// Returns nil if the element has no displayable text
-    func createUIElement(from axElement: AXUIElement) -> UIElement? {
+    /// Unified element extraction function
+    /// - Parameters:
+    ///   - axElement: The accessibility element to extract
+    ///   - bundleIdentifier: Optional bundle ID for app-specific filtering (e.g., Finder)
+    ///   - isFromMainContent: Whether element is from main content area
+    ///   - preloadedAttrs: Optional pre-loaded attributes (for performance in tree traversal)
+    /// - Returns: UIElement if extraction succeeds, nil if filtered out
+    func createUIElement(
+        from axElement: AXUIElement,
+        bundleIdentifier: String? = nil,
+        isFromMainContent: Bool = true,
+        preloadedAttrs: [String: AnyObject]? = nil
+    ) -> UIElement? {
         guard let role = getAttribute(element: axElement, attribute: kAXRoleAttribute) as? String else {
+            return nil
+        }
+
+        let subrole = getAttribute(element: axElement, attribute: kAXSubroleAttribute) as? String
+
+        // FILTER: Skip window control buttons
+        let windowControlSubroles = ["AXCloseButton", "AXMinimizeButton", "AXZoomButton", "AXFullScreenButton"]
+        if let subrole = subrole, windowControlSubroles.contains(subrole) {
+            debugLog("   ✂️ FILTERED: Window control button (\(subrole))")
+            return nil
+        }
+
+        // FILTER: Skip hidden elements
+        if let attrs = preloadedAttrs, let hidden = attrs[kAXHiddenAttribute] as? Bool, hidden {
+            debugLog("   ✂️ FILTERED: Hidden element")
             return nil
         }
 
@@ -162,6 +189,13 @@ class ElementPropertyExtractor {
                     debugLog("✅ Input field: added placeholder '\(placeholder)' as search alias")
                 }
             }
+
+            // Add current value as search alias (allows searching by typed text)
+            if let valueStr = getAttribute(element: axElement, attribute: kAXValueAttribute) as? String, !valueStr.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                let value = valueStr.trimmingCharacters(in: .whitespacesAndNewlines)
+                searchAliases.append(value)
+                debugLog("✅ Input field: added value '\(value)' as search alias")
+            }
         } else {
             // For non-input elements: use standard priority
             // Priority: title > description > help > value
@@ -179,7 +213,9 @@ class ElementPropertyExtractor {
                 foundAttribute = "value"
             } else {
                 // Try to get title from children (for icon links like HN upvote)
-                if let children = getAttribute(element: axElement, attribute: kAXChildrenAttribute) as? [AXUIElement], !children.isEmpty {
+                let children = (preloadedAttrs?[kAXChildrenAttribute] as? [AXUIElement]) ??
+                               (getAttribute(element: axElement, attribute: kAXChildrenAttribute) as? [AXUIElement])
+                if let children = children, !children.isEmpty {
                     debugLog("🔍 Searching \(children.count) children for title...")
                     for (index, child) in children.enumerated() {
                         // Log child role for debugging
@@ -214,23 +250,18 @@ class ElementPropertyExtractor {
             }
         }
 
-        // Allow links and buttons without text (icons)
-        // For other elements, require text
+        // Handle empty title cases
         if title.isEmpty {
             // Images/graphics without labels are not useful - skip them
-            let skipWithoutText = [
-                AXRole.image.rawValue,
-                AXRole.graphic.rawValue
-            ]
-            if skipWithoutText.contains(role) {
-                debugLog("❌ Filtered [\(role)] - image/graphic without title")
+            let skipWithoutText = ["AXImage", "AXGroup", "AXGenericElement"]
+            if skipWithoutText.contains(role) || (subrole != nil && skipWithoutText.contains(subrole!)) {
+                debugLog("❌ Filtered [\(role)] - image/graphic/group without title")
                 return nil
             }
 
             let allowedWithoutText = [
                 AXRole.link.rawValue,
                 AXRole.button.rawValue,
-                // Input fields can have placeholder but no title
                 AXRole.textField.rawValue,
                 AXRole.textArea.rawValue,
                 AXRole.comboBox.rawValue,
@@ -250,39 +281,56 @@ class ElementPropertyExtractor {
                     foundAttribute = "placeholder-fallback"
                     debugLog("✅ Keeping [\(role)] - using placeholder as title: '\(title)'")
                 } else {
-                    // Use role as fallback
                     title = role.replacingOccurrences(of: "AX", with: "")
                     foundAttribute = "role-fallback"
                     debugLog("✅ Keeping [\(role)] without text - using role as title: '\(title)'")
                 }
+            } else if let subrole = subrole {
+                title = subrole.replacingOccurrences(of: "AX", with: "")
+                foundAttribute = "subrole-fallback"
+                debugLog("✅ Keeping [\(role)] without text - using subrole as title: '\(title)'")
             } else {
-                // For other allowed roles without text, use role as fallback title
                 title = role.replacingOccurrences(of: "AX", with: "")
                 foundAttribute = "role-fallback"
                 debugLog("✅ Keeping [\(role)] without text - using role as title: '\(title)'")
             }
         }
 
+        // Extract position and size
         var point = CGPoint.zero
         var rectSize = CGSize.zero
 
-        if let position = getAttribute(element: axElement, attribute: kAXPositionAttribute),
+        if let position = (preloadedAttrs?[kAXPositionAttribute]) ?? getAttribute(element: axElement, attribute: kAXPositionAttribute),
            let pos = AXSafeCast.toCGPoint(position) {
             point = pos
         }
 
-        if let size = getAttribute(element: axElement, attribute: kAXSizeAttribute),
+        if let size = (preloadedAttrs?[kAXSizeAttribute]) ?? getAttribute(element: axElement, attribute: kAXSizeAttribute),
            let sz = AXSafeCast.toCGSize(size) {
             rectSize = sz
         }
 
         let frame = CGRect(origin: point, size: rectSize)
 
+        // FILTER: Size check - minimum 5x5 pixels
+        guard frame.width >= 5 && frame.height >= 5 else {
+            debugLog("❌ Filtered [\(role)] '\(title)' - too small (\(frame.width)x\(frame.height))")
+            return nil
+        }
+
+        // FILTER: Finder row containers should not be added
+        if bundleIdentifier == Constants.finderBundleID &&
+           (role == AXRole.row.rawValue || role == AXRole.outlineRow.rawValue) {
+            debugLog("❌ Filtered [\(role)] - Finder row container")
+            return nil
+        }
+
         // Extract label frame if this element has StaticText children
         let labelFrame = extractStaticTextChildFrame(from: axElement)
 
-        // Web elements are always from main content
-        return UIElement(title: title, role: role, frame: frame, labelFrame: labelFrame, searchAliases: searchAliases, axElement: axElement, isFromMainContent: true)
+        debugLog("📦 Element: '\(title)' (\(role)) - \(String(format: "%.0fx%.0f", frame.width, frame.height)) ✅")
+
+        return UIElement(title: title, role: role, frame: frame, labelFrame: labelFrame, searchAliases: searchAliases, axElement: axElement, isFromMainContent: isFromMainContent)
     }
 
     /// Find a label sibling for an input element
@@ -774,7 +822,7 @@ class ElementTreeTraversal {
 
         // Try to extract element if it's a clickable role
         if clickableRoles.contains(role) {
-            if let uiElement = tryExtractElement(from: element, role: role, attrs: attrs, bundleIdentifier: bundleIdentifier, isInMainContent: currentIsInMainContent) {
+            if let uiElement = propertyExtractor.createUIElement(from: element, bundleIdentifier: bundleIdentifier, isFromMainContent: currentIsInMainContent, preloadedAttrs: attrs) {
                 elements.append(uiElement)
             }
         }
@@ -836,126 +884,5 @@ class ElementTreeTraversal {
         }
 
         return true
-    }
-
-    /// Try to extract a UI element from an AXUIElement if it meets inclusion criteria
-    private func tryExtractElement(from element: AXUIElement, role: String, attrs: [String: AnyObject], bundleIdentifier: String?, isInMainContent: Bool) -> UIElement? {
-        let subrole = propertyExtractor.getAttribute(element: element, attribute: kAXSubroleAttribute) as? String
-        let windowControlSubroles = ["AXCloseButton", "AXMinimizeButton", "AXZoomButton", "AXFullScreenButton"]
-
-        // FILTER 1: Skip window control buttons
-        if let subrole = subrole, windowControlSubroles.contains(subrole) {
-            debugLog("   ✂️ FILTERED: Window control button (\(subrole)) - skipping extraction")
-            return nil
-        }
-
-        // FILTER 2: Skip hidden elements
-        if let hidden = attrs[kAXHiddenAttribute] as? Bool, hidden {
-            debugLog("   ✂️ FILTERED: Hidden element - skipping extraction")
-            return nil
-        }
-
-        // Extract title from various sources
-        var title: String? = nil
-
-        // PRIORITY 1: Try Title, Value, Description, Help attributes
-        title = attrs[kAXTitleAttribute] as? String
-        if title == nil || title?.isEmpty == true {
-            title = attrs[kAXValueAttribute] as? String
-        }
-        if title == nil || title?.isEmpty == true {
-            title = propertyExtractor.getAttribute(element: element, attribute: kAXDescriptionAttribute) as? String
-        }
-        if title == nil || title?.isEmpty == true {
-            title = propertyExtractor.getAttribute(element: element, attribute: kAXHelpAttribute) as? String
-        }
-
-        // PRIORITY 2: Try to get title from children
-        if (title == nil || title?.isEmpty == true), let children = attrs[kAXChildrenAttribute] as? [AXUIElement], !children.isEmpty {
-            for child in children {
-                if let childTitle = propertyExtractor.getAttribute(element: child, attribute: kAXTitleAttribute) as? String, !childTitle.isEmpty {
-                    title = childTitle
-                    debugLog("   📝 Got title from child: '\(childTitle)'")
-                    break
-                } else if let childValue = propertyExtractor.getAttribute(element: child, attribute: kAXValueAttribute) as? String, !childValue.isEmpty {
-                    title = childValue
-                    debugLog("   📝 Got value from child: '\(childValue)'")
-                    break
-                }
-            }
-        }
-
-        // PRIORITY 3: Check subrole, then role as fallback
-        // Skip elements that only have role/subrole as title (e.g., "Image" for icons)
-        if title == nil || title?.isEmpty == true {
-            // For images/graphics without real labels, skip them entirely
-            let skipRolesWithoutTitle = ["AXImage", "AXGroup", "AXGenericElement"]
-            if skipRolesWithoutTitle.contains(role) || (subrole != nil && skipRolesWithoutTitle.contains(subrole!)) {
-                debugLog("   ❌ Skipping element with no title and role: \(role)")
-                return nil
-            }
-
-            if let subrole = subrole {
-                title = subrole.replacingOccurrences(of: "AX", with: "")
-                debugLog("   📝 No title found, using subrole: '\(title!)'")
-            } else {
-                title = role.replacingOccurrences(of: "AX", with: "")
-                debugLog("   📝 No title found, using role as fallback: '\(title!)'")
-            }
-        }
-
-        // Extract position and size using safe casts
-        var point = CGPoint.zero
-        var rectSize = CGSize.zero
-
-        if let position = attrs[kAXPositionAttribute],
-           let pos = AXSafeCast.toCGPoint(position) {
-            point = pos
-        }
-
-        if let size = attrs[kAXSizeAttribute],
-           let sz = AXSafeCast.toCGSize(size) {
-            rectSize = sz
-        }
-
-        let frame = CGRect(origin: point, size: rectSize)
-
-        // FILTER 3: Size check - minimum 5x5 pixels
-        let meetsMinimumSize = frame.width >= 5 && frame.height >= 5
-
-        // FILTER 4: Finder row containers should not be added
-        let isFinderRowContainer = bundleIdentifier == Constants.finderBundleID &&
-                                   (role == AXRole.row.rawValue || role == AXRole.outlineRow.rawValue)
-
-        debugLog("📦 Element: '\(title ?? "NO TITLE")' (\(role)) - x:\(String(format: "%.1f", frame.origin.x)) y:\(String(format: "%.1f", frame.origin.y)) w:\(String(format: "%.1f", frame.width)) h:\(String(format: "%.1f", frame.height)) - \(meetsMinimumSize && !isFinderRowContainer ? "✅ INCLUDED" : "❌ FILTERED (\(isFinderRowContainer ? "Finder AXRow container" : "too small"))")")
-
-        guard meetsMinimumSize && !isFinderRowContainer else {
-            return nil
-        }
-
-        // Extract label frame if this element has StaticText children
-        let labelFrame = propertyExtractor.extractStaticTextChildFrame(from: element)
-
-        // Extract search aliases (placeholder for input fields)
-        var searchAliases: [String] = []
-        let inputRolesForAlias = [AXRole.textField.rawValue, AXRole.textArea.rawValue, AXRole.comboBox.rawValue, AXRole.searchField.rawValue]
-        let isInputField = inputRolesForAlias.contains(role)
-        if isInputField {
-            // For inputs: use placeholder as title if no title found
-            if let placeholderStr = propertyExtractor.getAttribute(element: element, attribute: "AXPlaceholderValue" as String) as? String,
-               !placeholderStr.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                let placeholder = placeholderStr.trimmingCharacters(in: .whitespacesAndNewlines)
-                // If title is just the role fallback, use placeholder as title instead
-                let roleFallback = role.replacingOccurrences(of: "AX", with: "")
-                if title == roleFallback || title == nil || title?.isEmpty == true {
-                    title = placeholder
-                } else if placeholder != title {
-                    // Add as alias if different from title
-                    searchAliases.append(placeholder)
-                }
-            }
-        }
-
-        return UIElement(title: title!, role: role, frame: frame, labelFrame: labelFrame, searchAliases: searchAliases, axElement: element, isFromMainContent: isInMainContent)
     }
 }

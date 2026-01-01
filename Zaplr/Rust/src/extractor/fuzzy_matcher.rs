@@ -156,14 +156,17 @@ pub struct Rect {
 }
 
 impl Rect {
+    #[cfg(test)]
     fn area(&self) -> f64 {
         self.width * self.height
     }
 
+    #[cfg(test)]
     fn min_y(&self) -> f64 {
         self.y
     }
 
+    #[cfg(test)]
     fn min_x(&self) -> f64 {
         self.x
     }

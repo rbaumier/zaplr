@@ -50,7 +50,6 @@
 		1239268890EE9E18398E4943 /* TestingEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC68E07645BA6227F9F4FFBE /* TestingEnvironment.swift */; };
 		F464773D53B744ABA6A71536 /* StateMachine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EB148D5D32C438EADF1E8F4 /* StateMachine.swift */; };
 		3F1768FC6DA5438E8596F256 /* libzaplr.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 16080B21727C4257935BE443 /* libzaplr.a */; };
-		23554E6129B2478594A7BECA /* CoordinateConverter.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE9633F7015E49949AEF69A2 /* CoordinateConverter.swift */; };
 		GENSWIFT0000000000000001 /* SwiftBridgeCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = GENSWIFT0000000000000002 /* SwiftBridgeCore.swift */; };
 		GENSWIFT0000000000000003 /* zaplr.swift in Sources */ = {isa = PBXBuildFile; fileRef = GENSWIFT0000000000000004 /* zaplr.swift */; };
 /* End PBXBuildFile section */
@@ -124,7 +123,6 @@
 		EC68E07645BA6227F9F4FFBE /* TestingEnvironment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestingEnvironment.swift; sourceTree = "<group>"; };
 		1EB148D5D32C438EADF1E8F4 /* StateMachine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StateMachine.swift; sourceTree = "<group>"; };
 		16080B21727C4257935BE443 /* libzaplr.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; name = libzaplr.a; path = Zaplr/Frameworks/libzaplr.a; sourceTree = "<group>"; };
-		BE9633F7015E49949AEF69A2 /* CoordinateConverter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Zaplr/Utils/CoordinateConverter.swift"; name = CoordinateConverter.swift; sourceTree = "<group>"; };
 		GENSWIFT0000000000000002 /* SwiftBridgeCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftBridgeCore.swift; sourceTree = "<group>"; };
 		GENSWIFT0000000000000004 /* zaplr.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = zaplr/zaplr.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -184,8 +182,7 @@
 			children = (
 				E1000004000000000000001 /* Zaplr.app */,
 				E1000018000000000000001 /* ZaplrTests.xctest */,
-							BE9633F7015E49949AEF69A2 /* CoordinateConverter.swift */,
-);
+			);
 			name = Products;
 			sourceTree = "<group>";
 		};
@@ -380,8 +377,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-							23554E6129B2478594A7BECA /* CoordinateConverter.swift in Sources */,
-);
+			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		E1000025000000000000001 /* Resources */ = {

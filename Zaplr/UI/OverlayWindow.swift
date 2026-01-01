@@ -322,8 +322,8 @@ class SearchInputWindowController: NSObject, ObservableObject {
         currentTargetApp = targetApp
 
         // Clear previous data - order matters to prevent flash of old results
-        // Clear elements before query change to avoid @Published triggering with stale data
-        searchService.allElements = []
+        // Invalidate all caches to prevent stale elements from previous window/tab
+        searchService.invalidateCache()
         searchQuery = ""
         results = []
         // Keep isLoading = false so SearchView is immediately interactive

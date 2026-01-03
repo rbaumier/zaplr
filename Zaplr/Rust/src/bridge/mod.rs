@@ -55,19 +55,7 @@ mod ffi {
     }
 
     extern "Rust" {
-        // Original function - requires Vectorizable conformance (not available in swift-bridge 0.1)
-        // fn search_with_context_bridge(
-        //     query: String,
-        //     candidates: Vec<String>,
-        //     rects: Vec<ContextRect>,
-        //     focused_index: usize,
-        // ) -> Vec<ContextMatchResult>;
-
-        // WORKAROUND: Flatten both inputs and outputs to primitive types
-        // swift-bridge 0.1 doesn't support Vec<CustomStruct> because it requires
-        // Vectorizable conformance which is only available in newer versions.
-        // TODO: When upgrading to swift-bridge 0.2+, restore the original function
-        // signature above and remove this flattened version.
+        // Flattened API due to swift-bridge 0.1 Vec<CustomStruct> limitation
         fn search_with_context_bridge(
             query: String,
             candidates: Vec<String>,
@@ -116,8 +104,7 @@ mod ffi {
         fn shortcut_start_index(&self) -> usize;
         fn is_showing(&self) -> bool;
 
-        // State dispatch methods - using flattened Element arrays
-        // WORKAROUND: Flatten Vec<Element> to parallel arrays (swift-bridge 0.1 limitation)
+        // Flattened API due to swift-bridge 0.1 Vec<CustomStruct> limitation
         fn dispatch_show_bridge(
             &mut self,
             x: Vec<f64>,

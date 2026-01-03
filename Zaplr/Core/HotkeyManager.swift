@@ -99,31 +99,22 @@ class HotkeyManager {
             // CRITICAL DEBUGGING: Log EVERY hotkey event received
             debugLog("🔔 HOTKEY EVENT RECEIVED - ID: \(hotkeyID.id), signature: \(hotkeyID.signature)")
 
-            if hotkeyID.id == 1 {
-                // Trigger hotkey
-                // CRITICAL: Capture frontmost app IMMEDIATELY, before any async dispatch
-                // This happens in the event handler thread, before macOS changes focus
-                let capturedApp = NSWorkspace.shared.frontmostApplication
+            // Capture frontmostApplication once (only for hotkeys that need it)
+            let needsApp = hotkeyID.id == 1 || hotkeyID.id == 4
+            let capturedApp = needsApp ? NSWorkspace.shared.frontmostApplication : nil
 
-
-                DispatchQueue.main.async {
+            DispatchQueue.main.async {
+                switch hotkeyID.id {
+                case 1:
                     manager.onHotkeyPressed?(capturedApp)
-                }
-            } else if hotkeyID.id == 2 {
-                // Refresh hotkey
-                DispatchQueue.main.async {
+                case 2:
                     manager.onRefreshPressed?()
-                }
-            } else if hotkeyID.id == 3 {
-                // Preferences hotkey
-                DispatchQueue.main.async {
+                case 3:
                     manager.onPreferencesPressed?()
-                }
-            } else if hotkeyID.id == 4 {
-                // Input filter hotkey
-                let capturedApp = NSWorkspace.shared.frontmostApplication
-                DispatchQueue.main.async {
+                case 4:
                     manager.onInputFilterPressed?(capturedApp)
+                default:
+                    debugLog("⚠️ Unknown hotkey ID: \(hotkeyID.id)")
                 }
             }
 

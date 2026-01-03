@@ -483,29 +483,11 @@ class AccessibilityExtractor {
         debugLog("⏱️ Text merging: \(String(format: "%.1f", mergeTime))ms (\(dedupedElements.count) -> \(elements.count) elements)")
 
         // Debug: log what was extracted
-        let countLogMessage = "[\(DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium))] 📊 Extracted \(rawElements.count) raw elements -> \(elements.count) after deduplication\n"
-        if let data = countLogMessage.data(using: .utf8) {
-            if FileManager.default.fileExists(atPath: "/tmp/zaplr-debug.log") {
-                if let fileHandle = FileHandle(forWritingAtPath: "/tmp/zaplr-debug.log") {
-                    fileHandle.seekToEndOfFile()
-                    fileHandle.write(data)
-                    fileHandle.closeFile()
-                }
-            }
-        }
+        debugLog("📊 Extracted \(rawElements.count) raw elements -> \(elements.count) after deduplication")
 
         // Debug: log first 10 element titles
         for (index, element) in elements.prefix(10).enumerated() {
-            let elementLogMessage = "[\(DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium))]   Element \(index + 1): \(element.title) (role: \(element.role))\n"
-            if let data = elementLogMessage.data(using: .utf8) {
-                if FileManager.default.fileExists(atPath: "/tmp/zaplr-debug.log") {
-                    if let fileHandle = FileHandle(forWritingAtPath: "/tmp/zaplr-debug.log") {
-                        fileHandle.seekToEndOfFile()
-                        fileHandle.write(data)
-                        fileHandle.closeFile()
-                    }
-                }
-            }
+            debugLog("  Element \(index + 1): \(element.title) (role: \(element.role))")
         }
 
         // Update cache

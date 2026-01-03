@@ -1,18 +1,6 @@
 use super::fuzzy_matcher::{Rect, calculate_hybrid_score, normalize};
 use fuzzy_matcher::skim::SkimMatcherV2;
-use std::fs::OpenOptions;
-use std::io::Write;
-use crate::common::{Rect as CommonRect, aabb_distance};
-
-fn rust_log(msg: &str) {
-    if let Ok(mut file) = OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open("/tmp/zaplr-rust-debug.log")
-    {
-        let _ = writeln!(file, "{}", msg);
-    }
-}
+use crate::common::{Rect as CommonRect, aabb_distance, rust_log};
 
 /// Manages contextual search state for parent-child relationships
 pub struct SearchContext {}

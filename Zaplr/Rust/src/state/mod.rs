@@ -1,19 +1,4 @@
-use std::fs::OpenOptions;
-use std::io::Write;
-
-fn rust_log(msg: &str) {
-    if let Ok(mut file) = OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open("/tmp/zaplr-rust-debug.log")
-    {
-        let timestamp = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_secs();
-        let _ = writeln!(file, "[{}] {}", timestamp, msg);
-    }
-}
+use crate::common::rust_log;
 
 #[derive(Debug, Clone)]
 pub struct Element {

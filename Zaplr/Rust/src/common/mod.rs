@@ -1,2 +1,5 @@
 pub mod geometry;
-pub use geometry::{Rect, aabb_distance};
+pub mod logging;
+
+pub use geometry::*;
+pub use logging::rust_log;

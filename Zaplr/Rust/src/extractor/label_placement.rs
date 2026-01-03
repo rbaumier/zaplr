@@ -69,21 +69,7 @@
 //! ```
 
 use std::collections::HashMap;
-use std::fs::OpenOptions;
-use std::io::Write;
-use crate::common::Rect as CommonRect;
-
-/// Write log to file
-fn log_to_file(msg: &str) {
-    let log_path = "/tmp/zaplr-label-placement.log";
-    if let Ok(mut file) = OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(log_path)
-    {
-        let _ = writeln!(file, "{}", msg);
-    }
-}
+use crate::common::{Rect as CommonRect, rust_log};
 
 /// Spatial grid for fast collision detection
 struct SpatialGrid {
@@ -204,32 +190,32 @@ impl LabelPlacer {
             let mut is_valid = true;
 
             if label.anchor_x.is_nan() || label.anchor_x.is_infinite() {
-                log_to_file(&format!("❌ SKIP: Label '{}' - invalid anchor_x: {}", label.text, label.anchor_x));
+                rust_log(&format!("❌ SKIP: Label '{}' - invalid anchor_x: {}", label.text, label.anchor_x));
                 is_valid = false;
             }
             if label.anchor_y.is_nan() || label.anchor_y.is_infinite() {
-                log_to_file(&format!("❌ SKIP: Label '{}' - invalid anchor_y: {}", label.text, label.anchor_y));
+                rust_log(&format!("❌ SKIP: Label '{}' - invalid anchor_y: {}", label.text, label.anchor_y));
                 is_valid = false;
             }
             if label.label_width.is_nan() || label.label_width.is_infinite() || label.label_width <= 0.0 {
-                log_to_file(&format!("❌ SKIP: Label '{}' - invalid label_width: {}", label.text, label.label_width));
+                rust_log(&format!("❌ SKIP: Label '{}' - invalid label_width: {}", label.text, label.label_width));
                 is_valid = false;
             }
             if label.label_height.is_nan() || label.label_height.is_infinite() || label.label_height <= 0.0 {
-                log_to_file(&format!("❌ SKIP: Label '{}' - invalid label_height: {}", label.text, label.label_height));
+                rust_log(&format!("❌ SKIP: Label '{}' - invalid label_height: {}", label.text, label.label_height));
                 is_valid = false;
             }
 
             is_valid
         });
 
-        log_to_file(&format!("✅ Validated: {}/{} labels valid", self.labels.len(), original_count));
+        rust_log(&format!("✅ Validated: {}/{} labels valid", self.labels.len(), original_count));
         original_count - self.labels.len()
     }
 
     /// Sort labels by position (left to right, top to bottom)
     fn sort_labels_by_position(&mut self) {
-        log_to_file("🔄 Starting sort...");
+        rust_log("🔄 Starting sort...");
 
         self.labels.sort_by(|a, b| {
             let (label_a, _) = a;
@@ -244,7 +230,7 @@ impl LabelPlacer {
             }
         });
 
-        log_to_file(&format!("✅ Sorted {} labels", self.labels.len()));
+        rust_log(&format!("✅ Sorted {} labels", self.labels.len()));
     }
 
     /// Find best vertical offset position for a label
@@ -292,7 +278,7 @@ impl LabelPlacer {
                     let overlaps_icon = overlaps_other_icon(&test_rect);
                     if !overlaps_icon {
                         found_no_icon = Some(LabelPosition { x: centered_x, y: test_y, is_default_position: false });
-                        log_to_file(&format!("    ✅ Vertical offset up: -{:.1}px → ({:.1}, {:.1}) [no icon]", offset, centered_x, test_y));
+                        rust_log(&format!("    ✅ Vertical offset up: -{:.1}px → ({:.1}, {:.1}) [no icon]", offset, centered_x, test_y));
                         break;
                     } else if found_with_icon.is_none() {
                         found_with_icon = Some((LabelPosition { x: centered_x, y: test_y, is_default_position: false }, offset));
@@ -380,7 +366,7 @@ impl LabelPlacer {
             (Some(pos), None) => pos,
             (None, Some((pos, _))) => pos,
             (None, None) => {
-                log_to_file("    ⚠️  FALLBACK: using centered position despite collision");
+                rust_log("    ⚠️  FALLBACK: using centered position despite collision");
                 LabelPosition { x: centered_x, y: centered_y, is_default_position: true }
             }
         }
@@ -389,16 +375,12 @@ impl LabelPlacer {
     pub fn compute_positions(&mut self) -> Vec<LabelPosition> {
         let _ = std::fs::write("/tmp/zaplr-label-placement.log", "");
 
-        log_to_file(&format!("🦀 [Rust LabelPlacer] Starting optimized algorithm for {} labels", self.labels.len()));
+        rust_log(&format!("🦀 [Rust LabelPlacer] Starting optimized algorithm for {} labels", self.labels.len()));
 
-        // Step 1: Validate
         self.validate_labels();
-
-        // Step 2: Sort
         self.sort_labels_by_position();
 
-        // Step 3: Initialize spatial grids
-        log_to_file("🔄 Creating spatial grids...");
+        rust_log("🔄 Creating spatial grids...");
         let mut label_grid = SpatialGrid::new(100.0);
         let mut icon_grid = SpatialGrid::new(100.0);
 
@@ -413,9 +395,8 @@ impl LabelPlacer {
             icon_rect
         }).collect();
 
-        log_to_file(&format!("✅ Created {} icon_rects", icon_rects.len()));
+        rust_log(&format!("✅ Created {} icon_rects", icon_rects.len()));
 
-        // Step 4: Greedy placement
         let mut positions = vec![LabelPosition { x: 0.0, y: 0.0, is_default_position: false }; self.labels.len()];
         let collision_margin = 2.0;
 
@@ -435,7 +416,7 @@ impl LabelPlacer {
                            centered_y >= 0.0 && centered_y + label.label_height <= self.screen_height;
 
             let final_position = if !has_collision && in_bounds {
-                log_to_file(&format!("    ✅ Centered on icon: no collision at ({:.1}, {:.1})", centered_x, centered_y));
+                rust_log(&format!("    ✅ Centered on icon: no collision at ({:.1}, {:.1})", centered_x, centered_y));
                 LabelPosition { x: centered_x, y: centered_y, is_default_position: true }
             } else {
                 self.find_best_vertical_position(label, centered_x, centered_y, &label_grid, &icon_rects, icon_index, collision_margin)
@@ -457,7 +438,7 @@ impl LabelPlacer {
             label_grid.add(label_rect);
         }
 
-        log_to_file(&format!("🦀 [Summary] Placed {} labels", self.labels.len()));
+        rust_log(&format!("🦀 [Summary] Placed {} labels", self.labels.len()));
 
         positions
     }

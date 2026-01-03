@@ -160,7 +160,6 @@ struct UIElement {
     func hasStaticTextChild() -> Bool {
         guard let element = axElement else { return false }
 
-        // Get children array
         var children: AnyObject?
         let result = AXUIElementCopyAttributeValue(
             element,
@@ -217,7 +216,6 @@ struct UIElement {
     func hasHeadingAsFirstChild() -> Bool {
         guard let element = axElement else { return false }
 
-        // Get children array
         var children: AnyObject?
         let result = AXUIElementCopyAttributeValue(
             element,
@@ -231,7 +229,6 @@ struct UIElement {
             return false
         }
 
-        // Check first child's role
         var roleValue: AnyObject?
         guard AXUIElementCopyAttributeValue(
             firstChild,
@@ -250,7 +247,6 @@ struct UIElement {
     func getHeadingChild() -> UIElement? {
         guard let element = axElement else { return nil }
 
-        // Get children array
         var children: AnyObject?
         let result = AXUIElementCopyAttributeValue(
             element,
@@ -264,7 +260,6 @@ struct UIElement {
             return nil
         }
 
-        // Check first child's role
         var roleValue: AnyObject?
         guard AXUIElementCopyAttributeValue(
             firstChild,
@@ -276,7 +271,6 @@ struct UIElement {
             return nil
         }
 
-        // Get heading's title
         var titleValue: AnyObject?
         AXUIElementCopyAttributeValue(
             firstChild,
@@ -285,7 +279,6 @@ struct UIElement {
         )
         let title = (titleValue as? String) ?? ""
 
-        // Get heading's frame
         var positionValue: AnyObject?
         var sizeValue: AnyObject?
         AXUIElementCopyAttributeValue(

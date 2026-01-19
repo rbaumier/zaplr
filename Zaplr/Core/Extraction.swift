@@ -157,7 +157,7 @@ class ElementPropertyExtractor {
         var searchAliases: [String] = []
 
         // Special handling for text fields and text areas - prioritize label sibling over placeholder
-        let inputRoles = [AXRole.textField.rawValue, AXRole.textArea.rawValue, AXRole.comboBox.rawValue, AXRole.searchField.rawValue]
+        let inputRoles = [AXRole.textField.rawValue, AXRole.textArea.rawValue, AXRole.searchField.rawValue]
         let isInputField = inputRoles.contains(role)
 
         if isInputField {
@@ -760,7 +760,7 @@ class ElementTreeTraversal {
 
         // FILTER MODE PRUNING: In input mode, skip non-input elements early
         if filterMode == .input {
-            let inputRolesForFilter = [AXRole.textField.rawValue, AXRole.textArea.rawValue, AXRole.comboBox.rawValue, AXRole.searchField.rawValue]
+            let inputRolesForFilter = [AXRole.textField.rawValue, AXRole.textArea.rawValue, AXRole.searchField.rawValue]
             // DEBUG: Log all roles seen in input mode
             debugLog("   🔍 INPUT MODE: role=\(role), isInput=\(inputRolesForFilter.contains(role))")
             if !inputRolesForFilter.contains(role) {

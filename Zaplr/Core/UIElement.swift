@@ -34,8 +34,8 @@ enum FilterMode: String {
         case .all:
             return true
         case .input:
-            // Include all input-like roles (text fields, search, combo boxes)
-            return element.hasAnyRole([.textField, .textArea, .comboBox, .searchField])
+            // Include editable input fields only (exclude readonly inputs)
+            return element.hasAnyRole([.textField, .textArea, .searchField]) && element.isEditable
         }
     }
 }
@@ -141,6 +141,14 @@ struct UIElement {
     /// Returns true if this element is static text
     var isStaticText: Bool {
         return role == AXRole.staticText.rawValue
+    }
+
+    /// Returns true if this element's value attribute is settable (editable input)
+    var isEditable: Bool {
+        guard let element = axElement else { return true }  // Assume editable if no AX access
+        var settable: DarwinBoolean = false
+        let result = AXUIElementIsAttributeSettable(element, kAXValueAttribute as CFString, &settable)
+        return result == .success && settable.boolValue
     }
 
     // MARK: - Type-safe role checking

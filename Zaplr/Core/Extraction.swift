@@ -818,7 +818,7 @@ class ElementTreeTraversal {
         let clickableRoles = ["AXButton", "AXLink", "AXMenuItem", "AXPopUpButton",
                               "AXCheckBox", "AXRadioButton", "AXTextField", "AXTextArea",
                               "AXComboBox", "AXSearchField", "AXRow", "AXStaticText",
-                              "AXTab", "AXRadioGroup"]
+                              "AXTab", "AXRadioGroup", "AXCell"]
 
         // Try to extract element if it's a clickable role
         if clickableRoles.contains(role) {

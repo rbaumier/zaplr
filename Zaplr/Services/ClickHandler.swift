@@ -119,83 +119,6 @@ class ClickHandler {
         return propertyExtractor.getAttribute(element: element, attribute: attribute)
     }
 
-    /// Select all text in a static text element
-    /// Returns true if selection succeeded, false otherwise
-    @discardableResult
-    private func selectAllText(element: UIElement) -> Bool {
-        debugLog("📝 selectAllText() called")
-
-        guard let axElement = element.axElement else {
-            debugLog("   ❌ Element has no axElement, cannot select text")
-            return false
-        }
-
-        // Try AX API first for selecting text
-        // Check if element supports text selection
-        var settable: DarwinBoolean = false
-        let settableResult = AXUIElementIsAttributeSettable(axElement, kAXSelectedTextAttribute as CFString, &settable)
-
-        if settableResult == .success && settable.boolValue {
-            // Element supports text selection, select all text
-            let fullText = element.title as CFTypeRef
-            let result = AXUIElementSetAttributeValue(axElement, kAXSelectedTextAttribute as CFString, fullText)
-            if result == .success {
-                debugLog("   ✅ Successfully selected text via AXSelectedTextAttribute")
-                return true
-            } else {
-                debugLog("   ⚠️ AXSelectedTextAttribute failed (\(result.rawValue)), trying alternative method")
-            }
-        }
-
-        // Fallback: Triple-click to select all text
-        debugLog("   Falling back to triple-click method")
-
-        // Click on the text to focus it
-        let clickPoint = CGPoint(
-            x: element.frame.midX,
-            y: element.frame.midY
-        )
-
-        // Triple-click to select all text (standard macOS behavior)
-        let source = CGEventSource(stateID: .hidSystemState)
-
-        // Timing configuration for triple-click
-        // NOTE: Thread.sleep is used intentionally here for precise timing between clicks.
-        // CGEvent click detection requires specific inter-click delays. Using async dispatch
-        // would introduce timing variability that could break triple-click detection.
-        let clickDelay: TimeInterval = Constants.tripleClickDelay
-
-        // First click
-        var event = CGEvent(mouseEventSource: source, mouseType: .leftMouseDown, mouseCursorPosition: clickPoint, mouseButton: .left)
-        event?.setIntegerValueField(.mouseEventClickState, value: 1)
-        event?.post(tap: .cghidEventTap)
-        event?.type = .leftMouseUp
-        event?.post(tap: .cghidEventTap)
-
-        // Delay between clicks
-        Thread.sleep(forTimeInterval: clickDelay)
-
-        // Second click
-        event = CGEvent(mouseEventSource: source, mouseType: .leftMouseDown, mouseCursorPosition: clickPoint, mouseButton: .left)
-        event?.setIntegerValueField(.mouseEventClickState, value: 2)
-        event?.post(tap: .cghidEventTap)
-        event?.type = .leftMouseUp
-        event?.post(tap: .cghidEventTap)
-
-        // Delay between clicks
-        Thread.sleep(forTimeInterval: clickDelay)
-
-        // Third click (selects all text)
-        event = CGEvent(mouseEventSource: source, mouseType: .leftMouseDown, mouseCursorPosition: clickPoint, mouseButton: .left)
-        event?.setIntegerValueField(.mouseEventClickState, value: 3)
-        event?.post(tap: .cghidEventTap)
-        event?.type = .leftMouseUp
-        event?.post(tap: .cghidEventTap)
-
-        debugLog("   ✅ Triple-click sent to select text")
-        return true
-    }
-
     /// Click element with specified type
     func clickElement(_ element: UIElement, clickType: ClickType, targetApp: NSRunningApplication?) {
         debugLog("🖱️ clickElement() called")
@@ -208,17 +131,6 @@ class ClickHandler {
             debugLog("   ✅ Activated target app: \(targetApp.bundleIdentifier ?? "unknown")")
         }
 
-        // Special handling for static text: select all text instead of clicking
-        if element.isStaticText && clickType == .normal {
-            debugLog("   📝 Element is static text, selecting all text")
-            let success = selectAllText(element: element)
-            if !success {
-                debugLog("   ⚠️ Text selection failed, falling back to normal click")
-                // Optionally, could perform normal click as fallback
-                // performNormalClick(at: findSafeClickPoint(for: element), isFinder: false)
-            }
-            return
-        }
 
         // Special handling for input fields: set focus instead of clicking
         // AXPress on text fields doesn't reliably focus them

@@ -148,7 +148,16 @@ class ClickHandler {
             AXRole.menuItem.rawValue,       // Menu items
             AXRole.menuBarItem.rawValue,    // Menu bar items
         ]
-        if clickType == .normal, let axElement = element.axElement, rolesWithReliableAXPress.contains(element.role) {
+        // Skip AXPress for browsers - always use mouse simulation for web content
+        let browserBundleIDs: Set<String> = [
+            "com.google.Chrome", "com.apple.Safari", "org.mozilla.firefox",
+            "com.microsoft.edgemac", "com.brave.Browser", "com.operasoftware.Opera",
+            "com.vivaldi.Vivaldi", "org.chromium.Chromium", "company.thebrowser.Browser",
+            "net.imput.helium"
+        ]
+        let isBrowser = targetApp?.bundleIdentifier.map { browserBundleIDs.contains($0) } ?? false
+        debugLog("   targetApp: \(targetApp?.bundleIdentifier ?? "nil"), isBrowser: \(isBrowser)")
+        if clickType == .normal, let axElement = element.axElement, rolesWithReliableAXPress.contains(element.role), !isBrowser {
             debugLog("   Trying AXPress action (element has axElement, role=\(element.role))")
             let result = AXUIElementPerformAction(axElement, kAXPressAction as CFString)
             debugLog("   AXPress result code: \(result.rawValue)")

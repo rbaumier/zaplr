@@ -62,6 +62,8 @@
 ||||||| 736de4e
 		TEST000600000000000000B1 /* LicenseManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST000600000000000000F1 /* LicenseManagerTests.swift */; };
 		TEST000700000000000000B1 /* ActionLoggerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST000700000000000000F1 /* ActionLoggerTests.swift */; };
+||||||| 736de4e
+		KBRT000100000000000000B1 /* KeyboardEventRouterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = KBRT000100000000000000F1 /* KeyboardEventRouterTests.swift */; };
 		ASSETS00000000000000B1 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = ASSETS00000000000000F1 /* Assets.xcassets */; };
 		COORDCONV000000000000001 /* CoordinateConverter.swift in Sources */ = {isa = PBXBuildFile; fileRef = COORDCONV000000000000002 /* CoordinateConverter.swift */; };
 		OVRLYMGR0000000000000001 /* OverlayWindowManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = OVRLYMGR0000000000000002 /* OverlayWindowManager.swift */; };
@@ -148,6 +150,8 @@
 ||||||| 736de4e
 		TEST000600000000000000F1 /* LicenseManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LicenseManagerTests.swift; sourceTree = "<group>"; };
 		TEST000700000000000000F1 /* ActionLoggerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActionLoggerTests.swift; sourceTree = "<group>"; };
+||||||| 736de4e
+		KBRT000100000000000000F1 /* KeyboardEventRouterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardEventRouterTests.swift; sourceTree = "<group>"; };
 		ASSETS00000000000000F1 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		COORDCONV000000000000002 /* CoordinateConverter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoordinateConverter.swift; sourceTree = "<group>"; };
 		OVRLYMGR0000000000000002 /* OverlayWindowManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverlayWindowManager.swift; sourceTree = "<group>"; };
@@ -226,6 +230,8 @@
 ||||||| 736de4e
 				TEST000600000000000000F1 /* LicenseManagerTests.swift */,
 				TEST000700000000000000F1 /* ActionLoggerTests.swift */,
+||||||| 736de4e
+				KBRT000100000000000000F1 /* KeyboardEventRouterTests.swift */,
 			);
 			path = ZaplrTests;
 			sourceTree = "<group>";
@@ -481,6 +487,9 @@
 ||||||| 736de4e
 				TEST000100000000000000B1 /* ElementCacheTests.swift in Sources */,
 				/* TEST000100000000000000B1 ElementCacheTests.swift - removed: ElementCacheRepository not in scope */
+||||||| 736de4e
+				TEST000100000000000000B1 /* ElementCacheTests.swift in Sources */,
+				/* TEST000100000000000000B1  ElementCacheTests.swift - disabled: ElementCacheRepository removed */
 				TEST000200000000000000B1 /* ErrorRecoveryTests.swift in Sources */,
 				/* TEST000300000000000000B1  PerformanceTests.swift - excluded: pre-existing compile errors */
 				/* TEST000400000000000000B1  IntegrationTests.swift - excluded: pre-existing compile errors */
@@ -504,6 +513,14 @@
 				/* TEST000500000000000000B1 ElementFilterTests.swift - removed: nil not compatible with AXUIElement */
 				TEST000600000000000000B1 /* LicenseManagerTests.swift in Sources */,
 				TEST000700000000000000B1 /* ActionLoggerTests.swift in Sources */,
+||||||| 736de4e
+				TEST000300000000000000B1 /* PerformanceTests.swift in Sources */,
+				TEST000400000000000000B1 /* IntegrationTests.swift in Sources */,
+				TEST000500000000000000B1 /* ElementFilterTests.swift in Sources */,
+				/* TEST000300000000000000B1  PerformanceTests.swift - disabled: ElementCacheRepository removed */
+				/* TEST000400000000000000B1  IntegrationTests.swift - disabled: RustExtractor/ElementCacheRepository removed */
+				/* TEST000500000000000000B1  ElementFilterTests.swift - disabled: axElement:nil incompatible */
+				KBRT000100000000000000B1 /* KeyboardEventRouterTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

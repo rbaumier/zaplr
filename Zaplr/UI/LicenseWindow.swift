@@ -62,28 +62,18 @@ struct LicenseWindow: View {
     }
 
     private func validateLicense() {
-        let trimmedKey = licenseKey.trimmingCharacters(in: .whitespaces)
-
-        // Validate format first
-        guard LicenseManager.shared.validateLicenseKeyFormat(trimmedKey) else {
-            statusMessage = "Invalid license key format"
-            showSuccess = false
-            return
-        }
-
         isValidating = true
         statusMessage = "Validating..."
         showSuccess = false
 
         Task {
-            let status = await LicenseManager.shared.validateLicenseWithPolar(trimmedKey)
+            let result = await LicenseManager.shared.activateLicense(key: licenseKey)
 
             await MainActor.run {
                 isValidating = false
 
-                switch status {
-                case .valid, .validOffline:
-                    LicenseManager.shared.saveLicenseKey(trimmedKey)
+                switch result {
+                case .success:
                     statusMessage = "License activated successfully!"
                     showSuccess = true
 
@@ -92,12 +82,12 @@ struct LicenseWindow: View {
                         dismiss()
                     }
 
-                case .invalid(let message):
-                    statusMessage = message
+                case .invalidFormat:
+                    statusMessage = "Invalid license key format"
                     showSuccess = false
 
-                default:
-                    statusMessage = "Validation failed"
+                case .failed(let message):
+                    statusMessage = message
                     showSuccess = false
                 }
             }

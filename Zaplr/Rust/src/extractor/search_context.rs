@@ -397,4 +397,140 @@ mod tests {
         assert!(!results.is_empty(), "Should find match");
         assert_eq!(results[0].0, 0, "Full name should match via alias");
     }
+
+    // --- Edge case tests ---
+
+    #[test]
+    fn test_parse_query_multiple_spaces() {
+        let ctx = SearchContext::new();
+        let segments = ctx.parse_query("hello  world");
+        // split(' ') produces an empty string between consecutive spaces
+        assert_eq!(segments.len(), 3);
+        assert_eq!(segments[0], "hello");
+        assert_eq!(segments[1], "");
+        assert_eq!(segments[2], "world");
+    }
+
+    #[test]
+    fn test_parse_query_leading_trailing_spaces() {
+        let ctx = SearchContext::new();
+        let segments = ctx.parse_query("  hello  ");
+        // Leading space produces ["", "", "hello", "", ""]
+        assert_eq!(segments.len(), 5);
+        assert_eq!(segments[0], "");
+        assert_eq!(segments[2], "hello");
+        assert_eq!(segments[4], "");
+    }
+
+    #[test]
+    fn test_parse_query_three_segments() {
+        let ctx = SearchContext::new();
+        let segments = ctx.parse_query("a b c");
+        assert_eq!(segments.len(), 3);
+        assert_eq!(segments[0], "a");
+        assert_eq!(segments[1], "b");
+        assert_eq!(segments[2], "c");
+    }
+
+    #[test]
+    fn test_empty_query() {
+        let ctx = SearchContext::new();
+        let segments = ctx.parse_query("");
+        // split(' ') on empty string returns [""]
+        assert_eq!(segments.len(), 1);
+        assert_eq!(segments[0], "");
+    }
+
+    #[test]
+    fn test_search_contextual_empty_candidates() {
+        let ctx = SearchContext::new();
+        let candidates: Vec<&str> = vec![];
+        let rects: Vec<Rect> = vec![];
+        // parent_focused_index=0 >= candidates.len()=0 → early return
+        let results = ctx.search_contextual("parent child", &candidates, &rects, 0);
+        assert!(results.is_empty(), "Empty candidates should yield no results");
+    }
+
+    #[test]
+    fn test_search_contextual_out_of_bounds_parent() {
+        let ctx = SearchContext::new();
+        let candidates = vec!["foo", "bar"];
+        let rects = vec![
+            Rect { x: 0.0, y: 0.0, width: 50.0, height: 20.0 },
+            Rect { x: 0.0, y: 30.0, width: 50.0, height: 20.0 },
+        ];
+        // parent_focused_index=5 > len=2 → should return empty
+        let results = ctx.search_contextual("foo bar", &candidates, &rects, 5);
+        assert!(results.is_empty(), "Out-of-bounds parent index should yield no results");
+    }
+
+    #[test]
+    fn test_child_at_same_y_as_parent() {
+        let ctx = SearchContext::new();
+        let candidates = vec!["parent item", "child item"];
+        let rects = vec![
+            Rect { x: 0.0, y: 100.0, width: 100.0, height: 20.0 },
+            Rect { x: 120.0, y: 100.0, width: 100.0, height: 20.0 },
+        ];
+        // y_distance = 0 which is <= 60, so child should be included
+        let results = ctx.search_contextual("parent child", &candidates, &rects, 0);
+        assert_eq!(results.len(), 1);
+        assert_eq!(results[0].0, 1, "Child at same Y as parent should be included");
+    }
+
+    #[test]
+    fn test_all_children_beyond_y_range() {
+        let ctx = SearchContext::new();
+        let candidates = vec!["parent label", "far child"];
+        let rects = vec![
+            Rect { x: 0.0, y: 0.0, width: 100.0, height: 20.0 },
+            Rect { x: 0.0, y: 200.0, width: 100.0, height: 20.0 }, // 200px away > 60px
+        ];
+        let results = ctx.search_contextual("parent child", &candidates, &rects, 0);
+        assert!(results.is_empty(), "All children beyond 60px Y-range should be filtered out");
+    }
+
+    #[test]
+    fn test_candidates_with_identical_text() {
+        let ctx = SearchContext::new();
+        let candidates = vec!["Submit", "Submit", "Submit"];
+        let rects = vec![
+            Rect { x: 0.0, y: 0.0, width: 80.0, height: 30.0 },   // parent
+            Rect { x: 0.0, y: 40.0, width: 80.0, height: 30.0 },   // within range
+            Rect { x: 0.0, y: 200.0, width: 80.0, height: 30.0 },  // beyond range
+        ];
+        let results = ctx.search_contextual("Submit Submit", &candidates, &rects, 0);
+        // idx 1 is within 60px, idx 2 is not. idx 0 itself may or may not match depending on fuzzy.
+        // idx 0 has y_distance=0 (same as parent), so it could match too.
+        assert!(!results.is_empty(), "Should find at least one match among identical texts");
+        // Verify no result has idx 2 (beyond range)
+        for (idx, _) in &results {
+            assert_ne!(*idx, 2, "Index 2 (200px away) should be filtered out");
+        }
+    }
+
+    #[test]
+    fn test_alias_empty_array() {
+        let ctx = SearchContext::new();
+        let candidates = vec!["Username"];
+        let aliases: Vec<Vec<&str>> = vec![vec![]]; // empty alias array
+        let results = ctx.fuzzy_match_with_aliases("user", &candidates, &aliases);
+        // Should still match via main candidate text
+        assert!(!results.is_empty(), "Should match via candidate text even with empty aliases");
+        assert_eq!(results[0].0, 0);
+    }
+
+    #[test]
+    fn test_alias_matching() {
+        let ctx = SearchContext::new();
+        let candidates = vec!["Input field", "Other field"];
+        let aliases: Vec<Vec<&str>> = vec![
+            vec!["Enter your email"],  // alias for "Input field"
+            vec!["Type name here"],    // alias for "Other field"
+        ];
+        // "email" should match idx 0 via alias, not via title
+        let results = ctx.fuzzy_match_with_aliases("email", &candidates, &aliases);
+        assert!(!results.is_empty(), "Should find match via alias");
+        assert_eq!(results[0].0, 0, "Input field should match via 'Enter your email' alias");
+    }
 }

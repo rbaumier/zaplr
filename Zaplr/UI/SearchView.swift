@@ -172,7 +172,7 @@ struct ResultRow: View {
         return Text(attributedString)
     }
 
-    private func iconForRole(_ role: String) -> String {
+    func iconForRole(_ role: String) -> String {
         switch role {
         case "AXButton": return "rectangle.fill"
         case "AXLink": return "link"

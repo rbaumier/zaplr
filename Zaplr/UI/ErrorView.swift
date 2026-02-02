@@ -42,7 +42,7 @@ struct ErrorView: View {
         .shadow(radius: 20)
     }
 
-    private var errorIcon: String {
+    var errorIcon: String {
         switch error {
         case .permissionDenied:
             return "lock.shield"
@@ -65,7 +65,7 @@ struct ErrorView: View {
         }
     }
 
-    private var errorTitle: String {
+    var errorTitle: String {
         switch error {
         case .permissionDenied:
             return "Accessibility Permission Required"
@@ -92,7 +92,7 @@ struct ErrorView: View {
         }
     }
 
-    private var errorMessage: String {
+    var errorMessage: String {
         // Use the localized description from the error itself
         return error.localizedDescription
     }

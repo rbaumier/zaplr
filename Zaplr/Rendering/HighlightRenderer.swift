@@ -241,12 +241,12 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
     // MARK: - Validation Helpers
 
     /// Validates CGFloat values are finite and non-zero
-    private func isValidSize(_ value: CGFloat) -> Bool {
+    func isValidSize(_ value: CGFloat) -> Bool {
         return value.isFinite && value > 0
     }
 
     /// Validates point coordinates are finite
-    private func isValidPosition(_ point: CGPoint) -> Bool {
+    func isValidPosition(_ point: CGPoint) -> Bool {
         return point.x.isFinite && point.y.isFinite
     }
 

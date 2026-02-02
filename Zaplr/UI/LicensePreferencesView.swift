@@ -160,7 +160,7 @@ struct LicensePreferencesView: View {
         currentStatus = await LicenseManager.shared.checkLicenseStatus()
     }
 
-    private func maskLicenseKey(_ key: String) -> String {
+    func maskLicenseKey(_ key: String) -> String {
         let parts = key.split(separator: "-")
         guard parts.count == 5, parts[0].hasPrefix("Zaplr_") else { return key }
         let prefix = String(parts[0])

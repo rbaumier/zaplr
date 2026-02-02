@@ -59,7 +59,7 @@ class HighlightCoordinator {
 
     /// Determine if an element needs a label
     /// Labels are only shown for icons and elements without visible text
-    private func shouldShowLabel(for element: UIElement) -> Bool {
+    func shouldShowLabel(for element: UIElement) -> Bool {
         // Never show label for static text (text is already visible)
         if element.isStaticText {
             return false
@@ -83,7 +83,7 @@ class HighlightCoordinator {
     }
 
     /// Create highlights from results
-    private func createHighlights(results: [SearchResult], selectedIndex: Int) -> [HighlightRenderer.Highlight] {
+    func createHighlights(results: [SearchResult], selectedIndex: Int) -> [HighlightRenderer.Highlight] {
         var highlights: [HighlightRenderer.Highlight] = []
         var shortcutCount = 0
 

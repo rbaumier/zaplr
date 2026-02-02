@@ -13,8 +13,7 @@ class EventLogger {
 
     private init() {
         // Enable logging when Zaplr_TEST_MODE=1 environment variable is set
-        // TEMPORARY: Always enabled for testing - remove this line for production
-        self.isEnabled = true  // ProcessInfo.processInfo.environment["Zaplr_TEST_MODE"] == "1"
+        self.isEnabled = ProcessInfo.processInfo.environment["Zaplr_TEST_MODE"] == "1"
         self.sessionId = UUID().uuidString
 
         if isEnabled {

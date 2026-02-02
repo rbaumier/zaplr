@@ -138,6 +138,12 @@ class ElementPropertyExtractor {
 
         let subrole = getAttribute(element: axElement, attribute: kAXSubroleAttribute) as? String
 
+        // SECURITY: Skip password/secure text fields - never expose their values
+        if subrole == "AXSecureTextField" {
+            debugLog("   🔒 FILTERED: Secure text field (password)")
+            return nil
+        }
+
         // FILTER: Skip window control buttons
         let windowControlSubroles = ["AXCloseButton", "AXMinimizeButton", "AXZoomButton", "AXFullScreenButton"]
         if let subrole = subrole, windowControlSubroles.contains(subrole) {
@@ -191,7 +197,9 @@ class ElementPropertyExtractor {
             }
 
             // Add current value as search alias (allows searching by typed text)
-            if let valueStr = getAttribute(element: axElement, attribute: kAXValueAttribute) as? String, !valueStr.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            // SECURITY: Never read values from secure text fields
+            if subrole != "AXSecureTextField",
+               let valueStr = getAttribute(element: axElement, attribute: kAXValueAttribute) as? String, !valueStr.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 let value = valueStr.trimmingCharacters(in: .whitespacesAndNewlines)
                 searchAliases.append(value)
                 debugLog("✅ Input field: added value '\(value)' as search alias")

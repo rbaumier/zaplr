@@ -363,7 +363,7 @@ class HotkeyManager {
                     }
 
                     // Pass through all other events
-                    return Unmanaged.passRetained(event)
+                    return Unmanaged.passUnretained(event)
                 }
             },
             // SAFETY: passUnretained is safe - HotkeyManager outlives this tap (owned by AppDelegate)

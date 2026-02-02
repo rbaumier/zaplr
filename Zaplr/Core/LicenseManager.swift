@@ -1,4 +1,5 @@
 import Foundation
+import Security
 
 enum LicenseStatus {
     private static let dateFormatter: DateFormatter = {
@@ -38,9 +39,21 @@ enum LicenseStatus {
     }
 }
 
+enum LicenseActivationResult {
+    case success
+    case invalidFormat
+    case failed(String)
+}
+
 class LicenseManager {
     static let shared = LicenseManager()
-    private init() {}
+
+    private static let keychainService = "app.zaplr.license"
+    private static let keychainAccount = "license-key"
+
+    private init() {
+        migrateFromUserDefaults()
+    }
 
     private var appSupportDir: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -84,20 +97,20 @@ class LicenseManager {
 }
 
 extension LicenseManager {
-    enum Keys {
+    private enum Keys {
         static let licenseKey = "license_key"
     }
 
     func saveLicenseKey(_ key: String) {
-        UserDefaults.standard.set(key, forKey: Keys.licenseKey)
+        _ = saveLicenseKeyToKeychain(key)
     }
 
     func getLicenseKey() -> String? {
-        return UserDefaults.standard.string(forKey: Keys.licenseKey)
+        return loadLicenseKeyFromKeychain()
     }
 
     func clearLicenseKey() {
-        UserDefaults.standard.removeObject(forKey: Keys.licenseKey)
+        deleteLicenseKeyFromKeychain()
     }
 
     func validateLicenseKeyFormat(_ key: String) -> Bool {
@@ -108,6 +121,62 @@ extension LicenseManager {
         }
         let range = NSRange(key.startIndex..., in: key)
         return regex.firstMatch(in: key, range: range) != nil
+    }
+
+    // MARK: - Keychain helpers
+
+    private func saveLicenseKeyToKeychain(_ key: String) -> Bool {
+        let data = Data(key.utf8)
+
+        // Delete existing item first
+        let deleteQuery: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: Self.keychainService,
+            kSecAttrAccount as String: Self.keychainAccount
+        ]
+        SecItemDelete(deleteQuery as CFDictionary)
+
+        // Add new item
+        let addQuery: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: Self.keychainService,
+            kSecAttrAccount as String: Self.keychainAccount,
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock
+        ]
+        let status = SecItemAdd(addQuery as CFDictionary, nil)
+        return status == errSecSuccess
+    }
+
+    private func loadLicenseKeyFromKeychain() -> String? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: Self.keychainService,
+            kSecAttrAccount as String: Self.keychainAccount,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]
+        var result: AnyObject?
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        guard status == errSecSuccess, let data = result as? Data else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    private func deleteLicenseKeyFromKeychain() {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: Self.keychainService,
+            kSecAttrAccount as String: Self.keychainAccount
+        ]
+        SecItemDelete(query as CFDictionary)
+    }
+
+    // MARK: - Migration
+
+    private func migrateFromUserDefaults() {
+        guard let legacyKey = UserDefaults.standard.string(forKey: Keys.licenseKey) else { return }
+        _ = saveLicenseKeyToKeychain(legacyKey)
+        UserDefaults.standard.removeObject(forKey: Keys.licenseKey)
     }
 }
 
@@ -178,6 +247,28 @@ extension LicenseManager {
                 return .validOffline(lastValidated: lastValidation)
             }
             return .invalid(message: "No internet connection")
+        }
+    }
+}
+
+extension LicenseManager {
+    func activateLicense(key: String) async -> LicenseActivationResult {
+        let trimmedKey = key.trimmingCharacters(in: .whitespaces)
+
+        guard validateLicenseKeyFormat(trimmedKey) else {
+            return .invalidFormat
+        }
+
+        let status = await validateLicenseWithPolar(trimmedKey)
+
+        switch status {
+        case .valid, .validOffline:
+            saveLicenseKey(trimmedKey)
+            return .success
+        case .invalid(let message):
+            return .failed(message)
+        default:
+            return .failed("Validation failed")
         }
     }
 }

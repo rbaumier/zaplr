@@ -67,6 +67,8 @@
 		KBRT000100000000000000B1 /* KeyboardEventRouterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = KBRT000100000000000000F1 /* KeyboardEventRouterTests.swift */; };
 ||||||| 736de4e
 		TEST000600000000000000B1 /* HighlightCoordinatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST000600000000000000F1 /* HighlightCoordinatorTests.swift */; };
+||||||| 736de4e
+		TEST000600000000000000B1 /* ClickHandlerGeometryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST000600000000000000F1 /* ClickHandlerGeometryTests.swift */; };
 		ASSETS00000000000000B1 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = ASSETS00000000000000F1 /* Assets.xcassets */; };
 		COORDCONV000000000000001 /* CoordinateConverter.swift in Sources */ = {isa = PBXBuildFile; fileRef = COORDCONV000000000000002 /* CoordinateConverter.swift */; };
 		OVRLYMGR0000000000000001 /* OverlayWindowManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = OVRLYMGR0000000000000002 /* OverlayWindowManager.swift */; };
@@ -159,6 +161,8 @@
 		TEST000600000000000000F1 /* HighlightCoordinatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HighlightCoordinatorTests.swift; sourceTree = "<group>"; };
 ||||||| 736de4e
 		TEST000600000000000000F1 /* ExtractionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExtractionTests.swift; sourceTree = "<group>"; };
+||||||| 736de4e
+		TEST000600000000000000F1 /* ClickHandlerGeometryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClickHandlerGeometryTests.swift; sourceTree = "<group>"; };
 		ASSETS00000000000000F1 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		COORDCONV000000000000002 /* CoordinateConverter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoordinateConverter.swift; sourceTree = "<group>"; };
 		OVRLYMGR0000000000000002 /* OverlayWindowManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverlayWindowManager.swift; sourceTree = "<group>"; };
@@ -243,6 +247,8 @@
 				TEST000600000000000000F1 /* HighlightCoordinatorTests.swift */,
 ||||||| 736de4e
 				TEST000600000000000000F1 /* ExtractionTests.swift */,
+||||||| 736de4e
+				TEST000600000000000000F1 /* ClickHandlerGeometryTests.swift */,
 			);
 			path = ZaplrTests;
 			sourceTree = "<group>";
@@ -541,6 +547,8 @@
 				TEST000600000000000000B1 /* HighlightCoordinatorTests.swift in Sources */,
 ||||||| 736de4e
 				TEST000600000000000000B1 /* ExtractionTests.swift in Sources */,
+||||||| 736de4e
+				TEST000600000000000000B1 /* ClickHandlerGeometryTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

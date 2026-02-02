@@ -340,3 +340,326 @@ pub fn spatial_navigation_bridge(
         None => -1,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::state::StateDiff;
+
+    // ========================================================================
+    // reconstruct_rects
+    // ========================================================================
+
+    #[test]
+    fn reconstruct_rects_valid() {
+        let x = vec![0.0, 100.0];
+        let y = vec![10.0, 20.0];
+        let w = vec![50.0, 60.0];
+        let h = vec![30.0, 40.0];
+
+        let rects = reconstruct_rects(&x, &y, &w, &h).unwrap();
+        assert_eq!(rects.len(), 2);
+        assert_eq!(rects[0].x, 0.0);
+        assert_eq!(rects[0].y, 10.0);
+        assert_eq!(rects[0].width, 50.0);
+        assert_eq!(rects[0].height, 30.0);
+        assert_eq!(rects[1].x, 100.0);
+        assert_eq!(rects[1].width, 60.0);
+    }
+
+    #[test]
+    fn reconstruct_rects_empty() {
+        let rects = reconstruct_rects(&[], &[], &[], &[]).unwrap();
+        assert!(rects.is_empty());
+    }
+
+    #[test]
+    fn reconstruct_rects_mismatched_y() {
+        assert!(reconstruct_rects(&[1.0], &[], &[1.0], &[1.0]).is_none());
+    }
+
+    #[test]
+    fn reconstruct_rects_mismatched_w() {
+        assert!(reconstruct_rects(&[1.0], &[1.0], &[], &[1.0]).is_none());
+    }
+
+    #[test]
+    fn reconstruct_rects_mismatched_h() {
+        assert!(reconstruct_rects(&[1.0], &[1.0], &[1.0], &[]).is_none());
+    }
+
+    // ========================================================================
+    // reconstruct_elements
+    // ========================================================================
+
+    #[test]
+    fn reconstruct_elements_valid() {
+        let x = vec![0.0];
+        let y = vec![10.0];
+        let w = vec![50.0];
+        let h = vec![30.0];
+        let titles = vec!["File".to_string()];
+        let labels = vec!["File ⌘1".to_string()];
+
+        let elems = reconstruct_elements(&x, &y, &w, &h, &titles, &labels).unwrap();
+        assert_eq!(elems.len(), 1);
+        assert_eq!(elems[0].x, 0.0);
+        assert_eq!(elems[0].title, "File");
+        assert_eq!(elems[0].label, "File ⌘1");
+    }
+
+    #[test]
+    fn reconstruct_elements_empty() {
+        let elems = reconstruct_elements(&[], &[], &[], &[], &[], &[]).unwrap();
+        assert!(elems.is_empty());
+    }
+
+    #[test]
+    fn reconstruct_elements_mismatched_titles() {
+        let x = vec![0.0];
+        let y = vec![0.0];
+        let w = vec![0.0];
+        let h = vec![0.0];
+        let titles: Vec<String> = vec![];
+        let labels = vec!["L".to_string()];
+        assert!(reconstruct_elements(&x, &y, &w, &h, &titles, &labels).is_none());
+    }
+
+    #[test]
+    fn reconstruct_elements_mismatched_labels() {
+        let x = vec![0.0];
+        let y = vec![0.0];
+        let w = vec![0.0];
+        let h = vec![0.0];
+        let titles = vec!["T".to_string()];
+        let labels: Vec<String> = vec![];
+        assert!(reconstruct_elements(&x, &y, &w, &h, &titles, &labels).is_none());
+    }
+
+    #[test]
+    fn reconstruct_elements_mismatched_coords() {
+        let x = vec![0.0, 1.0];
+        let y = vec![0.0];
+        let w = vec![0.0];
+        let h = vec![0.0];
+        let titles = vec!["T".to_string()];
+        let labels = vec!["L".to_string()];
+        assert!(reconstruct_elements(&x, &y, &w, &h, &titles, &labels).is_none());
+    }
+
+    // ========================================================================
+    // spatial_navigation_bridge
+    // ========================================================================
+
+    #[test]
+    fn spatial_nav_direction_up() {
+        // Two rects stacked vertically, start at bottom (index 1), go up
+        let x = vec![0.0, 0.0];
+        let y = vec![0.0, 100.0];
+        let w = vec![50.0, 50.0];
+        let h = vec![50.0, 50.0];
+
+        let result = spatial_navigation_bridge(x, y, w, h, 1, 0); // direction 0 = Up
+        assert_eq!(result, 0);
+    }
+
+    #[test]
+    fn spatial_nav_direction_down() {
+        let x = vec![0.0, 0.0];
+        let y = vec![0.0, 100.0];
+        let w = vec![50.0, 50.0];
+        let h = vec![50.0, 50.0];
+
+        let result = spatial_navigation_bridge(x, y, w, h, 0, 1); // direction 1 = Down
+        assert_eq!(result, 1);
+    }
+
+    #[test]
+    fn spatial_nav_direction_left() {
+        let x = vec![0.0, 100.0];
+        let y = vec![0.0, 0.0];
+        let w = vec![50.0, 50.0];
+        let h = vec![50.0, 50.0];
+
+        let result = spatial_navigation_bridge(x, y, w, h, 1, 2); // direction 2 = Left
+        assert_eq!(result, 0);
+    }
+
+    #[test]
+    fn spatial_nav_direction_right() {
+        let x = vec![0.0, 100.0];
+        let y = vec![0.0, 0.0];
+        let w = vec![50.0, 50.0];
+        let h = vec![50.0, 50.0];
+
+        let result = spatial_navigation_bridge(x, y, w, h, 0, 3); // direction 3 = Right
+        assert_eq!(result, 1);
+    }
+
+    #[test]
+    fn spatial_nav_invalid_direction() {
+        let x = vec![0.0];
+        let y = vec![0.0];
+        let w = vec![50.0];
+        let h = vec![50.0];
+
+        assert_eq!(spatial_navigation_bridge(x, y, w, h, 0, 4), -1);
+    }
+
+    #[test]
+    fn spatial_nav_empty_rects() {
+        assert_eq!(spatial_navigation_bridge(vec![], vec![], vec![], vec![], -1, 0), -1);
+    }
+
+    #[test]
+    fn spatial_nav_mismatched_arrays() {
+        let x = vec![0.0, 1.0];
+        let y = vec![0.0];
+        let w = vec![50.0];
+        let h = vec![50.0];
+
+        assert_eq!(spatial_navigation_bridge(x, y, w, h, 0, 0), -1);
+    }
+
+    #[test]
+    fn spatial_nav_no_current_index() {
+        // current_index = -1 means None
+        let x = vec![0.0, 100.0];
+        let y = vec![0.0, 0.0];
+        let w = vec![50.0, 50.0];
+        let h = vec![50.0, 50.0];
+
+        let result = spatial_navigation_bridge(x, y, w, h, -1, 3); // Right, no current
+        // With no current index, spatial nav picks the first element in that direction
+        assert!(result >= 0);
+    }
+
+    // ========================================================================
+    // convert_diff_to_bridge
+    // ========================================================================
+
+    #[test]
+    fn convert_diff_full_render() {
+        let bridge = convert_diff_to_bridge(StateDiff::FullRender);
+        assert_eq!(bridge.tag, 0);
+        assert_eq!(bridge.old_index, 0);
+        assert_eq!(bridge.new_index, 0);
+    }
+
+    #[test]
+    fn convert_diff_update_selection() {
+        let bridge = convert_diff_to_bridge(StateDiff::UpdateSelection {
+            old_index: 2,
+            new_index: 5,
+        });
+        assert_eq!(bridge.tag, 1);
+        assert_eq!(bridge.old_index, 2);
+        assert_eq!(bridge.new_index, 5);
+    }
+
+    #[test]
+    fn convert_diff_hide() {
+        let bridge = convert_diff_to_bridge(StateDiff::Hide);
+        assert_eq!(bridge.tag, 2);
+        assert_eq!(bridge.old_index, 0);
+        assert_eq!(bridge.new_index, 0);
+    }
+
+    // ========================================================================
+    // ZaplrState wrapper
+    // ========================================================================
+
+    #[test]
+    fn zaplr_state_new_defaults() {
+        let state = ZaplrState::new();
+        assert_eq!(state.selected_index(), 0);
+        assert_eq!(state.shortcut_start_index(), 0);
+        assert!(!state.is_showing());
+    }
+
+    #[test]
+    fn zaplr_state_dispatch_show() {
+        let mut state = ZaplrState::new();
+
+        let diff = state.dispatch_show_bridge(
+            vec![0.0, 100.0],
+            vec![0.0, 0.0],
+            vec![50.0, 50.0],
+            vec![30.0, 30.0],
+            vec!["File".to_string(), "Edit".to_string()],
+            vec!["File ⌘1".to_string(), "Edit ⌘2".to_string()],
+            1,
+            0,
+        );
+
+        assert_eq!(diff.tag, 0); // FullRender
+        assert!(state.is_showing());
+        assert_eq!(state.selected_index(), 1);
+        assert_eq!(state.shortcut_start_index(), 0);
+    }
+
+    #[test]
+    fn zaplr_state_dispatch_show_mismatched_arrays() {
+        let mut state = ZaplrState::new();
+
+        let diff = state.dispatch_show_bridge(
+            vec![0.0, 100.0], // 2 elements
+            vec![0.0],        // 1 element — mismatch
+            vec![50.0],
+            vec![30.0],
+            vec!["A".to_string()],
+            vec!["A".to_string()],
+            0,
+            0,
+        );
+
+        // Should return Hide (tag=2) on error
+        assert_eq!(diff.tag, 2);
+        assert!(!state.is_showing());
+    }
+
+    #[test]
+    fn zaplr_state_dispatch_select_index() {
+        let mut state = ZaplrState::new();
+
+        // First show
+        state.dispatch_show_bridge(
+            vec![0.0, 100.0],
+            vec![0.0, 0.0],
+            vec![50.0, 50.0],
+            vec![30.0, 30.0],
+            vec!["A".to_string(), "B".to_string()],
+            vec!["A".to_string(), "B".to_string()],
+            0,
+            0,
+        );
+
+        let diff = state.dispatch_select_index_bridge(1);
+        assert_eq!(diff.tag, 1); // UpdateSelection
+        assert_eq!(diff.old_index, 0);
+        assert_eq!(diff.new_index, 1);
+        assert_eq!(state.selected_index(), 1);
+    }
+
+    #[test]
+    fn zaplr_state_dispatch_hide() {
+        let mut state = ZaplrState::new();
+
+        // Show first
+        state.dispatch_show_bridge(
+            vec![0.0],
+            vec![0.0],
+            vec![50.0],
+            vec![30.0],
+            vec!["A".to_string()],
+            vec!["A".to_string()],
+            0,
+            0,
+        );
+        assert!(state.is_showing());
+
+        let diff = state.dispatch_hide_bridge();
+        assert_eq!(diff.tag, 2); // Hide
+        assert!(!state.is_showing());
+    }
+}

@@ -65,7 +65,7 @@ struct ShortcutsPreferencesView: View {
             }
             .padding()
             .background(Color.gray.opacity(0.05))
-            .cornerRadius(8)
+            .clipShape(.rect(cornerRadius: 8))
 
             Spacer()
         }

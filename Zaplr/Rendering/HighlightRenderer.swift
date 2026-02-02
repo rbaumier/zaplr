@@ -28,6 +28,11 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
     private var frameCount = 0
     private var isEnabled: Bool = false
 
+    /// Whether animations should be used (respects system Reduce Motion preference)
+    private var shouldAnimate: Bool {
+        !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    }
+
     // WARNING: Duplicates OverlayWindow.selectedIndex
     // TODO: Remove when Rust StateMachine becomes single source of truth
     private var currentSelectedIndex: Int = 0
@@ -69,16 +74,33 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
 
     struct Highlight {
         let frame: CGRect
-        var red: CGFloat
-        var green: CGFloat
-        var blue: CGFloat
-        var alpha: CGFloat  // Mutable to allow showing static text when selected
-        var lineWidth: CGFloat
+        let red: CGFloat
+        let green: CGFloat
+        let blue: CGFloat
+        let alpha: CGFloat
+        let lineWidth: CGFloat
         let connectionStart: CGPoint
         let connectionEnd: CGPoint
         let label: String?  // Keyboard shortcut label (e.g., "⌘1")
-        var fillAlpha: CGFloat  // Background fill alpha (0.0 = no fill, >0.0 = semi-transparent fill)
+        let fillAlpha: CGFloat  // Background fill alpha (0.0 = no fill, >0.0 = semi-transparent fill)
         let isStaticText: Bool  // True if element is static text
+
+        /// Create a new Highlight with updated selection style
+        func withSelectionStyle(red: CGFloat, green: CGFloat, blue: CGFloat, lineWidth: CGFloat, fillAlpha: CGFloat, alpha: CGFloat) -> Highlight {
+            Highlight(
+                frame: self.frame,
+                red: red,
+                green: green,
+                blue: blue,
+                alpha: alpha,
+                lineWidth: lineWidth,
+                connectionStart: self.connectionStart,
+                connectionEnd: self.connectionEnd,
+                label: self.label,
+                fillAlpha: fillAlpha,
+                isStaticText: self.isStaticText
+            )
+        }
     }
 
     override init() {
@@ -195,6 +217,7 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
 
         // Set accessibility identifier for testing (don't hide from AX API)
         window.setAccessibilityIdentifier("highlight_window")
+        window.setAccessibilityLabel("Element highlight")
         window.setAccessibilityValue("false")  // Initially hidden
 
         let metalView = MTKView(frame: screen.frame, device: device)
@@ -470,23 +493,26 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
             debugLog("      ⚠️  MISSING TITLE - need to log from SearchInputWindowController")
         }
 
-        // Update highlight colors for affected indices
+        // Update highlight colors for affected indices (immutable replacement)
         for index in [oldIndex, newIndex] {
             guard index < highlights.count else { continue }
 
             let isSelected = index == newIndex
             let isStaticText = highlights[index].isStaticText
             let style = HighlightRenderer.styleForSelection(isSelected: isSelected, isStaticText: isStaticText)
+            let newAlpha: CGFloat = isSelected ? 1.0 : (isStaticText ? 0.0 : 1.0)
 
-            highlights[index].red = style.red
-            highlights[index].green = style.green
-            highlights[index].blue = style.blue
-            highlights[index].lineWidth = style.lineWidth
-            highlights[index].fillAlpha = style.fillAlpha
-            // Make static text visible when selected, invisible otherwise
-            highlights[index].alpha = isSelected ? 1.0 : (isStaticText ? 0.0 : 1.0)
+            let updatedHighlight = highlights[index].withSelectionStyle(
+                red: style.red,
+                green: style.green,
+                blue: style.blue,
+                lineWidth: style.lineWidth,
+                fillAlpha: style.fillAlpha,
+                alpha: newAlpha
+            )
+            highlights[index] = updatedHighlight
 
-            debugLog("   🎨 Updated index \(index): isSelected=\(isSelected), isStaticText=\(isStaticText), alpha=\(highlights[index].alpha), lineWidth=\(highlights[index].lineWidth), rgb=(\(highlights[index].red), \(highlights[index].green), \(highlights[index].blue))")
+            debugLog("   🎨 Updated index \(index): isSelected=\(isSelected), isStaticText=\(isStaticText), alpha=\(updatedHighlight.alpha), lineWidth=\(updatedHighlight.lineWidth), rgb=(\(updatedHighlight.red), \(updatedHighlight.green), \(updatedHighlight.blue))")
 
             // Update text label background color (CALayer updates are immediate)
             if index < highlightLayers.count, let textLayer = highlightLayers[index].textLayer {

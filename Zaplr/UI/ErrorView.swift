@@ -9,14 +9,14 @@ struct ErrorView: View {
         VStack(spacing: 20) {
             Image(systemName: errorIcon)
                 .font(.system(size: 48))
-                .foregroundColor(.red)
+                .foregroundStyle(.red)
 
             Text(errorTitle)
                 .font(.headline)
 
             Text(errorMessage)
                 .font(.subheadline)
-                .foregroundColor(.secondary)
+                .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal)
 
@@ -38,7 +38,7 @@ struct ErrorView: View {
         .background(
             VisualEffectBlur(material: .hudWindow, blendingMode: .behindWindow)
         )
-        .cornerRadius(16)
+        .clipShape(.rect(cornerRadius: 16))
         .shadow(radius: 20)
     }
 

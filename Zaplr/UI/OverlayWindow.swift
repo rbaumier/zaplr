@@ -92,6 +92,11 @@ class SearchInputWindowController: NSObject, ObservableObject {
     @Published var isVisible: Bool = false            // Controls window visibility
     @Published var isLoading: Bool = false            // Shows loading indicator
 
+    /// Whether animations should be used (respects system Reduce Motion preference)
+    private var shouldAnimate: Bool {
+        !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    }
+
     // Services
     private let searchService: ElementSearchService
     private let highlightCoordinator: HighlightCoordinator
@@ -335,7 +340,7 @@ class SearchInputWindowController: NSObject, ObservableObject {
         centerWindow()
 
         // Activate app BEFORE showing window for reliable keyboard focus
-        NSApp.activate(ignoringOtherApps: true)
+        NSApp.activate()
 
         // Show window and make it key
         window?.makeKeyAndOrderFront(nil)

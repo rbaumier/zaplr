@@ -7,45 +7,30 @@ struct PreferencesWindow: View {
     var onMenuBarVisibilityChanged: ((Bool) -> Void)?
 
     var body: some View {
-        VStack(spacing: 0) {
-            // Custom tab bar
-            HStack(spacing: 8) {
-                ForEach([PreferenceSection.general, PreferenceSection.shortcuts, PreferenceSection.license, PreferenceSection.about], id: \.self) { section in
-                    VStack(spacing: 4) {
-                        Image(systemName: section.icon)
-                            .font(.system(size: 18))
-                        Text(section.rawValue)
-                            .font(.system(size: 11))
-                    }
-                    .frame(width: 80, height: 50)
-                    .background(selectedSection == section ? Color.accentColor.opacity(0.1) : Color.clear)
-                    .foregroundColor(selectedSection == section ? .accentColor : .secondary)
-                    .cornerRadius(6)
-                    .contentShape(Rectangle())
-                    .onTapGesture {
-                        selectedSection = section
-                    }
+        TabView(selection: $selectedSection) {
+            GeneralPreferencesView(onMenuBarVisibilityChanged: onMenuBarVisibilityChanged)
+                .tabItem {
+                    Label(PreferenceSection.general.rawValue, systemImage: PreferenceSection.general.icon)
                 }
-                Spacer()
-            }
-            .padding(.leading, 12)
-            .padding(.top, 8)
+                .tag(PreferenceSection.general)
 
-            Divider()
-
-            // Content
-            Group {
-                switch selectedSection {
-                case .general:
-                    GeneralPreferencesView(onMenuBarVisibilityChanged: onMenuBarVisibilityChanged)
-                case .shortcuts:
-                    ShortcutsPreferencesView(onShortcutChanged: onShortcutChanged)
-                case .license:
-                    LicensePreferencesView()
-                case .about:
-                    AboutPreferencesView()
+            ShortcutsPreferencesView(onShortcutChanged: onShortcutChanged)
+                .tabItem {
+                    Label(PreferenceSection.shortcuts.rawValue, systemImage: PreferenceSection.shortcuts.icon)
                 }
-            }
+                .tag(PreferenceSection.shortcuts)
+
+            LicensePreferencesView()
+                .tabItem {
+                    Label(PreferenceSection.license.rawValue, systemImage: PreferenceSection.license.icon)
+                }
+                .tag(PreferenceSection.license)
+
+            AboutPreferencesView()
+                .tabItem {
+                    Label(PreferenceSection.about.rawValue, systemImage: PreferenceSection.about.icon)
+                }
+                .tag(PreferenceSection.about)
         }
         .frame(width: 500, height: 400)
     }

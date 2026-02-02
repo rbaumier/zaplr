@@ -26,7 +26,7 @@ struct HotkeyRecorderView: View {
                     .frame(minWidth: 150, alignment: .leading)
                     .padding(8)
                     .background(Color.gray.opacity(0.1))
-                    .cornerRadius(6)
+                    .clipShape(.rect(cornerRadius: 6))
                     .onTapGesture {
                         if !isRecording {
                             startRecording()
@@ -37,18 +37,24 @@ struct HotkeyRecorderView: View {
                     Button(action: stopRecording) {
                         Text("⎋")
                             .font(.system(size: 14))
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                     }
                     .buttonStyle(.plain)
                     .help("Cancel (ESC)")
                 } else if keyCode != 0 {
                     Button(action: clearHotkey) {
                         Image(systemName: "xmark.circle.fill")
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                     }
                     .buttonStyle(.plain)
                     .help("Clear shortcut")
                 }
+            }
+        }
+        .onDisappear {
+            if let monitor = eventMonitor {
+                NSEvent.removeMonitor(monitor)
+                eventMonitor = nil
             }
         }
     }

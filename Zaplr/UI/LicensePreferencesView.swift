@@ -39,7 +39,7 @@ struct LicensePreferencesView: View {
             }
             .padding()
             .background(Color.gray.opacity(0.05))
-            .cornerRadius(8)
+            .clipShape(.rect(cornerRadius: 8))
 
             // License Input Section
             if shouldShowLicenseInput {
@@ -56,7 +56,7 @@ struct LicensePreferencesView: View {
 
                     if !statusMessage.isEmpty {
                         Text(statusMessage)
-                            .foregroundColor(showSuccess ? .green : .red)
+                            .foregroundStyle(showSuccess ? .green : .red)
                             .font(.caption)
                     }
 
@@ -124,33 +124,33 @@ struct LicensePreferencesView: View {
             case .valid, .validOffline:
                 HStack(spacing: 4) {
                     Image(systemName: "checkmark.circle.fill")
-                        .foregroundColor(.green)
+                        .foregroundStyle(.green)
                     Text(status.displayMessage)
-                        .foregroundColor(.green)
+                        .foregroundStyle(.green)
                 }
 
             case .trialActive(let days):
                 HStack(spacing: 4) {
                     Image(systemName: "clock.fill")
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
                     Text("Trial (\(days) day\(days == 1 ? "" : "s") remaining)")
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
                 }
 
             case .trialExpired:
                 HStack(spacing: 4) {
                     Image(systemName: "xmark.circle.fill")
-                        .foregroundColor(.red)
+                        .foregroundStyle(.red)
                     Text("Trial Expired")
-                        .foregroundColor(.red)
+                        .foregroundStyle(.red)
                 }
 
             case .invalid(let message):
                 HStack(spacing: 4) {
                     Image(systemName: "xmark.circle.fill")
-                        .foregroundColor(.red)
+                        .foregroundStyle(.red)
                     Text(message)
-                        .foregroundColor(.red)
+                        .foregroundStyle(.red)
                 }
             }
         }

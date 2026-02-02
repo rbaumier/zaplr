@@ -193,7 +193,7 @@ struct ZaplrApp: App {
         }
         .commands {
             CommandGroup(replacing: .appSettings) {
-                Button("Preferences...") {
+                Button("Settings...") {
                     appDelegate.openPreferences()
                 }
                 // CMD+comma handled by CGEventTap in HotkeyManager for system-wide interception
@@ -454,7 +454,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         window.styleMask = [.titled, .closable]
         window.center()
         window.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
+        NSApp.activate()
     }
 
     private func showLicenseWindowView() {
@@ -472,7 +472,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         window.styleMask = [.titled, .closable]
         window.center()
         window.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
+        NSApp.activate()
     }
 
     // MARK: - Preferences Window Management
@@ -495,7 +495,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 if let window = self.preferencesWindow, window.isVisible {
                     debugLog("🪟 Preferences window already exists, bringing to front")
                     window.makeKeyAndOrderFront(nil)
-                    NSApp.activate(ignoringOtherApps: true)
+                    NSApp.activate()
                     return
                 }
 
@@ -519,13 +519,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                     defer: false
                 )
                 window.center()
-                window.title = "Preferences"
+                window.title = "Settings"
                 window.contentView = NSHostingView(rootView: contentView)
                 window.isReleasedWhenClosed = false
 
                 debugLog("🪟 Window created, showing...")
                 window.makeKeyAndOrderFront(nil)
-                NSApp.activate(ignoringOtherApps: true)
+                NSApp.activate()
 
                 self.preferencesWindow = window
                 KeyboardEventManager.shared.setPreferencesOpen(true)

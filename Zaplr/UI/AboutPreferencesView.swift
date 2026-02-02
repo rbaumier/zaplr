@@ -16,7 +16,7 @@ struct AboutPreferencesView: View {
 
             VStack(spacing: 16) {
                 // App logo
-                if let logoImage = NSImage(named: "logo-zaplr") ?? NSImage(contentsOfFile: "/Users/rbaumier/www/zaplr/logo-zaplr.png") {
+                if let logoImage = NSImage(named: "logo-zaplr") ?? NSApp.applicationIconImage {
                     Image(nsImage: logoImage)
                         .resizable()
                         .aspectRatio(contentMode: .fit)
@@ -24,7 +24,7 @@ struct AboutPreferencesView: View {
                 } else {
                     Image(systemName: "app.fill")
                         .font(.system(size: 64))
-                        .foregroundColor(.accentColor)
+                        .foregroundStyle(.accentColor)
                 }
 
                 Text(appName)
@@ -33,7 +33,7 @@ struct AboutPreferencesView: View {
 
                 Text("Version \(version)")
                     .font(.body)
-                    .foregroundColor(.secondary)
+                    .foregroundStyle(.secondary)
             }
 
             Divider()
@@ -61,7 +61,7 @@ struct AboutPreferencesView: View {
                 if showCopiedMessage {
                     Text("✓ Email copied to clipboard")
                         .font(.caption)
-                        .foregroundColor(.green)
+                        .foregroundStyle(.green)
                 }
             }
 

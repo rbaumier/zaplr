@@ -16,12 +16,12 @@ struct GeneralPreferencesView: View {
 
             VStack(alignment: .leading, spacing: 16) {
                 Toggle("Start at login", isOn: $startAtLogin)
-                    .onChange(of: startAtLogin) { newValue in
+                    .onChange(of: startAtLogin) { _, newValue in
                         setLoginItemEnabled(newValue)
                     }
 
                 Toggle("Show menu bar icon", isOn: $showMenuBarIcon)
-                    .onChange(of: showMenuBarIcon) { newValue in
+                    .onChange(of: showMenuBarIcon) { _, newValue in
                         onMenuBarVisibilityChanged?(newValue)
                     }
 

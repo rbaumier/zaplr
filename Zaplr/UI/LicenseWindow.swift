@@ -23,7 +23,7 @@ struct LicenseWindow: View {
 
             if !statusMessage.isEmpty {
                 Text(statusMessage)
-                    .foregroundColor(showSuccess ? .green : .red)
+                    .foregroundStyle(showSuccess ? .green : .red)
                     .font(.caption)
             }
 

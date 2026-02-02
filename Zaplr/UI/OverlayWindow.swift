@@ -102,7 +102,7 @@ class SearchInputWindowController: NSObject, ObservableObject {
     private var lastBundleID: String?
 
     internal var shortcutStartIndex: Int {
-        return searchService.shortcutStartIndex
+        return 0
     }
 
     private var allElements: [UIElement] {
@@ -506,7 +506,7 @@ class SearchInputWindowController: NSObject, ObservableObject {
         highlightCoordinator.update(
             results: results,
             selectedIndex: initialSelectedIndex,
-            shortcutStartIndex: searchService.shortcutStartIndex,
+            shortcutStartIndex: shortcutStartIndex,
             targetScreen: NSScreen.main
         )
 
@@ -525,7 +525,12 @@ class SearchInputWindowController: NSObject, ObservableObject {
     private func computeInitialSelection() -> Int {
         guard !results.isEmpty else { return 0 }
 
-        // Always select first result
+        // Select first non-static-text element (first with visible label)
+        for (index, result) in results.enumerated() {
+            if !result.element.isStaticText {
+                return index
+            }
+        }
         return 0
     }
 
@@ -698,17 +703,18 @@ class SearchInputWindowController: NSObject, ObservableObject {
     }
 
     /// Select element directly by number (CMD+1 to CMD+5)
+    /// Maps cmd+N to the Nth element that has a visible label (skips static text)
     func selectElementByNumber(_ number: Int) {
-        // Calculate actual index: shortcutStartIndex + (number - 1)
-        // This ensures cmd+1 points to first "shortcutable" element, not first in list
-        let index = searchService.shortcutStartIndex + (number - 1)
-
-        guard index >= 0 && index < results.count else {
-            return
+        var labelCount = 0
+        for result in results {
+            if !result.element.isStaticText {
+                labelCount += 1
+                if labelCount == number {
+                    selectElement(result, keepOpen: false)
+                    return
+                }
+            }
         }
-
-        selectElement(results[index], keepOpen: false)
-
     }
 
 }

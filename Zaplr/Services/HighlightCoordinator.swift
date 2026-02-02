@@ -83,8 +83,9 @@ class HighlightCoordinator {
     }
 
     /// Create highlights from results
-    private func createHighlights(results: [SearchResult], selectedIndex: Int, shortcutStartIndex: Int) -> [HighlightRenderer.Highlight] {
+    private func createHighlights(results: [SearchResult], selectedIndex: Int) -> [HighlightRenderer.Highlight] {
         var highlights: [HighlightRenderer.Highlight] = []
+        var shortcutCount = 0
 
         for (index, result) in results.enumerated() {
             var title = result.element.title
@@ -122,16 +123,17 @@ class HighlightCoordinator {
             // Determine if element needs a label
             let needsLabel = shouldShowLabel(for: result.element)
 
-            // Keyboard shortcuts (⌘1 to ⌘5) start from shortcutStartIndex
+            // Keyboard shortcuts (⌘1 to ⌘5) only count elements with visible labels
             let label: String?
             if !needsLabel {
-                label = nil  // No label needed
-            } else if index >= shortcutStartIndex && index < shortcutStartIndex + 5 {
-                let shortcutNumber = index - shortcutStartIndex + 1
-                let shortcut = "⌘\(shortcutNumber)"
-                label = "\(truncatedTitle) \(shortcut)"
+                label = nil
             } else {
-                label = truncatedTitle
+                shortcutCount += 1
+                if shortcutCount <= 5 {
+                    label = "\(truncatedTitle) ⌘\(shortcutCount)"
+                } else {
+                    label = truncatedTitle
+                }
             }
 
             let style = HighlightRenderer.styleForSelection(isSelected: isSelected, isStaticText: result.element.isStaticText)
@@ -164,8 +166,7 @@ class HighlightCoordinator {
             debugLog("   🔴 FULL RENDER triggered!")
             let highlights = createHighlights(
                 results: currentResults,
-                selectedIndex: stateMachine.selectedIndex,
-                shortcutStartIndex: stateMachine.shortcutStartIndex
+                selectedIndex: stateMachine.selectedIndex
             )
             renderer.show(highlights: highlights, targetScreen: targetScreen)
 

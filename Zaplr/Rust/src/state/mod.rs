@@ -207,4 +207,200 @@ mod tests {
         assert_eq!(state.elements().len(), 0);
         assert_eq!(state.selected_index(), 0);
     }
+
+    #[test]
+    fn test_show_with_empty_elements() {
+        let mut state = State::new();
+        let diff = state.dispatch(Action::Show {
+            elements: vec![],
+            selected_index: 0,
+            shortcut_start_index: 0,
+        });
+
+        assert_eq!(diff, StateDiff::FullRender);
+        assert!(state.is_showing());
+        assert_eq!(state.elements().len(), 0);
+    }
+
+    #[test]
+    fn test_show_with_selected_beyond_len() {
+        let mut state = State::new();
+        let elements = vec![
+            Element { x: 0.0, y: 0.0, width: 100.0, height: 50.0, title: "A".to_string(), label: "A".to_string() },
+        ];
+
+        let diff = state.dispatch(Action::Show {
+            elements,
+            selected_index: 5,
+            shortcut_start_index: 0,
+        });
+
+        assert_eq!(diff, StateDiff::FullRender);
+        assert_eq!(state.selected_index(), 5);
+        assert!(state.is_showing());
+    }
+
+    #[test]
+    fn test_show_with_shortcut_beyond_len() {
+        let mut state = State::new();
+        let elements = vec![
+            Element { x: 0.0, y: 0.0, width: 100.0, height: 50.0, title: "A".to_string(), label: "A".to_string() },
+        ];
+
+        let diff = state.dispatch(Action::Show {
+            elements,
+            selected_index: 0,
+            shortcut_start_index: 10,
+        });
+
+        assert_eq!(diff, StateDiff::FullRender);
+        assert_eq!(state.shortcut_start_index(), 10);
+        assert!(state.is_showing());
+    }
+
+    #[test]
+    fn test_multiple_consecutive_shows() {
+        let mut state = State::new();
+
+        let elements_a = vec![
+            Element { x: 0.0, y: 0.0, width: 100.0, height: 50.0, title: "A".to_string(), label: "A".to_string() },
+        ];
+        state.dispatch(Action::Show { elements: elements_a, selected_index: 0, shortcut_start_index: 0 });
+        assert_eq!(state.elements().len(), 1);
+        assert_eq!(state.elements()[0].title, "A");
+
+        let elements_b = vec![
+            Element { x: 1.0, y: 1.0, width: 200.0, height: 100.0, title: "B".to_string(), label: "B".to_string() },
+            Element { x: 2.0, y: 2.0, width: 200.0, height: 100.0, title: "C".to_string(), label: "C".to_string() },
+        ];
+        let diff = state.dispatch(Action::Show { elements: elements_b, selected_index: 1, shortcut_start_index: 0 });
+
+        assert_eq!(diff, StateDiff::FullRender);
+        assert_eq!(state.elements().len(), 2);
+        assert_eq!(state.elements()[0].title, "B");
+        assert_eq!(state.selected_index(), 1);
+        assert!(state.is_showing());
+    }
+
+    #[test]
+    fn test_multiple_consecutive_hides() {
+        let mut state = State::new();
+        let elements = vec![
+            Element { x: 0.0, y: 0.0, width: 100.0, height: 50.0, title: "A".to_string(), label: "A".to_string() },
+        ];
+        state.dispatch(Action::Show { elements, selected_index: 0, shortcut_start_index: 0 });
+
+        let diff1 = state.dispatch(Action::Hide);
+        assert_eq!(diff1, StateDiff::Hide);
+        assert!(!state.is_showing());
+
+        let diff2 = state.dispatch(Action::Hide);
+        assert_eq!(diff2, StateDiff::Hide);
+        assert!(!state.is_showing());
+        assert_eq!(state.elements().len(), 0);
+    }
+
+    #[test]
+    fn test_select_index_when_not_showing() {
+        let mut state = State::new();
+
+        let diff = state.dispatch(Action::SelectIndex(2));
+
+        assert_eq!(diff, StateDiff::UpdateSelection { old_index: 0, new_index: 0 });
+        assert_eq!(state.selected_index(), 0);
+        assert!(!state.is_showing());
+    }
+
+    #[test]
+    fn test_select_index_at_boundary() {
+        let mut state = State::new();
+        let elements = vec![
+            Element { x: 0.0, y: 0.0, width: 100.0, height: 50.0, title: "A".to_string(), label: "A".to_string() },
+            Element { x: 0.0, y: 50.0, width: 100.0, height: 50.0, title: "B".to_string(), label: "B".to_string() },
+            Element { x: 0.0, y: 100.0, width: 100.0, height: 50.0, title: "C".to_string(), label: "C".to_string() },
+        ];
+        state.dispatch(Action::Show { elements, selected_index: 0, shortcut_start_index: 0 });
+
+        let diff = state.dispatch(Action::SelectIndex(2));
+
+        assert_eq!(diff, StateDiff::UpdateSelection { old_index: 0, new_index: 2 });
+        assert_eq!(state.selected_index(), 2);
+    }
+
+    #[test]
+    fn test_select_index_beyond_boundary() {
+        let mut state = State::new();
+        let elements = vec![
+            Element { x: 0.0, y: 0.0, width: 100.0, height: 50.0, title: "A".to_string(), label: "A".to_string() },
+            Element { x: 0.0, y: 50.0, width: 100.0, height: 50.0, title: "B".to_string(), label: "B".to_string() },
+        ];
+        state.dispatch(Action::Show { elements, selected_index: 0, shortcut_start_index: 0 });
+
+        // index 5 should be clamped to 1 (len - 1)
+        let diff = state.dispatch(Action::SelectIndex(5));
+
+        assert_eq!(diff, StateDiff::UpdateSelection { old_index: 0, new_index: 1 });
+        assert_eq!(state.selected_index(), 1);
+    }
+
+    #[test]
+    fn test_full_lifecycle() {
+        let mut state = State::new();
+
+        // Show
+        let elements = vec![
+            Element { x: 0.0, y: 0.0, width: 100.0, height: 50.0, title: "A".to_string(), label: "A".to_string() },
+            Element { x: 0.0, y: 50.0, width: 100.0, height: 50.0, title: "B".to_string(), label: "B".to_string() },
+            Element { x: 0.0, y: 100.0, width: 100.0, height: 50.0, title: "C".to_string(), label: "C".to_string() },
+        ];
+        let diff = state.dispatch(Action::Show { elements, selected_index: 0, shortcut_start_index: 0 });
+        assert_eq!(diff, StateDiff::FullRender);
+        assert!(state.is_showing());
+
+        // SelectIndex 1
+        let diff = state.dispatch(Action::SelectIndex(1));
+        assert_eq!(diff, StateDiff::UpdateSelection { old_index: 0, new_index: 1 });
+
+        // SelectIndex 2
+        let diff = state.dispatch(Action::SelectIndex(2));
+        assert_eq!(diff, StateDiff::UpdateSelection { old_index: 1, new_index: 2 });
+
+        // Hide
+        let diff = state.dispatch(Action::Hide);
+        assert_eq!(diff, StateDiff::Hide);
+        assert!(!state.is_showing());
+        assert_eq!(state.elements().len(), 0);
+
+        // Show again
+        let elements = vec![
+            Element { x: 0.0, y: 0.0, width: 50.0, height: 25.0, title: "X".to_string(), label: "X".to_string() },
+        ];
+        let diff = state.dispatch(Action::Show { elements, selected_index: 0, shortcut_start_index: 0 });
+        assert_eq!(diff, StateDiff::FullRender);
+        assert!(state.is_showing());
+        assert_eq!(state.elements().len(), 1);
+        assert_eq!(state.elements()[0].title, "X");
+        assert_eq!(state.selected_index(), 0);
+    }
+
+    #[test]
+    fn test_elements_accessor() {
+        let mut state = State::new();
+        let elements = vec![
+            Element { x: 10.0, y: 20.0, width: 300.0, height: 400.0, title: "Find".to_string(), label: "Find ⌘F".to_string() },
+            Element { x: 50.0, y: 60.0, width: 150.0, height: 200.0, title: "Replace".to_string(), label: "Replace ⌘R".to_string() },
+        ];
+        state.dispatch(Action::Show { elements, selected_index: 1, shortcut_start_index: 0 });
+
+        let elems = state.elements();
+        assert_eq!(elems.len(), 2);
+        assert_eq!(elems[0].title, "Find");
+        assert_eq!(elems[0].label, "Find ⌘F");
+        assert_eq!(elems[0].x, 10.0);
+        assert_eq!(elems[0].y, 20.0);
+        assert_eq!(elems[0].width, 300.0);
+        assert_eq!(elems[0].height, 400.0);
+        assert_eq!(elems[1].title, "Replace");
+        assert_eq!(elems[1].label, "Replace ⌘R");
+    }
 }

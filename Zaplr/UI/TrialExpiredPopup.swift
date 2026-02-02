@@ -8,7 +8,7 @@ struct TrialExpiredPopup: View {
         VStack(spacing: 24) {
             Image(systemName: "clock.badge.exclamationmark")
                 .font(.system(size: 48))
-                .foregroundColor(.orange)
+                .foregroundStyle(.orange)
 
             VStack(spacing: 8) {
                 Text("Your 15-day trial has expired")
@@ -17,7 +17,7 @@ struct TrialExpiredPopup: View {
 
                 Text("Purchase a license to continue using Zaplr")
                     .font(.body)
-                    .foregroundColor(.secondary)
+                    .foregroundStyle(.secondary)
             }
 
             VStack(spacing: 12) {

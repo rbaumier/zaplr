@@ -8,7 +8,7 @@ struct FilterModeTag: View {
         if filterMode != .all {
             Text("input")
                 .font(.system(size: 14, weight: .medium))
-                .foregroundColor(.white)
+                .foregroundStyle(.white)
                 .padding(.leading, 10)
                 .padding(.trailing, 6)
                 .padding(.vertical, 6)
@@ -51,6 +51,7 @@ struct SearchView: View {
             // Search input - at TOP now (normal order)
             HStack(spacing: 0) {
                 FilterModeTag(filterMode: filterMode)
+                    .accessibilityLabel(filterMode == .all ? "Filter: All" : "Filter: Inputs")
                     .padding(.leading, 8)
 
                 FocusableTextField(
@@ -84,6 +85,7 @@ struct SearchView: View {
                         onSearchTextChange?()
                     }
                 )
+                .accessibilityLabel("Search field")
                 .frame(width: filterMode == .all ? 258 : 200)
                 .focused($focusedField, equals: .searchInput)
             }
@@ -91,7 +93,7 @@ struct SearchView: View {
             .background(
                 VisualEffectBlur(material: .hudWindow, blendingMode: .behindWindow)
             )
-            .cornerRadius(8)
+            .clipShape(.rect(cornerRadius: 8))
             .padding(.horizontal, 20)  // Increased from 12 to 20
             .padding(.vertical, 12)
             .onAppear {
@@ -116,7 +118,7 @@ struct ResultRow: View {
         HStack {
             Image(systemName: iconForRole(result.element.role))
                 .frame(width: 20)
-                .foregroundColor(isSelected ? .white : .gray)
+                .foregroundStyle(isSelected ? .white : .gray)
 
             // Highlight matched characters
             highlightedText()
@@ -128,21 +130,21 @@ struct ResultRow: View {
             if index < 9 {
                 Text("⌘\(index + 1)")
                     .font(.system(size: 12, design: .monospaced))
-                    .foregroundColor(.gray)
+                    .foregroundStyle(.gray)
             } else if index < 35 {
                 let letters = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z"]
                 let letterIndex = index - 9
                 if letterIndex < letters.count {
                     Text("⌘\(letters[letterIndex])")
                         .font(.system(size: 12, design: .monospaced))
-                        .foregroundColor(.gray)
+                        .foregroundStyle(.gray)
                 }
             }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
         .background(isSelected ? Color.accentColor : Color.clear)
-        .cornerRadius(6)
+        .clipShape(.rect(cornerRadius: 6))
     }
 
     private func highlightedText() -> Text {

@@ -105,7 +105,7 @@ class MenuBarManager {
         menu.addItem(NSMenuItem(title: "Check for Updates...", action: #selector(checkForUpdatesClicked), keyEquivalent: ""))
 
         // Preferences
-        menu.addItem(NSMenuItem(title: "Preferences...", action: #selector(preferencesClicked), keyEquivalent: ","))
+        menu.addItem(NSMenuItem(title: "Settings...", action: #selector(preferencesClicked), keyEquivalent: ","))
 
         menu.addItem(NSMenuItem.separator())
 

@@ -49,9 +49,14 @@
 		6EAB22D8CC296561FA352341 /* ActionLogger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1557873723A8E31A758DBA49 /* ActionLogger.swift */; };
 		1239268890EE9E18398E4943 /* TestingEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC68E07645BA6227F9F4FFBE /* TestingEnvironment.swift */; };
 		F464773D53B744ABA6A71536 /* StateMachine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EB148D5D32C438EADF1E8F4 /* StateMachine.swift */; };
-		3F1768FC6DA5438E8596F256 /* libzaplr.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 16080B21727C4257935BE443 /* libzaplr.a */; };
 		GENSWIFT0000000000000001 /* SwiftBridgeCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = GENSWIFT0000000000000002 /* SwiftBridgeCore.swift */; };
 		GENSWIFT0000000000000003 /* zaplr.swift in Sources */ = {isa = PBXBuildFile; fileRef = GENSWIFT0000000000000004 /* zaplr.swift */; };
+		TEST000100000000000000B1 /* ElementCacheTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST000100000000000000F1 /* ElementCacheTests.swift */; };
+		TEST000200000000000000B1 /* ErrorRecoveryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST000200000000000000F1 /* ErrorRecoveryTests.swift */; };
+		TEST000300000000000000B1 /* PerformanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST000300000000000000F1 /* PerformanceTests.swift */; };
+		TEST000400000000000000B1 /* IntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST000400000000000000F1 /* IntegrationTests.swift */; };
+		TEST000500000000000000B1 /* ElementFilterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST000500000000000000F1 /* ElementFilterTests.swift */; };
+		ASSETS00000000000000B1 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = ASSETS00000000000000F1 /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -122,9 +127,14 @@
 		1557873723A8E31A758DBA49 /* ActionLogger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActionLogger.swift; sourceTree = "<group>"; };
 		EC68E07645BA6227F9F4FFBE /* TestingEnvironment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestingEnvironment.swift; sourceTree = "<group>"; };
 		1EB148D5D32C438EADF1E8F4 /* StateMachine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StateMachine.swift; sourceTree = "<group>"; };
-		16080B21727C4257935BE443 /* libzaplr.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; name = libzaplr.a; path = Zaplr/Frameworks/libzaplr.a; sourceTree = "<group>"; };
 		GENSWIFT0000000000000002 /* SwiftBridgeCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftBridgeCore.swift; sourceTree = "<group>"; };
 		GENSWIFT0000000000000004 /* zaplr.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = zaplr/zaplr.swift; sourceTree = "<group>"; };
+		TEST000100000000000000F1 /* ElementCacheTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ElementCacheTests.swift; sourceTree = "<group>"; };
+		TEST000200000000000000F1 /* ErrorRecoveryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ErrorRecoveryTests.swift; sourceTree = "<group>"; };
+		TEST000300000000000000F1 /* PerformanceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PerformanceTests.swift; sourceTree = "<group>"; };
+		TEST000400000000000000F1 /* IntegrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IntegrationTests.swift; sourceTree = "<group>"; };
+		TEST000500000000000000F1 /* ElementFilterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ElementFilterTests.swift; sourceTree = "<group>"; };
+		ASSETS00000000000000F1 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -134,7 +144,6 @@
 			files = (
 				SPARKLE0000000000000001 /* Sparkle in Frameworks */,
 				EEBC73E97CAF4135A1011322 /* libzaplr.dylib in Frameworks */,
-				3F1768FC6DA5438E8596F256 /* libzaplr.a in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -143,7 +152,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				EEBC73E97CAF4135A1011322 /* libzaplr.dylib in Frameworks */,
-				3F1768FC6DA5438E8596F256 /* libzaplr.a in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -154,7 +162,6 @@
 			isa = PBXGroup;
 			children = (
 				39B9A2196D8B451888CEDEEF /* libzaplr.dylib */,
-				16080B21727C4257935BE443 /* libzaplr.a */,
 				E1000007000000000000001 /* Zaplr */,
 				E1000020000000000000001 /* ZaplrTests */,
 				E1000008000000000000001 /* Products */,
@@ -173,6 +180,7 @@
 				E1999903000000000000001 /* Utils */,
 				E1000002000000000000001 /* ZaplrApp.swift */,
 				E1000003000000000000001 /* Info.plist */,
+				ASSETS00000000000000F1 /* Assets.xcassets */,
 			);
 			path = Zaplr;
 			sourceTree = "<group>";
@@ -190,6 +198,11 @@
 			isa = PBXGroup;
 			children = (
 				AF515D4F881949DF866FB539 /* OverlayDisplayTests.swift */,
+				TEST000100000000000000F1 /* ElementCacheTests.swift */,
+				TEST000200000000000000F1 /* ErrorRecoveryTests.swift */,
+				TEST000300000000000000F1 /* PerformanceTests.swift */,
+				TEST000400000000000000F1 /* IntegrationTests.swift */,
+				TEST000500000000000000F1 /* ElementFilterTests.swift */,
 			);
 			path = ZaplrTests;
 			sourceTree = "<group>";
@@ -245,8 +258,6 @@
 				4F11741D7DCB47FD911E1B00 /* SearchView.swift */,
 				588E3F097C6F46BCB72F2F47 /* OverlayWindow.swift */,
 				4C2D8F7B9A6E4F18B1C5A3E2 /* ErrorView.swift */,
-			
-				E1121B33342040F6B284CA1D /* LicenseWindow.swift */,
 				CC4704E4DED74851B7852F25 /* HotkeyRecorderView.swift */,
 				42AB56CFDDEC4D07A75D16EF /* LicensePreferencesView.swift */,
 				1E2383D448054FBF88A899D9 /* PreferencesSidebar.swift */,
@@ -296,10 +307,10 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = E100000A000000000000001 /* Build configuration list for PBXNativeTarget "Zaplr" */;
 			buildPhases = (
-				A7055E3A8ECF43749B3117AE /* Embed Libraries */,
 				E100000B000000000000001 /* Sources */,
 				E1000005000000000000001 /* Frameworks */,
 				E100000C000000000000001 /* Resources */,
+				A7055E3A8ECF43749B3117AE /* Embed Libraries */,
 			);
 			buildRules = (
 			);
@@ -377,6 +388,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				ASSETS00000000000000B1 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -440,6 +452,11 @@
 			buildActionMask = 2147483647;
 			files = (
 				D26EE4A4B1A4447D9DAA4912 /* OverlayDisplayTests.swift in Sources */,
+				TEST000100000000000000B1 /* ElementCacheTests.swift in Sources */,
+				TEST000200000000000000B1 /* ErrorRecoveryTests.swift in Sources */,
+				TEST000300000000000000B1 /* PerformanceTests.swift in Sources */,
+				TEST000400000000000000B1 /* IntegrationTests.swift in Sources */,
+				TEST000500000000000000B1 /* ElementFilterTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -595,7 +612,6 @@
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Zaplr/Info.plist;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
-				INFOPLIST_KEY_NSMainStoryboardFile = "";
 				INFOPLIST_KEY_NSPrincipalClass = NSApplication;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -629,7 +645,6 @@
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Zaplr/Info.plist;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
-				INFOPLIST_KEY_NSMainStoryboardFile = "";
 				INFOPLIST_KEY_NSPrincipalClass = NSApplication;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",

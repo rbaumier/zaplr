@@ -1,6 +1,10 @@
 import XCTest
 @testable import Zaplr
 
+// NOTE: ElementCacheRepository was removed from codebase.
+// These tests are disabled until rewritten for AccessibilityCache.
+#if false
+
 /// Unit tests for ElementCacheRepository and caching logic
 final class ElementCacheTests: XCTestCase {
 
@@ -215,3 +219,5 @@ final class ElementCacheTests: XCTestCase {
         XCTAssertNil(cacheRepository.getParentRole(elementHash: 12345))
     }
 }
+
+#endif

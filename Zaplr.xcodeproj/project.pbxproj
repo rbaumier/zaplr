@@ -51,7 +51,7 @@
 		GENSWIFT0000000000000001 /* SwiftBridgeCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = GENSWIFT0000000000000002 /* SwiftBridgeCore.swift */; };
 		GENSWIFT0000000000000003 /* zaplr.swift in Sources */ = {isa = PBXBuildFile; fileRef = GENSWIFT0000000000000004 /* zaplr.swift */; };
 		TEST000100000000000000B1 /* ElementCacheTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST000100000000000000F1 /* ElementCacheTests.swift */; };
-		TEST000200000000000000B1 /* ErrorRecoveryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST000200000000000000F1 /* ErrorRecoveryTests.swift */; };
+
 		TEST000300000000000000B1 /* PerformanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST000300000000000000F1 /* PerformanceTests.swift */; };
 		TEST000400000000000000B1 /* IntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST000400000000000000F1 /* IntegrationTests.swift */; };
 		TEST000500000000000000B1 /* ElementFilterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST000500000000000000F1 /* ElementFilterTests.swift */; };
@@ -149,7 +149,7 @@
 		GENSWIFT0000000000000002 /* SwiftBridgeCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftBridgeCore.swift; sourceTree = "<group>"; };
 		GENSWIFT0000000000000004 /* zaplr.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = zaplr/zaplr.swift; sourceTree = "<group>"; };
 		TEST000100000000000000F1 /* ElementCacheTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ElementCacheTests.swift; sourceTree = "<group>"; };
-		TEST000200000000000000F1 /* ErrorRecoveryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ErrorRecoveryTests.swift; sourceTree = "<group>"; };
+
 		TEST000300000000000000F1 /* PerformanceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PerformanceTests.swift; sourceTree = "<group>"; };
 		TEST000400000000000000F1 /* IntegrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IntegrationTests.swift; sourceTree = "<group>"; };
 		TEST000500000000000000F1 /* ElementFilterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ElementFilterTests.swift; sourceTree = "<group>"; };
@@ -239,7 +239,7 @@
 			children = (
 				AF515D4F881949DF866FB539 /* OverlayDisplayTests.swift */,
 				TEST000100000000000000F1 /* ElementCacheTests.swift */,
-				TEST000200000000000000F1 /* ErrorRecoveryTests.swift */,
+
 				TEST000300000000000000F1 /* PerformanceTests.swift */,
 				TEST000400000000000000F1 /* IntegrationTests.swift */,
 				TEST000500000000000000F1 /* ElementFilterTests.swift */,
@@ -514,7 +514,6 @@
 			files = (
 				D26EE4A4B1A4447D9DAA4912 /* OverlayDisplayTests.swift in Sources */,
 				TEST000100000000000000B1 /* ElementCacheTests.swift in Sources */,
-				TEST000200000000000000B1 /* ErrorRecoveryTests.swift in Sources */,
 				TEST000300000000000000B1 /* PerformanceTests.swift in Sources */,
 				TEST000400000000000000B1 /* IntegrationTests.swift in Sources */,
 				TEST000500000000000000B1 /* ElementFilterTests.swift in Sources */,

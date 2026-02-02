@@ -79,8 +79,8 @@ final class ElementFilterTests: XCTestCase {
         let context = FilterContext(app: nil)
         let startIndex = strategy.shortcutStartIndex(for: elements, context: context)
 
-        // Should find first element in main content area (y > 200)
-        XCTAssertEqual(startIndex, 2)
+        // Should find first element in main content area (y > finderMainContentMinY=100)
+        XCTAssertEqual(startIndex, 1)
     }
 
     // MARK: - Browser Content Strategy Tests
@@ -150,14 +150,14 @@ final class ElementFilterTests: XCTestCase {
         let elements = [
             createMockElement(role: .button, x: 100, y: 100),      // Header
             createMockElement(role: .textField, x: 400, y: 150),   // Search box
-            createMockElement(role: .link, x: 400, y: 250),        // First result (should be selected)
-            createMockElement(role: .link, x: 400, y: 350)         // Second result
+            createMockElement(role: .heading, x: 400, y: 250),     // First result heading (after filter replaces links with headings)
+            createMockElement(role: .heading, x: 400, y: 350)      // Second result heading
         ]
 
         let context = FilterContext(app: nil, url: "https://google.com/search?q=test")
         let startIndex = strategy.shortcutStartIndex(for: elements, context: context)
 
-        // Should find first search result link in main content column
+        // Should find first heading (Google results are headings after filter())
         XCTAssertEqual(startIndex, 2)
     }
 

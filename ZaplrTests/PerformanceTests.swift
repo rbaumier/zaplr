@@ -123,7 +123,7 @@ final class PerformanceTests: XCTestCase {
         let coordinator = ExtractionCoordinator(extractor: extractor, filterEngine: filterEngine)
 
         // Add multiple observers
-        let observers = (0..<10).map { _ in TestProgressObserver() }
+        let observers = (0..<10).map { _ in PerfTestProgressObserver() }
         observers.forEach { coordinator.addObserver($0) }
 
         measure {
@@ -224,7 +224,7 @@ final class PerformanceTests: XCTestCase {
 
 // MARK: - Test Observer for Performance Tests
 
-private class TestProgressObserver: ExtractionProgressObserver {
+private class PerfTestProgressObserver: ExtractionProgressObserver {
     func extractionProgress(_ event: ExtractionProgressEvent) {
         // Minimal processing to measure notification overhead
     }

@@ -1,17 +1,8 @@
 import XCTest
 @testable import Zaplr
 
-// NOTE: ElementCacheRepository was removed from codebase.
-// These tests are disabled until rewritten.
-#if false
-
-||||||| 736de4e
 // TODO: ElementCacheRepository removed, UIElement init changed - tests need updating
 #if false
-||||||| 736de4e
-// NOTE: ElementCacheRepository was removed. Tests disabled until rewritten.
-#if false
-
 /// Performance benchmarks for measuring optimization impact
 final class PerformanceTests: XCTestCase {
 
@@ -134,7 +125,7 @@ final class PerformanceTests: XCTestCase {
         let coordinator = ExtractionCoordinator(extractor: extractor, filterEngine: filterEngine)
 
         // Add multiple observers
-        let observers = (0..<10).map { _ in PerfTestProgressObserver() }
+        let observers = (0..<10).map { _ in TestProgressObserver() }
         observers.forEach { coordinator.addObserver($0) }
 
         measure {
@@ -235,15 +226,9 @@ final class PerformanceTests: XCTestCase {
 
 // MARK: - Test Observer for Performance Tests
 
-private class PerfTestProgressObserver: ExtractionProgressObserver {
+private class TestProgressObserver: ExtractionProgressObserver {
     func extractionProgress(_ event: ExtractionProgressEvent) {
         // Minimal processing to measure notification overhead
     }
 }
-
-#endif
-||||||| 736de4e
-#endif
-||||||| 736de4e
-
 #endif

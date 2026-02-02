@@ -1,18 +1,8 @@
 import XCTest
 @testable import Zaplr
 
-// NOTE: RustExtractor and ElementCacheRepository were removed.
-// These tests are disabled until rewritten.
-#if false
-
-||||||| 736de4e
 // TODO: RustExtractor and ElementCacheRepository removed - tests need updating
 #if false
-||||||| 736de4e
-// NOTE: RustExtractor and ElementCacheRepository were removed/renamed.
-// These tests are disabled until the types are reintroduced or tests are rewritten.
-#if false
-
 /// Integration tests for component interactions and end-to-end workflows
 final class IntegrationTests: XCTestCase {
 
@@ -304,10 +294,4 @@ private class TestProgressObserver: ExtractionProgressObserver {
         eventsReceived.append(event)
     }
 }
-
-#endif
-||||||| 736de4e
-#endif
-||||||| 736de4e
-
 #endif

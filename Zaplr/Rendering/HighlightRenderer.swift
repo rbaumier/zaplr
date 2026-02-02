@@ -274,7 +274,9 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
 
     func show(highlights: [Highlight], targetScreen: NSScreen? = nil) {
         debugLog("🎨🎨🎨 HighlightRenderer.show() CALLED - highlights.count=\(highlights.count)")
+        #if DEBUG
         Thread.callStackSymbols.prefix(5).forEach { debugLog("    \($0)") }
+        #endif
 
         let renderStart = CFAbsoluteTimeGetCurrent()
 

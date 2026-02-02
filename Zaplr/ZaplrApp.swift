@@ -226,23 +226,33 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     var showLicenseWindow = false
     var showTrialExpiredPopup = false
 
-    // Preferences window
+    // Retained windows to prevent deallocation
     var preferencesWindow: NSWindow?
+    private var trialWindow: NSWindow?
+    private var licenseWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // Set to .accessory to hide from Dock and Cmd+Tab
-        // while still allowing windows and keyboard focus
         NSApp.setActivationPolicy(.accessory)
+        setupTestEnvironment()
+        EventLogger.shared.log(.appLaunched)
+        setupMenuBar()
+        setupHotkeys()
+        setupHotkeyCallbacks()
+        setupOverlayController()
+        setupEventMonitors()
+        checkLicenseOnLaunch()
+    }
 
-        // Initialize test environment (detects -isTesting argument)
+    // MARK: - Launch Setup
+
+    private func setupTestEnvironment() {
         let testEnv = TestingEnvironment.shared
         if testEnv.isTestMode {
-            debugLog("🧪 Test mode detected - actions will be logged")
+            debugLog("Test mode detected - actions will be logged")
         }
+    }
 
-        // Log app launch for testing
-        EventLogger.shared.log(.appLaunched)
-
+    private func setupMenuBar() {
         menuBarManager.setup()
         menuBarManager.onQuitClicked = {
             NSApp.terminate(nil)
@@ -263,24 +273,20 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         menuBarManager.onCheckForUpdatesClicked = { [weak self] in
             self?.updaterController.checkForUpdates(nil)
         }
+    }
 
-        setupHotkeys()
-
+    private func setupHotkeyCallbacks() {
         hotkeyManager.onHotkeyPressed = { [weak self] capturedApp in
             EventLogger.shared.log(.hotkeyPressed)
 
-            // Block hotkey if license is expired or invalid
             guard let self = self else { return }
             if self.licenseStatus.isBlocked {
-                debugLog("🚫 Hotkey blocked - license expired/invalid")
                 self.showTrialExpiredPopup = true
                 self.showTrialExpiredPopupWindow()
                 return
             }
 
-            // If overlay is visible in input mode, switch to all mode
             if self.overlayController.isVisible && self.overlayController.filterMode == .input {
-                debugLog("🔍 Overlay visible in input mode, switching to all mode")
                 self.overlayController.filterMode = .all
                 self.overlayController.rescan()
             } else {
@@ -289,47 +295,38 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         hotkeyManager.onRefreshPressed = { [weak self] in
-            debugLog("🔄 Refresh hotkey pressed")
             self?.refreshAccessibilityScan()
         }
 
         hotkeyManager.onPreferencesPressed = { [weak self] in
-            debugLog("⚙️ Preferences hotkey pressed (from CGEventTap)")
             self?.openPreferences()
         }
 
         hotkeyManager.shouldInterceptPreferences = { [weak self] in
             guard let self = self else { return false }
-            // Only intercept Cmd+comma if Zaplr is active OR overlay is visible
             let isZaplrActive = NSApplication.shared.isActive
             let isOverlayVisible = self.overlayController.isVisible
             return isZaplrActive || isOverlayVisible
         }
 
         hotkeyManager.onInputFilterPressed = { [weak self] capturedApp in
-            debugLog("🔍 Input filter hotkey pressed")
-
-            // Block hotkey if license is expired or invalid
             guard let self = self else { return }
             if self.licenseStatus.isBlocked {
-                debugLog("🚫 Input filter hotkey blocked - license expired/invalid")
                 self.showTrialExpiredPopup = true
                 self.showTrialExpiredPopupWindow()
                 return
             }
 
-            // If overlay is already visible, toggle filter mode
             if self.overlayController.isVisible {
-                debugLog("🔍 Overlay visible, toggling filter mode")
                 self.overlayController.toggleInputFilterMode()
             } else {
-                // Show overlay in input filter mode
-                debugLog("🔍 Showing overlay in input filter mode")
                 self.overlayController.filterMode = .input
                 self.showOverlay(targetApp: capturedApp)
             }
         }
+    }
 
+    private func setupOverlayController() {
         overlayController.onElementSelected = { [weak self] element, clickType, keepOpen in
             self?.clickElement(element, clickType: clickType, keepOpen: keepOpen)
         }
@@ -338,47 +335,38 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             self?.openPreferences()
         }
 
-        // Setup keyboard router
         keyboardRouter.overlayController = overlayController
-
-        // Connect click handler to overlay controller for overlap detection
         overlayController.clickHandler = clickHandler
 
-        // PRE-WARM: Create overlay window immediately (hidden)
         overlayController.prewarmWindow()
-        debugLog("✅ Overlay window pre-warmed")
+    }
 
-        // Setup local event monitor for arrow keys and cmd+numbers
+    private func setupEventMonitors() {
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             return self?.handleKeyEvent(event) ?? event
         }
 
-        // Setup mouse event monitor - hide overlay on any mouse activity
         NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel, .swipe]) { [weak self] _ in
             guard let self = self else { return }
             if self.overlayController.isVisible {
-                debugLog("🖱️ Mouse event detected - hiding overlay")
                 self.overlayController.hide()
             }
         }
 
-        // Setup app focus monitor - hide overlay when Zaplr loses focus
         NotificationCenter.default.addObserver(
             forName: NSApplication.didResignActiveNotification,
             object: nil,
             queue: .main
         ) { [weak self] _ in
             guard let self = self else { return }
-            // Always call hide() - it will handle the case where overlay is not visible
-            debugLog("🔄 App lost focus - hiding overlay")
             self.overlayController.hide()
         }
+    }
 
-        // Check license status on app launch
+    private func checkLicenseOnLaunch() {
         Task { @MainActor [weak self] in
             self?.licenseStatus = await LicenseManager.shared.checkLicenseStatus()
             self?.menuBarManager.updateLicenseStatus(self?.licenseStatus ?? .trialActive(daysRemaining: 15))
-            debugLog("📝 License status: \(self?.licenseStatus.displayMessage ?? "unknown")")
         }
     }
 
@@ -443,6 +431,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - License Window Management
 
     private func showTrialExpiredPopupWindow() {
+        // Reuse existing window if visible
+        if let existing = trialWindow, existing.isVisible {
+            existing.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+            return
+        }
+
         let popup = TrialExpiredPopup {
             self.showTrialExpiredPopup = false
             self.showLicenseWindow = true
@@ -453,17 +448,26 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         let window = NSWindow(contentViewController: hostingController)
         window.title = "Trial Expired"
         window.styleMask = [.titled, .closable]
+        window.isReleasedWhenClosed = false
         window.center()
         window.makeKeyAndOrderFront(nil)
         NSApp.activate()
+
+        self.trialWindow = window
     }
 
     private func showLicenseWindowView() {
+        // Reuse existing window if visible
+        if let existing = licenseWindow, existing.isVisible {
+            existing.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+            return
+        }
+
         let licenseView = LicenseWindow {
             Task { @MainActor [weak self] in
                 self?.licenseStatus = await LicenseManager.shared.checkLicenseStatus()
                 self?.menuBarManager.updateLicenseStatus(self?.licenseStatus ?? .trialActive(daysRemaining: 15))
-                debugLog("📝 License updated: \(self?.licenseStatus.displayMessage ?? "unknown")")
             }
         }
 
@@ -471,9 +475,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         let window = NSWindow(contentViewController: hostingController)
         window.title = "Enter License"
         window.styleMask = [.titled, .closable]
+        window.isReleasedWhenClosed = false
         window.center()
         window.makeKeyAndOrderFront(nil)
         NSApp.activate()
+
+        self.licenseWindow = window
     }
 
     // MARK: - Preferences Window Management

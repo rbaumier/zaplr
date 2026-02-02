@@ -56,6 +56,8 @@
 		TEST000400000000000000B1 /* IntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST000400000000000000F1 /* IntegrationTests.swift */; };
 		TEST000500000000000000B1 /* ElementFilterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST000500000000000000F1 /* ElementFilterTests.swift */; };
 		ASSETS00000000000000B1 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = ASSETS00000000000000F1 /* Assets.xcassets */; };
+		COORDCONV000000000000001 /* CoordinateConverter.swift in Sources */ = {isa = PBXBuildFile; fileRef = COORDCONV000000000000002 /* CoordinateConverter.swift */; };
+		OVRLYMGR0000000000000001 /* OverlayWindowManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = OVRLYMGR0000000000000002 /* OverlayWindowManager.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -133,6 +135,8 @@
 		TEST000400000000000000F1 /* IntegrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IntegrationTests.swift; sourceTree = "<group>"; };
 		TEST000500000000000000F1 /* ElementFilterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ElementFilterTests.swift; sourceTree = "<group>"; };
 		ASSETS00000000000000F1 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		COORDCONV000000000000002 /* CoordinateConverter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoordinateConverter.swift; sourceTree = "<group>"; };
+		OVRLYMGR0000000000000002 /* OverlayWindowManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverlayWindowManager.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -255,6 +259,7 @@
 				D4C4B80D6A364DE9ACE9284A /* TrialExpiredPopup.swift */,
 				4F11741D7DCB47FD911E1B00 /* SearchView.swift */,
 				588E3F097C6F46BCB72F2F47 /* OverlayWindow.swift */,
+				OVRLYMGR0000000000000002 /* OverlayWindowManager.swift */,
 				4C2D8F7B9A6E4F18B1C5A3E2 /* ErrorView.swift */,
 				CC4704E4DED74851B7852F25 /* HotkeyRecorderView.swift */,
 				42AB56CFDDEC4D07A75D16EF /* LicensePreferencesView.swift */,
@@ -293,6 +298,7 @@
 		E1999903000000000000001 /* Utils */ = {
 			isa = PBXGroup;
 			children = (
+				COORDCONV000000000000002 /* CoordinateConverter.swift */,
 			);
 			path = Utils;
 			sourceTree = "<group>";
@@ -440,7 +446,9 @@
 				1239268890EE9E18398E4943 /* TestingEnvironment.swift in Sources */,
 				F464773D53B744ABA6A71536 /* StateMachine.swift in Sources */,
 				GENSWIFT0000000000000001 /* SwiftBridgeCore.swift in Sources */,
-				GENSWIFT0000000000000003 /* zaplr.swift in Sources */,);
+				GENSWIFT0000000000000003 /* zaplr.swift in Sources */,
+				COORDCONV000000000000001 /* CoordinateConverter.swift in Sources */,
+				OVRLYMGR0000000000000001 /* OverlayWindowManager.swift in Sources */,);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		E1000024000000000000001 /* Sources */ = {
@@ -520,7 +528,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
-				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -581,7 +589,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
-				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				SDKROOT = macosx;
@@ -669,7 +677,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = YES;
-				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.rbaumier.ZaplrTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -692,7 +700,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = YES;
-				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.rbaumier.ZaplrTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";

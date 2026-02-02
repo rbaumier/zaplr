@@ -97,6 +97,7 @@ class RustLabelPlacer {
     func computePositions() -> [LabelPosition] {
         guard let placer = placer else { return [] }
 
+        #if DEBUG
         // LOG ALL INPUT DATA for debugging
         let inputData: [String: Any] = [
             "screen_width": Double(screenWidth),
@@ -118,6 +119,7 @@ class RustLabelPlacer {
            let jsonString = String(data: jsonData, encoding: .utf8) {
             try? jsonString.write(toFile: "/tmp/zaplr-rust-input.json", atomically: true, encoding: .utf8)
         }
+        #endif
 
         var count: Int = 0
         guard let positions = zaplr_label_placer_compute(placer, &count) else {

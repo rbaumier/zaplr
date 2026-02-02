@@ -1,6 +1,7 @@
 import AppKit
 
 /// Routes keyboard events to appropriate handlers
+@MainActor
 class KeyboardEventRouter {
     weak var overlayController: SearchInputWindowController?
 

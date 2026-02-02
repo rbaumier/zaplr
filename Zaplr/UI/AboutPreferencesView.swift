@@ -24,7 +24,7 @@ struct AboutPreferencesView: View {
                 } else {
                     Image(systemName: "app.fill")
                         .font(.system(size: 64))
-                        .foregroundStyle(.accentColor)
+                        .foregroundStyle(Color.accentColor)
                 }
 
                 Text(appName)

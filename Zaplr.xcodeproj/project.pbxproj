@@ -52,6 +52,8 @@
 		3F1768FC6DA5438E8596F256 /* libzaplr.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 16080B21727C4257935BE443 /* libzaplr.a */; };
 		GENSWIFT0000000000000001 /* SwiftBridgeCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = GENSWIFT0000000000000002 /* SwiftBridgeCore.swift */; };
 		GENSWIFT0000000000000003 /* zaplr.swift in Sources */ = {isa = PBXBuildFile; fileRef = GENSWIFT0000000000000004 /* zaplr.swift */; };
+		COORDCONV000000000000001 /* CoordinateConverter.swift in Sources */ = {isa = PBXBuildFile; fileRef = COORDCONV000000000000002 /* CoordinateConverter.swift */; };
+		OVRLYMGR0000000000000001 /* OverlayWindowManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = OVRLYMGR0000000000000002 /* OverlayWindowManager.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -125,6 +127,8 @@
 		16080B21727C4257935BE443 /* libzaplr.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; name = libzaplr.a; path = Zaplr/Frameworks/libzaplr.a; sourceTree = "<group>"; };
 		GENSWIFT0000000000000002 /* SwiftBridgeCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftBridgeCore.swift; sourceTree = "<group>"; };
 		GENSWIFT0000000000000004 /* zaplr.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = zaplr/zaplr.swift; sourceTree = "<group>"; };
+		COORDCONV000000000000002 /* CoordinateConverter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoordinateConverter.swift; sourceTree = "<group>"; };
+		OVRLYMGR0000000000000002 /* OverlayWindowManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverlayWindowManager.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -244,6 +248,7 @@
 				D4C4B80D6A364DE9ACE9284A /* TrialExpiredPopup.swift */,
 				4F11741D7DCB47FD911E1B00 /* SearchView.swift */,
 				588E3F097C6F46BCB72F2F47 /* OverlayWindow.swift */,
+				OVRLYMGR0000000000000002 /* OverlayWindowManager.swift */,
 				4C2D8F7B9A6E4F18B1C5A3E2 /* ErrorView.swift */,
 			
 				E1121B33342040F6B284CA1D /* LicenseWindow.swift */,
@@ -285,6 +290,7 @@
 		E1999903000000000000001 /* Utils */ = {
 			isa = PBXGroup;
 			children = (
+				COORDCONV000000000000002 /* CoordinateConverter.swift */,
 			);
 			path = Utils;
 			sourceTree = "<group>";
@@ -432,7 +438,9 @@
 				1239268890EE9E18398E4943 /* TestingEnvironment.swift in Sources */,
 				F464773D53B744ABA6A71536 /* StateMachine.swift in Sources */,
 				GENSWIFT0000000000000001 /* SwiftBridgeCore.swift in Sources */,
-				GENSWIFT0000000000000003 /* zaplr.swift in Sources */,);
+				GENSWIFT0000000000000003 /* zaplr.swift in Sources */,
+				COORDCONV000000000000001 /* CoordinateConverter.swift in Sources */,
+				OVRLYMGR0000000000000001 /* OverlayWindowManager.swift in Sources */,);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		E1000024000000000000001 /* Sources */ = {
@@ -507,7 +515,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
-				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -568,7 +576,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
-				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				SDKROOT = macosx;
@@ -656,7 +664,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = YES;
-				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.rbaumier.ZaplrTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -678,7 +686,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = YES;
-				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.rbaumier.ZaplrTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";

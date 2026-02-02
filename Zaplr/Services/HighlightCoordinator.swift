@@ -159,7 +159,9 @@ class HighlightCoordinator {
 
     /// Apply state diff from state machine
     private func applyDiff(_ diff: StateDiff, targetScreen: NSScreen?) {
-        debugLog("📍 applyDiff called from: \(Thread.callStackSymbols[1])")
+        #if DEBUG
+        debugLog("applyDiff called from: \(Thread.callStackSymbols[1])")
+        #endif
         debugLog("📍 applyDiff: diff=\(diff)")
         switch diff {
         case .fullRender:

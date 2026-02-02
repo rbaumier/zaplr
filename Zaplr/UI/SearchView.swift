@@ -183,10 +183,14 @@ struct ResultRow: View {
 }
 
 struct SearchResult: Identifiable {
-    let id = UUID()
     let element: UIElement
     let score: Int
     let matchedIndices: [Int]
+
+    /// Stable ID derived from element properties instead of random UUID
+    var id: String {
+        "\(element.title)|\(Int(element.frame.origin.x))|\(Int(element.frame.origin.y))|\(Int(element.frame.width))|\(Int(element.frame.height))"
+    }
 }
 
 // Visual effect blur for backdrop

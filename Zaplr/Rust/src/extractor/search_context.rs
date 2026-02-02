@@ -1,6 +1,6 @@
 use super::fuzzy_matcher::{Rect, calculate_hybrid_score, normalize};
 use fuzzy_matcher::skim::SkimMatcherV2;
-use crate::common::{Rect as CommonRect, aabb_distance, rust_log};
+use crate::common::{aabb_distance, rust_log};
 
 /// Manages contextual search state for parent-child relationships
 pub struct SearchContext {}
@@ -23,9 +23,7 @@ impl SearchContext {
     /// Calculate minimum distance between two rectangles (edge to edge)
     /// Uses shared AABB (Axis-Aligned Bounding Box) algorithm
     pub fn euclidean_distance(rect1: &Rect, rect2: &Rect) -> f64 {
-        let r1 = CommonRect::new(rect1.x, rect1.y, rect1.width, rect1.height);
-        let r2 = CommonRect::new(rect2.x, rect2.y, rect2.width, rect2.height);
-        aabb_distance(&r1, &r2)
+        aabb_distance(rect1, rect2)
     }
 
     /// Calculate proximity score between child and parent

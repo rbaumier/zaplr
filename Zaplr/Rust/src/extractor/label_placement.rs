@@ -69,7 +69,7 @@
 //! ```
 
 use std::collections::HashMap;
-use crate::common::{Rect as CommonRect, rust_log};
+use crate::common::{Rect, rust_log};
 
 /// Spatial grid for fast collision detection
 struct SpatialGrid {
@@ -86,61 +86,43 @@ impl SpatialGrid {
     }
 
     fn add(&mut self, rect: Rect) {
-        for cell_key in self.cells_intersecting(&rect) {
-            self.grid.entry(cell_key).or_insert_with(Vec::new).push(rect);
+        let x_start = (rect.x / self.cell_size).floor() as i32;
+        let x_end = ((rect.x + rect.width) / self.cell_size).floor() as i32;
+        let y_start = (rect.y / self.cell_size).floor() as i32;
+        let y_end = ((rect.y + rect.height) / self.cell_size).floor() as i32;
+
+        for cx in x_start..=x_end {
+            for cy in y_start..=y_end {
+                self.grid.entry((cx, cy)).or_insert_with(Vec::new).push(rect);
+            }
         }
     }
 
     fn has_collision(&self, rect: Rect, margin: f64) -> bool {
-        // Expand rect with margin
-        let expanded = Rect {
-            x: rect.x - margin,
-            y: rect.y - margin,
-            width: rect.width + (margin * 2.0),
-            height: rect.height + (margin * 2.0),
-        };
+        let expanded = Rect::new(
+            rect.x - margin,
+            rect.y - margin,
+            rect.width + (margin * 2.0),
+            rect.height + (margin * 2.0),
+        );
 
-        for cell_key in self.cells_intersecting(&expanded) {
-            if let Some(rects) = self.grid.get(&cell_key) {
-                for existing_rect in rects {
-                    if existing_rect.intersects(&expanded) {
-                        return true;
+        let x_start = (expanded.x / self.cell_size).floor() as i32;
+        let x_end = ((expanded.x + expanded.width) / self.cell_size).floor() as i32;
+        let y_start = (expanded.y / self.cell_size).floor() as i32;
+        let y_end = ((expanded.y + expanded.height) / self.cell_size).floor() as i32;
+
+        for cx in x_start..=x_end {
+            for cy in y_start..=y_end {
+                if let Some(rects) = self.grid.get(&(cx, cy)) {
+                    for existing_rect in rects {
+                        if existing_rect.intersects(&expanded) {
+                            return true;
+                        }
                     }
                 }
             }
         }
         false
-    }
-
-    fn cells_intersecting(&self, rect: &Rect) -> Vec<(i32, i32)> {
-        let min_cell_x = (rect.x / self.cell_size).floor() as i32;
-        let max_cell_x = ((rect.x + rect.width) / self.cell_size).floor() as i32;
-        let min_cell_y = (rect.y / self.cell_size).floor() as i32;
-        let max_cell_y = ((rect.y + rect.height) / self.cell_size).floor() as i32;
-
-        let mut cells = Vec::new();
-        for x in min_cell_x..=max_cell_x {
-            for y in min_cell_y..=max_cell_y {
-                cells.push((x, y));
-            }
-        }
-        cells
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq)]
-struct Rect {
-    x: f64,
-    y: f64,
-    width: f64,
-    height: f64,
-}
-
-impl Rect {
-    fn intersects(&self, other: &Rect) -> bool {
-        let self_common = CommonRect::new(self.x, self.y, self.width, self.height);
-        let other_common = CommonRect::new(other.x, other.y, other.width, other.height);
-        self_common.intersects(&other_common)
     }
 }
 
@@ -240,8 +222,7 @@ impl LabelPlacer {
         centered_x: f64,
         centered_y: f64,
         label_grid: &SpatialGrid,
-        icon_rects: &[Rect],
-        icon_index: usize,
+        icon_grid: &SpatialGrid,
         collision_margin: f64,
     ) -> LabelPosition {
         let vertical_step = 5.0;
@@ -250,12 +231,7 @@ impl LabelPlacer {
         let max_acceptable_distance = 50.0;
 
         let overlaps_other_icon = |test_rect: &Rect| -> bool {
-            for (i, other_rect) in icon_rects.iter().enumerate() {
-                if i != icon_index && other_rect.intersects(test_rect) {
-                    return true;
-                }
-            }
-            false
+            icon_grid.has_collision(*test_rect, 0.0)
         };
 
         let mut found_no_icon: Option<LabelPosition> = None;
@@ -267,12 +243,7 @@ impl LabelPlacer {
             let test_y = centered_y - offset;
 
             if test_y >= 0.0 && test_y + label.label_height <= self.screen_height {
-                let test_rect = Rect {
-                    x: centered_x,
-                    y: test_y,
-                    width: label.label_width,
-                    height: label.label_height,
-                };
+                let test_rect = Rect::new(centered_x, test_y, label.label_width, label.label_height);
 
                 if !label_grid.has_collision(test_rect, collision_margin) {
                     let overlaps_icon = overlaps_other_icon(&test_rect);
@@ -373,7 +344,8 @@ impl LabelPlacer {
     }
 
     pub fn compute_positions(&mut self) -> Vec<LabelPosition> {
-        let _ = std::fs::write("/tmp/zaplr-label-placement.log", "");
+        #[cfg(feature = "debug-logging")]
+        { let _ = std::fs::write("/tmp/zaplr-label-placement.log", ""); }
 
         rust_log(&format!("🦀 [Rust LabelPlacer] Starting optimized algorithm for {} labels", self.labels.len()));
 
@@ -384,32 +356,31 @@ impl LabelPlacer {
         let mut label_grid = SpatialGrid::new(100.0);
         let mut icon_grid = SpatialGrid::new(100.0);
 
-        let icon_rects: Vec<Rect> = self.labels.iter().map(|(label, _)| {
-            let icon_rect = Rect {
-                x: label.anchor_x - label.icon_width / 2.0,
-                y: label.anchor_y - label.icon_height / 2.0,
-                width: label.icon_width,
-                height: label.icon_height,
-            };
+        for (label, _) in &self.labels {
+            let icon_rect = Rect::new(
+                label.anchor_x - label.icon_width / 2.0,
+                label.anchor_y - label.icon_height / 2.0,
+                label.icon_width,
+                label.icon_height,
+            );
             icon_grid.add(icon_rect);
-            icon_rect
-        }).collect();
+        }
 
-        rust_log(&format!("✅ Created {} icon_rects", icon_rects.len()));
+        rust_log(&format!("✅ Populated icon_grid for {} labels", self.labels.len()));
 
         let mut positions = vec![LabelPosition { x: 0.0, y: 0.0, is_default_position: false }; self.labels.len()];
         let collision_margin = 2.0;
 
-        for (icon_index, (label, original_index)) in self.labels.iter().enumerate() {
+        for (_icon_index, (label, original_index)) in self.labels.iter().enumerate() {
             let centered_x = label.anchor_x - label.label_width / 2.0;
             let centered_y = label.anchor_y - label.label_height / 2.0;
 
-            let test_rect = Rect {
-                x: centered_x,
-                y: centered_y,
-                width: label.label_width,
-                height: label.label_height,
-            };
+            let test_rect = Rect::new(
+                centered_x,
+                centered_y,
+                label.label_width,
+                label.label_height,
+            );
 
             let has_collision = label_grid.has_collision(test_rect, collision_margin);
             let in_bounds = centered_x >= 0.0 && centered_x + label.label_width <= self.screen_width &&
@@ -419,7 +390,7 @@ impl LabelPlacer {
                 rust_log(&format!("    ✅ Centered on icon: no collision at ({:.1}, {:.1})", centered_x, centered_y));
                 LabelPosition { x: centered_x, y: centered_y, is_default_position: true }
             } else {
-                self.find_best_vertical_position(label, centered_x, centered_y, &label_grid, &icon_rects, icon_index, collision_margin)
+                self.find_best_vertical_position(label, centered_x, centered_y, &label_grid, &icon_grid, collision_margin)
             };
 
             // Clamp to screen bounds
@@ -429,12 +400,12 @@ impl LabelPlacer {
 
             positions[*original_index] = clamped_position;
 
-            let label_rect = Rect {
-                x: clamped_position.x,
-                y: clamped_position.y,
-                width: label.label_width,
-                height: label.label_height,
-            };
+            let label_rect = Rect::new(
+                clamped_position.x,
+                clamped_position.y,
+                label.label_width,
+                label.label_height,
+            );
             label_grid.add(label_rect);
         }
 

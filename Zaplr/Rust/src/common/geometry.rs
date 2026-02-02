@@ -1,6 +1,7 @@
 //! Shared geometry types and functions for spatial calculations
 
-/// Rectangle with position and size
+/// Rectangle with position and size (FFI-compatible, matches CGRect from Swift)
+#[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Rect {
     pub x: f64,

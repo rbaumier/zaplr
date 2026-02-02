@@ -162,17 +162,19 @@ pub fn search_with_context_bridge(
     rects_height: Vec<f64>,
     focused_index: usize,
 ) -> Vec<u32> {
-    eprintln!("🦀 Rust: search_with_context_bridge called");
-    eprintln!("🦀 Query: '{}' (length={})", query, query.len());
-    eprintln!("🦀 Candidates: {} items", candidates.len());
-    eprintln!("🦀 Aliases: {} items", aliases.len());
-    eprintln!("🦀 Rects: {} items", rects_x.len());
-    eprintln!("🦀 Focused index: {}", focused_index);
+    #[cfg(feature = "debug-logging")]
+    {
+        eprintln!("🦀 Rust: search_with_context_bridge called");
+        eprintln!("🦀 Query: '{}' (length={})", query, query.len());
+        eprintln!("🦀 Candidates: {} items", candidates.len());
+        eprintln!("🦀 Aliases: {} items", aliases.len());
+        eprintln!("🦀 Rects: {} items", rects_x.len());
+        eprintln!("🦀 Focused index: {}", focused_index);
 
-    // Debug: print first 10 candidates with their aliases
-    for (i, (c, a)) in candidates.iter().zip(aliases.iter()).enumerate().take(10) {
-        if !a.is_empty() {
-            eprintln!("🦀   [{}] '{}' aliases='{}'", i, c, a);
+        for (i, (c, a)) in candidates.iter().zip(aliases.iter()).enumerate().take(10) {
+            if !a.is_empty() {
+                eprintln!("🦀   [{}] '{}' aliases='{}'", i, c, a);
+            }
         }
     }
 
@@ -203,6 +205,7 @@ pub fn search_with_context_bridge(
     let ctx = SearchContext::new();
     let results = ctx.search_contextual_with_aliases(&query, &candidates_refs, &aliases_parsed, &rust_rects, focused_index);
 
+    #[cfg(feature = "debug-logging")]
     eprintln!("🦀 Rust: Found {} results", results.len());
 
     // Return just the candidate indices (scores are not used on Swift side anyway)
@@ -303,9 +306,9 @@ pub fn spatial_navigation_bridge(
     use crate::spatial_navigation::{Direction, find_next_element};
     use crate::common::Rect as SpatialRect;
 
-    // Reconstruct rects from flat arrays using helper, then convert to spatial Rect
+    // Reconstruct rects from flat arrays
     let rects: Vec<SpatialRect> = match reconstruct_rects(&rects_x, &rects_y, &rects_width, &rects_height) {
-        Some(r) => r.into_iter().map(|rect| SpatialRect::new(rect.x, rect.y, rect.width, rect.height)).collect(),
+        Some(r) => r,
         None => {
             eprintln!("🦀 ERROR: Spatial navigation rect arrays have mismatched lengths");
             return -1;

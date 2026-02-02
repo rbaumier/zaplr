@@ -1,10 +1,16 @@
 import XCTest
 @testable import Zaplr
 
+<<<<<<< HEAD
 // NOTE: ElementCacheRepository was removed from codebase.
 // These tests are disabled until rewritten.
 #if false
 
+||||||| 736de4e
+=======
+// TODO: ElementCacheRepository removed, UIElement init changed - tests need updating
+#if false
+>>>>>>> test/swift-extraction
 /// Performance benchmarks for measuring optimization impact
 final class PerformanceTests: XCTestCase {
 
@@ -233,5 +239,10 @@ private class PerfTestProgressObserver: ExtractionProgressObserver {
         // Minimal processing to measure notification overhead
     }
 }
+<<<<<<< HEAD
 
 #endif
+||||||| 736de4e
+=======
+#endif
+>>>>>>> test/swift-extraction

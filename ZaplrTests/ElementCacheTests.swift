@@ -1,10 +1,16 @@
 import XCTest
 @testable import Zaplr
 
+<<<<<<< HEAD
 // NOTE: ElementCacheRepository was removed from codebase.
 // These tests are disabled until rewritten for AccessibilityCache.
 #if false
 
+||||||| 736de4e
+=======
+// TODO: ElementCacheRepository was removed - these tests need updating
+#if false
+>>>>>>> test/swift-extraction
 /// Unit tests for ElementCacheRepository and caching logic
 final class ElementCacheTests: XCTestCase {
 
@@ -219,5 +225,10 @@ final class ElementCacheTests: XCTestCase {
         XCTAssertNil(cacheRepository.getParentRole(elementHash: 12345))
     }
 }
+<<<<<<< HEAD
 
 #endif
+||||||| 736de4e
+=======
+#endif
+>>>>>>> test/swift-extraction

@@ -1,10 +1,16 @@
 import XCTest
 @testable import Zaplr
 
+<<<<<<< HEAD
 // NOTE: RustExtractor and ElementCacheRepository were removed.
 // These tests are disabled until rewritten.
 #if false
 
+||||||| 736de4e
+=======
+// TODO: RustExtractor and ElementCacheRepository removed - tests need updating
+#if false
+>>>>>>> test/swift-extraction
 /// Integration tests for component interactions and end-to-end workflows
 final class IntegrationTests: XCTestCase {
 
@@ -289,12 +295,17 @@ extension Result where Failure == AccessibilityError {
 
 // MARK: - Test Observer
 
-class TestProgressObserver: ExtractionProgressObserver {
+private class TestProgressObserver: ExtractionProgressObserver {
     var eventsReceived: [ExtractionProgressEvent] = []
 
     func extractionProgress(_ event: ExtractionProgressEvent) {
         eventsReceived.append(event)
     }
 }
+<<<<<<< HEAD
 
 #endif
+||||||| 736de4e
+=======
+#endif
+>>>>>>> test/swift-extraction

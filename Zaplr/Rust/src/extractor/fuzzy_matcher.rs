@@ -2,7 +2,7 @@ use fuzzy_matcher::FuzzyMatcher;
 use fuzzy_matcher::skim::SkimMatcherV2;
 use strsim::damerau_levenshtein;
 use unicode_normalization::UnicodeNormalization;
-use crate::common::Rect as CommonRect;
+pub use crate::common::Rect;
 
 /// Normalise string: lowercase + remove diacritics + normalize dashes
 /// Examples: "Boîte" -> "boite", "Café" -> "cafe", "[–]" -> "[-]"
@@ -43,19 +43,19 @@ pub fn calculate_hybrid_score(
     // Examples:
     // - "z3fapi" → "Z3" + "API" (concatenated words)
     // - "fgpa" → "FPGA" (single word typo)
+    // 2. Word concatenation bonus: Check if query matches consecutive words
+    // Inputs are already normalized (lowercased) by callers via normalize()
     let word_concat_bonus = {
-        let query_lower = query.to_lowercase();
         let words: Vec<&str> = candidate.split(|c: char| !c.is_alphanumeric())
             .filter(|w| !w.is_empty())
             .collect();
 
         let mut best_score = 0;
 
-        // Check single word typos (for short queries ≤6 chars)
+        // Check single word typos (for short queries <=6 chars)
         if query.len() <= 6 {
             for word in &words {
-                let word_lower = word.to_lowercase();
-                let distance = damerau_levenshtein(&query_lower, &word_lower);
+                let distance = damerau_levenshtein(query, word);
 
                 // Close match to a word (1-2 letter difference)
                 if distance <= 2 && word.len() >= 3 {
@@ -69,13 +69,13 @@ pub fn calculate_hybrid_score(
         // Check word concatenations (2-3 consecutive words)
         for window_size in 2..=3 {
             for i in 0..words.len().saturating_sub(window_size - 1) {
-                let concatenated = words[i..i + window_size].join("").to_lowercase();
-                let distance = damerau_levenshtein(&query_lower, &concatenated);
+                let concatenated = words[i..i + window_size].join("");
+                let distance = damerau_levenshtein(query, &concatenated);
 
                 // Allow more distance for concatenations (up to 30% of length)
-                let max_distance = (query_lower.len().max(concatenated.len()) as f64 * 0.3) as usize;
+                let max_distance = (query.len().max(concatenated.len()) as f64 * 0.3) as usize;
                 if distance <= max_distance && concatenated.len() >= 3 {
-                    let similarity = 1.0 - (distance as f64 / query_lower.len().max(concatenated.len()) as f64);
+                    let similarity = 1.0 - (distance as f64 / query.len().max(concatenated.len()) as f64);
                     let score = (similarity * 350.0) as i64; // Big bonus for concatenation match
                     best_score = best_score.max(score);
                 }
@@ -102,28 +102,27 @@ pub fn calculate_hybrid_score(
     // - "track" in "track the activity" → complete word bonus (300)
     // - "track" matching "track" exactly → exact match bonus (500)
     // - "track" in "uncracked" → no bonus (substring in middle of word)
+    // 4. Word boundary bonus: favor whole word matches
+    // Inputs are already normalized (lowercased) by callers via normalize()
     let word_bonus = if candidate == query {
         // Exact match: highest bonus
         500
     } else {
-        let candidate_lower = candidate.to_lowercase();
-        let query_lower = query.to_lowercase();
-
         // Check if query appears as a complete word (surrounded by non-alphanumeric)
-        let words: Vec<&str> = candidate_lower.split(|c: char| !c.is_alphanumeric()).collect();
+        let words: Vec<&str> = candidate.split(|c: char| !c.is_alphanumeric()).collect();
 
-        if words.iter().any(|w| *w == query_lower.as_str()) {
+        if words.iter().any(|w| *w == query) {
             // Complete word match: "track" is a complete word in "track the activity"
             300
-        } else if candidate_lower.starts_with(&query_lower) {
+        } else if candidate.starts_with(query) {
             // Prefix match: query is at start of candidate
             200
         } else {
             // Check if query starts at a word boundary
             let mut bonus = 0;
-            if let Some(pos) = candidate_lower.find(&query_lower) {
+            if let Some(pos) = candidate.find(query) {
                 // Check if the character before the match is a word boundary
-                if pos == 0 || !candidate_lower.chars().nth(pos - 1).unwrap_or(' ').is_alphanumeric() {
+                if pos == 0 || !candidate.chars().nth(pos - 1).unwrap_or(' ').is_alphanumeric() {
                     bonus = 150; // Word boundary match
                 }
             }
@@ -145,37 +144,6 @@ pub fn calculate_hybrid_score(
     final_score as i64
 }
 
-/// FFI-compatible rectangle (matches CGRect from Swift)
-#[repr(C)]
-#[derive(Copy, Clone, Debug)]
-pub struct Rect {
-    pub x: f64,
-    pub y: f64,
-    pub width: f64,
-    pub height: f64,
-}
-
-impl Rect {
-    #[cfg(test)]
-    fn area(&self) -> f64 {
-        self.width * self.height
-    }
-
-    #[cfg(test)]
-    fn min_y(&self) -> f64 {
-        self.y
-    }
-
-    #[cfg(test)]
-    fn min_x(&self) -> f64 {
-        self.x
-    }
-
-    /// Convert to common Rect for internal calculations
-    pub fn to_common(&self) -> CommonRect {
-        CommonRect::new(self.x, self.y, self.width, self.height)
-    }
-}
 
 
 #[cfg(test)]

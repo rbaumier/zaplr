@@ -35,7 +35,7 @@ enum FilterMode: String {
             return true
         case .input:
             // Include editable input fields only (exclude readonly inputs)
-            return element.hasAnyRole([.textField, .textArea, .searchField]) && element.isEditable
+            return element.hasAnyRole([.textField, .textArea, .searchField, .comboBox]) && element.isEditable
         }
     }
 }

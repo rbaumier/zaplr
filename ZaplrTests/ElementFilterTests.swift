@@ -241,7 +241,6 @@ final class ElementFilterTests: XCTestCase {
             title: "Test",
             role: role.rawValue,
             frame: frame,
-            axElement: nil,
             isFromMainContent: isMainContent
         )
     }

@@ -55,6 +55,11 @@
 		TEST000300000000000000B1 /* PerformanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST000300000000000000F1 /* PerformanceTests.swift */; };
 		TEST000400000000000000B1 /* IntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST000400000000000000F1 /* IntegrationTests.swift */; };
 		TEST000500000000000000B1 /* ElementFilterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST000500000000000000F1 /* ElementFilterTests.swift */; };
+		TEST000600000000000000B1 /* SearchViewHelpersTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST000600000000000000F1 /* SearchViewHelpersTests.swift */; };
+		TEST000700000000000000B1 /* HotkeyRecorderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST000700000000000000F1 /* HotkeyRecorderTests.swift */; };
+		TEST000800000000000000B1 /* LicenseViewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST000800000000000000F1 /* LicenseViewTests.swift */; };
+		TEST000900000000000000B1 /* ErrorViewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST000900000000000000F1 /* ErrorViewTests.swift */; };
+		TEST001000000000000000B1 /* HighlightRendererTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST001000000000000000F1 /* HighlightRendererTests.swift */; };
 		ASSETS00000000000000B1 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = ASSETS00000000000000F1 /* Assets.xcassets */; };
 		COORDCONV000000000000001 /* CoordinateConverter.swift in Sources */ = {isa = PBXBuildFile; fileRef = COORDCONV000000000000002 /* CoordinateConverter.swift */; };
 		OVRLYMGR0000000000000001 /* OverlayWindowManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = OVRLYMGR0000000000000002 /* OverlayWindowManager.swift */; };
@@ -134,6 +139,11 @@
 		TEST000300000000000000F1 /* PerformanceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PerformanceTests.swift; sourceTree = "<group>"; };
 		TEST000400000000000000F1 /* IntegrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IntegrationTests.swift; sourceTree = "<group>"; };
 		TEST000500000000000000F1 /* ElementFilterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ElementFilterTests.swift; sourceTree = "<group>"; };
+		TEST000600000000000000F1 /* SearchViewHelpersTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchViewHelpersTests.swift; sourceTree = "<group>"; };
+		TEST000700000000000000F1 /* HotkeyRecorderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotkeyRecorderTests.swift; sourceTree = "<group>"; };
+		TEST000800000000000000F1 /* LicenseViewTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LicenseViewTests.swift; sourceTree = "<group>"; };
+		TEST000900000000000000F1 /* ErrorViewTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ErrorViewTests.swift; sourceTree = "<group>"; };
+		TEST001000000000000000F1 /* HighlightRendererTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HighlightRendererTests.swift; sourceTree = "<group>"; };
 		ASSETS00000000000000F1 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		COORDCONV000000000000002 /* CoordinateConverter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoordinateConverter.swift; sourceTree = "<group>"; };
 		OVRLYMGR0000000000000002 /* OverlayWindowManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverlayWindowManager.swift; sourceTree = "<group>"; };
@@ -205,6 +215,11 @@
 				TEST000300000000000000F1 /* PerformanceTests.swift */,
 				TEST000400000000000000F1 /* IntegrationTests.swift */,
 				TEST000500000000000000F1 /* ElementFilterTests.swift */,
+				TEST000600000000000000F1 /* SearchViewHelpersTests.swift */,
+				TEST000700000000000000F1 /* HotkeyRecorderTests.swift */,
+				TEST000800000000000000F1 /* LicenseViewTests.swift */,
+				TEST000900000000000000F1 /* ErrorViewTests.swift */,
+				TEST001000000000000000F1 /* HighlightRendererTests.swift */,
 			);
 			path = ZaplrTests;
 			sourceTree = "<group>";
@@ -461,6 +476,11 @@
 				TEST000300000000000000B1 /* PerformanceTests.swift in Sources */,
 				TEST000400000000000000B1 /* IntegrationTests.swift in Sources */,
 				TEST000500000000000000B1 /* ElementFilterTests.swift in Sources */,
+				TEST000600000000000000B1 /* SearchViewHelpersTests.swift in Sources */,
+				TEST000700000000000000B1 /* HotkeyRecorderTests.swift in Sources */,
+				TEST000800000000000000B1 /* LicenseViewTests.swift in Sources */,
+				TEST000900000000000000B1 /* ErrorViewTests.swift in Sources */,
+				TEST001000000000000000B1 /* HighlightRendererTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

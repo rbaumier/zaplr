@@ -74,7 +74,7 @@ struct HotkeyRecorderView: View {
         modifiers = 0
     }
 
-    private func formatHotkey(keyCode: UInt32, modifiers: UInt32) -> String {
+    func formatHotkey(keyCode: UInt32, modifiers: UInt32) -> String {
         var modifierSymbols = ""
 
         if modifiers & UInt32(controlKey) != 0 { modifierSymbols += "⌃" }
@@ -89,7 +89,7 @@ struct HotkeyRecorderView: View {
         return modifierSymbols + " " + keyChar
     }
 
-    private func keyCodeToString(_ code: UInt32) -> String {
+    func keyCodeToString(_ code: UInt32) -> String {
         // Map common keycodes to characters
         switch code {
         case 0: return "A"

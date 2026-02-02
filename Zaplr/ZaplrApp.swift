@@ -208,6 +208,7 @@ enum ClickType {
     case rightClick     // Right-click (context menu)
 }
 
+@MainActor
 class AppDelegate: NSObject, NSApplicationDelegate {
     let menuBarManager = MenuBarManager()
     let hotkeyManager = HotkeyManager()
@@ -251,7 +252,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
         menuBarManager.onRemoveLicenseClicked = { [weak self] in
             LicenseManager.shared.clearLicenseKey()
-            Task { [weak self] in
+            Task { @MainActor [weak self] in
                 self?.licenseStatus = await LicenseManager.shared.checkLicenseStatus()
                 self?.menuBarManager.updateLicenseStatus(self?.licenseStatus ?? .trialActive(daysRemaining: 15))
             }
@@ -374,7 +375,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         // Check license status on app launch
-        Task { [weak self] in
+        Task { @MainActor [weak self] in
             self?.licenseStatus = await LicenseManager.shared.checkLicenseStatus()
             self?.menuBarManager.updateLicenseStatus(self?.licenseStatus ?? .trialActive(daysRemaining: 15))
             debugLog("📝 License status: \(self?.licenseStatus.displayMessage ?? "unknown")")
@@ -459,7 +460,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func showLicenseWindowView() {
         let licenseView = LicenseWindow {
-            Task { [weak self] in
+            Task { @MainActor [weak self] in
                 self?.licenseStatus = await LicenseManager.shared.checkLicenseStatus()
                 self?.menuBarManager.updateLicenseStatus(self?.licenseStatus ?? .trialActive(daysRemaining: 15))
                 debugLog("📝 License updated: \(self?.licenseStatus.displayMessage ?? "unknown")")

@@ -67,6 +67,7 @@ class SearchInputWindow: NSPanel {
     }
 }
 
+@MainActor
 class SearchInputWindowController: NSObject, ObservableObject {
     private var window: SearchInputWindow?
     private var hostingView: NSHostingView<MainContentView>?

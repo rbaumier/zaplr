@@ -11,7 +11,6 @@
 		9347BB85E76F4961A0D41E70 /* ElementFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20BB748863D46C6B47BA433 /* ElementFilter.swift */; };
 		58D0FF7623DE4D249C4565F5 /* KeyboardEventManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD8FE86A05874A5997296C59 /* KeyboardEventManager.swift */; };
 	D26EE4A4B1A4447D9DAA4912 /* OverlayDisplayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF515D4F881949DF866FB539 /* OverlayDisplayTests.swift */; };
-		TEST000600000000000000B1 /* ExtractionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST000600000000000000F1 /* ExtractionTests.swift */; };
 		4F547365FF4943E7B02D5DAB /* GeneralPreferencesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FDC230CC0AC4A24AA790E2B /* GeneralPreferencesView.swift */; };
 		E73E228C587F4326959142E2 /* AboutPreferencesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70B37F5A1C5A4BF19BB2CFDF /* AboutPreferencesView.swift */; };
 		F0B5CB7175DD4CEEAF23DEFB /* LicenseSystemTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17D1F0A630EE4EDBA5904724 /* LicenseSystemTests.swift */; };
@@ -56,25 +55,25 @@
 		TEST000300000000000000B1 /* PerformanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST000300000000000000F1 /* PerformanceTests.swift */; };
 		TEST000400000000000000B1 /* IntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST000400000000000000F1 /* IntegrationTests.swift */; };
 		TEST000500000000000000B1 /* ElementFilterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST000500000000000000F1 /* ElementFilterTests.swift */; };
-		TEST000600000000000000B1 /* ErrorHandlingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST000600000000000000F1 /* ErrorHandlingTests.swift */; };
-		TEST000700000000000000B1 /* TestEventTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST000700000000000000F1 /* TestEventTests.swift */; };
-||||||| 736de4e
-		TEST000600000000000000B1 /* ElementSearchServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST000600000000000000F1 /* ElementSearchServiceTests.swift */; };
-||||||| 736de4e
-		TEST000600000000000000B1 /* LicenseManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST000600000000000000F1 /* LicenseManagerTests.swift */; };
-		TEST000700000000000000B1 /* ActionLoggerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST000700000000000000F1 /* ActionLoggerTests.swift */; };
-||||||| 736de4e
-		KBRT000100000000000000B1 /* KeyboardEventRouterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = KBRT000100000000000000F1 /* KeyboardEventRouterTests.swift */; };
-||||||| 736de4e
-		TEST000600000000000000B1 /* HighlightCoordinatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST000600000000000000F1 /* HighlightCoordinatorTests.swift */; };
-||||||| 736de4e
-		TEST000600000000000000B1 /* ClickHandlerGeometryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST000600000000000000F1 /* ClickHandlerGeometryTests.swift */; };
-||||||| 736de4e
 		TEST000600000000000000B1 /* SearchViewHelpersTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST000600000000000000F1 /* SearchViewHelpersTests.swift */; };
 		TEST000700000000000000B1 /* HotkeyRecorderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST000700000000000000F1 /* HotkeyRecorderTests.swift */; };
 		TEST000800000000000000B1 /* LicenseViewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST000800000000000000F1 /* LicenseViewTests.swift */; };
 		TEST000900000000000000B1 /* ErrorViewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST000900000000000000F1 /* ErrorViewTests.swift */; };
 		TEST001000000000000000B1 /* HighlightRendererTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST001000000000000000F1 /* HighlightRendererTests.swift */; };
+		TEST001100000000000000B1 /* ActionLoggerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST001100000000000000F1 /* ActionLoggerTests.swift */; };
+		TEST001200000000000000B1 /* AXSafeCastTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST001200000000000000F1 /* AXSafeCastTests.swift */; };
+		TEST001300000000000000B1 /* ClickHandlerGeometryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST001300000000000000F1 /* ClickHandlerGeometryTests.swift */; };
+		TEST001400000000000000B1 /* ClickHandlerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST001400000000000000F1 /* ClickHandlerTests.swift */; };
+		TEST001500000000000000B1 /* CoordinateConverterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST001500000000000000F1 /* CoordinateConverterTests.swift */; };
+		TEST001600000000000000B1 /* ElementSearchServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST001600000000000000F1 /* ElementSearchServiceTests.swift */; };
+		TEST001700000000000000B1 /* ErrorHandlingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST001700000000000000F1 /* ErrorHandlingTests.swift */; };
+		TEST001800000000000000B1 /* ExtractionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST001800000000000000F1 /* ExtractionTests.swift */; };
+		TEST001900000000000000B1 /* HighlightCoordinatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST001900000000000000F1 /* HighlightCoordinatorTests.swift */; };
+		TEST002000000000000000B1 /* KeyboardEventManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST002000000000000000F1 /* KeyboardEventManagerTests.swift */; };
+		TEST002100000000000000B1 /* KeyboardEventRouterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST002100000000000000F1 /* KeyboardEventRouterTests.swift */; };
+		TEST002200000000000000B1 /* LicenseManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST002200000000000000F1 /* LicenseManagerTests.swift */; };
+		TEST002300000000000000B1 /* TestEventTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST002300000000000000F1 /* TestEventTests.swift */; };
+		TEST002400000000000000B1 /* UIElementTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST002400000000000000F1 /* UIElementTests.swift */; };
 		ASSETS00000000000000B1 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = ASSETS00000000000000F1 /* Assets.xcassets */; };
 		COORDCONV000000000000001 /* CoordinateConverter.swift in Sources */ = {isa = PBXBuildFile; fileRef = COORDCONV000000000000002 /* CoordinateConverter.swift */; };
 		OVRLYMGR0000000000000001 /* OverlayWindowManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = OVRLYMGR0000000000000002 /* OverlayWindowManager.swift */; };
@@ -154,27 +153,25 @@
 		TEST000300000000000000F1 /* PerformanceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PerformanceTests.swift; sourceTree = "<group>"; };
 		TEST000400000000000000F1 /* IntegrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IntegrationTests.swift; sourceTree = "<group>"; };
 		TEST000500000000000000F1 /* ElementFilterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ElementFilterTests.swift; sourceTree = "<group>"; };
-		TEST000600000000000000F1 /* ErrorHandlingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ErrorHandlingTests.swift; sourceTree = "<group>"; };
-		TEST000700000000000000F1 /* TestEventTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestEventTests.swift; sourceTree = "<group>"; };
-||||||| 736de4e
-		TEST000600000000000000F1 /* ElementSearchServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ElementSearchServiceTests.swift; sourceTree = "<group>"; };
-||||||| 736de4e
-		TEST000600000000000000F1 /* LicenseManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LicenseManagerTests.swift; sourceTree = "<group>"; };
-		TEST000700000000000000F1 /* ActionLoggerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActionLoggerTests.swift; sourceTree = "<group>"; };
-||||||| 736de4e
-		KBRT000100000000000000F1 /* KeyboardEventRouterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardEventRouterTests.swift; sourceTree = "<group>"; };
-||||||| 736de4e
-		TEST000600000000000000F1 /* HighlightCoordinatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HighlightCoordinatorTests.swift; sourceTree = "<group>"; };
-||||||| 736de4e
-		TEST000600000000000000F1 /* ExtractionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExtractionTests.swift; sourceTree = "<group>"; };
-||||||| 736de4e
-		TEST000600000000000000F1 /* ClickHandlerGeometryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClickHandlerGeometryTests.swift; sourceTree = "<group>"; };
-||||||| 736de4e
 		TEST000600000000000000F1 /* SearchViewHelpersTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchViewHelpersTests.swift; sourceTree = "<group>"; };
 		TEST000700000000000000F1 /* HotkeyRecorderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotkeyRecorderTests.swift; sourceTree = "<group>"; };
 		TEST000800000000000000F1 /* LicenseViewTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LicenseViewTests.swift; sourceTree = "<group>"; };
 		TEST000900000000000000F1 /* ErrorViewTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ErrorViewTests.swift; sourceTree = "<group>"; };
 		TEST001000000000000000F1 /* HighlightRendererTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HighlightRendererTests.swift; sourceTree = "<group>"; };
+		TEST001100000000000000F1 /* ActionLoggerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActionLoggerTests.swift; sourceTree = "<group>"; };
+		TEST001200000000000000F1 /* AXSafeCastTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AXSafeCastTests.swift; sourceTree = "<group>"; };
+		TEST001300000000000000F1 /* ClickHandlerGeometryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClickHandlerGeometryTests.swift; sourceTree = "<group>"; };
+		TEST001400000000000000F1 /* ClickHandlerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClickHandlerTests.swift; sourceTree = "<group>"; };
+		TEST001500000000000000F1 /* CoordinateConverterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoordinateConverterTests.swift; sourceTree = "<group>"; };
+		TEST001600000000000000F1 /* ElementSearchServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ElementSearchServiceTests.swift; sourceTree = "<group>"; };
+		TEST001700000000000000F1 /* ErrorHandlingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ErrorHandlingTests.swift; sourceTree = "<group>"; };
+		TEST001800000000000000F1 /* ExtractionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExtractionTests.swift; sourceTree = "<group>"; };
+		TEST001900000000000000F1 /* HighlightCoordinatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HighlightCoordinatorTests.swift; sourceTree = "<group>"; };
+		TEST002000000000000000F1 /* KeyboardEventManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardEventManagerTests.swift; sourceTree = "<group>"; };
+		TEST002100000000000000F1 /* KeyboardEventRouterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardEventRouterTests.swift; sourceTree = "<group>"; };
+		TEST002200000000000000F1 /* LicenseManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LicenseManagerTests.swift; sourceTree = "<group>"; };
+		TEST002300000000000000F1 /* TestEventTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestEventTests.swift; sourceTree = "<group>"; };
+		TEST002400000000000000F1 /* UIElementTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UIElementTests.swift; sourceTree = "<group>"; };
 		ASSETS00000000000000F1 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		COORDCONV000000000000002 /* CoordinateConverter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoordinateConverter.swift; sourceTree = "<group>"; };
 		OVRLYMGR0000000000000002 /* OverlayWindowManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverlayWindowManager.swift; sourceTree = "<group>"; };
@@ -246,27 +243,25 @@
 				TEST000300000000000000F1 /* PerformanceTests.swift */,
 				TEST000400000000000000F1 /* IntegrationTests.swift */,
 				TEST000500000000000000F1 /* ElementFilterTests.swift */,
-				TEST000600000000000000F1 /* ErrorHandlingTests.swift */,
-				TEST000700000000000000F1 /* TestEventTests.swift */,
-||||||| 736de4e
-				TEST000600000000000000F1 /* ElementSearchServiceTests.swift */,
-||||||| 736de4e
-				TEST000600000000000000F1 /* LicenseManagerTests.swift */,
-				TEST000700000000000000F1 /* ActionLoggerTests.swift */,
-||||||| 736de4e
-				KBRT000100000000000000F1 /* KeyboardEventRouterTests.swift */,
-||||||| 736de4e
-				TEST000600000000000000F1 /* HighlightCoordinatorTests.swift */,
-||||||| 736de4e
-				TEST000600000000000000F1 /* ExtractionTests.swift */,
-||||||| 736de4e
-				TEST000600000000000000F1 /* ClickHandlerGeometryTests.swift */,
-||||||| 736de4e
 				TEST000600000000000000F1 /* SearchViewHelpersTests.swift */,
 				TEST000700000000000000F1 /* HotkeyRecorderTests.swift */,
 				TEST000800000000000000F1 /* LicenseViewTests.swift */,
 				TEST000900000000000000F1 /* ErrorViewTests.swift */,
 				TEST001000000000000000F1 /* HighlightRendererTests.swift */,
+				TEST001100000000000000F1 /* ActionLoggerTests.swift */,
+				TEST001200000000000000F1 /* AXSafeCastTests.swift */,
+				TEST001300000000000000F1 /* ClickHandlerGeometryTests.swift */,
+				TEST001400000000000000F1 /* ClickHandlerTests.swift */,
+				TEST001500000000000000F1 /* CoordinateConverterTests.swift */,
+				TEST001600000000000000F1 /* ElementSearchServiceTests.swift */,
+				TEST001700000000000000F1 /* ErrorHandlingTests.swift */,
+				TEST001800000000000000F1 /* ExtractionTests.swift */,
+				TEST001900000000000000F1 /* HighlightCoordinatorTests.swift */,
+				TEST002000000000000000F1 /* KeyboardEventManagerTests.swift */,
+				TEST002100000000000000F1 /* KeyboardEventRouterTests.swift */,
+				TEST002200000000000000F1 /* LicenseManagerTests.swift */,
+				TEST002300000000000000F1 /* TestEventTests.swift */,
+				TEST002400000000000000F1 /* UIElementTests.swift */,
 			);
 			path = ZaplrTests;
 			sourceTree = "<group>";
@@ -518,61 +513,30 @@
 			buildActionMask = 2147483647;
 			files = (
 				D26EE4A4B1A4447D9DAA4912 /* OverlayDisplayTests.swift in Sources */,
-
-||||||| 736de4e
-				TEST000100000000000000B1 /* ElementCacheTests.swift in Sources */,
-				/* TEST000100000000000000B1 ElementCacheTests.swift - removed: ElementCacheRepository not in scope */
-||||||| 736de4e
-				TEST000100000000000000B1 /* ElementCacheTests.swift in Sources */,
-				/* TEST000100000000000000B1  ElementCacheTests.swift - disabled: ElementCacheRepository removed */
-||||||| 736de4e
 				TEST000100000000000000B1 /* ElementCacheTests.swift in Sources */,
 				TEST000200000000000000B1 /* ErrorRecoveryTests.swift in Sources */,
-				/* TEST000300000000000000B1  PerformanceTests.swift - excluded: pre-existing compile errors */
-				/* TEST000400000000000000B1  IntegrationTests.swift - excluded: pre-existing compile errors */
-				/* TEST000500000000000000B1  ElementFilterTests.swift - excluded: pre-existing compile errors */
-				TEST000600000000000000B1 /* ErrorHandlingTests.swift in Sources */,
-				TEST000700000000000000B1 /* TestEventTests.swift in Sources */,
-||||||| 736de4e
-				TEST000300000000000000B1 /* PerformanceTests.swift in Sources */,
-				TEST000400000000000000B1 /* IntegrationTests.swift in Sources */,
-||||||| 736de4e
 				TEST000300000000000000B1 /* PerformanceTests.swift in Sources */,
 				TEST000400000000000000B1 /* IntegrationTests.swift in Sources */,
 				TEST000500000000000000B1 /* ElementFilterTests.swift in Sources */,
-				TEST000300000000000000B1 /* PerformanceTests.swift in Sources */,
-				TEST000400000000000000B1 /* IntegrationTests.swift in Sources */,
-				TEST000500000000000000B1 /* ElementFilterTests.swift in Sources */,
-				TEST000600000000000000B1 /* ElementSearchServiceTests.swift in Sources */,
-||||||| 736de4e
-				TEST000300000000000000B1 /* PerformanceTests.swift in Sources */,
-				TEST000400000000000000B1 /* IntegrationTests.swift in Sources */,
-				TEST000500000000000000B1 /* ElementFilterTests.swift in Sources */,
-				/* TEST000300000000000000B1 PerformanceTests.swift - removed: broken deps */
-				/* TEST000400000000000000B1 IntegrationTests.swift - removed: RustExtractor/ElementCacheRepository not in scope */
-				/* TEST000500000000000000B1 ElementFilterTests.swift - removed: nil not compatible with AXUIElement */
-				TEST000600000000000000B1 /* LicenseManagerTests.swift in Sources */,
-				TEST000700000000000000B1 /* ActionLoggerTests.swift in Sources */,
-||||||| 736de4e
-				TEST000300000000000000B1 /* PerformanceTests.swift in Sources */,
-				TEST000400000000000000B1 /* IntegrationTests.swift in Sources */,
-				TEST000500000000000000B1 /* ElementFilterTests.swift in Sources */,
-				/* TEST000300000000000000B1  PerformanceTests.swift - disabled: ElementCacheRepository removed */
-				/* TEST000400000000000000B1  IntegrationTests.swift - disabled: RustExtractor/ElementCacheRepository removed */
-				/* TEST000500000000000000B1  ElementFilterTests.swift - disabled: axElement:nil incompatible */
-				KBRT000100000000000000B1 /* KeyboardEventRouterTests.swift in Sources */,
-||||||| 736de4e
-				TEST000600000000000000B1 /* HighlightCoordinatorTests.swift in Sources */,
-||||||| 736de4e
-				TEST000600000000000000B1 /* ExtractionTests.swift in Sources */,
-||||||| 736de4e
-				TEST000600000000000000B1 /* ClickHandlerGeometryTests.swift in Sources */,
-||||||| 736de4e
 				TEST000600000000000000B1 /* SearchViewHelpersTests.swift in Sources */,
 				TEST000700000000000000B1 /* HotkeyRecorderTests.swift in Sources */,
 				TEST000800000000000000B1 /* LicenseViewTests.swift in Sources */,
 				TEST000900000000000000B1 /* ErrorViewTests.swift in Sources */,
 				TEST001000000000000000B1 /* HighlightRendererTests.swift in Sources */,
+				TEST001100000000000000B1 /* ActionLoggerTests.swift in Sources */,
+				TEST001200000000000000B1 /* AXSafeCastTests.swift in Sources */,
+				TEST001300000000000000B1 /* ClickHandlerGeometryTests.swift in Sources */,
+				TEST001400000000000000B1 /* ClickHandlerTests.swift in Sources */,
+				TEST001500000000000000B1 /* CoordinateConverterTests.swift in Sources */,
+				TEST001600000000000000B1 /* ElementSearchServiceTests.swift in Sources */,
+				TEST001700000000000000B1 /* ErrorHandlingTests.swift in Sources */,
+				TEST001800000000000000B1 /* ExtractionTests.swift in Sources */,
+				TEST001900000000000000B1 /* HighlightCoordinatorTests.swift in Sources */,
+				TEST002000000000000000B1 /* KeyboardEventManagerTests.swift in Sources */,
+				TEST002100000000000000B1 /* KeyboardEventRouterTests.swift in Sources */,
+				TEST002200000000000000B1 /* LicenseManagerTests.swift in Sources */,
+				TEST002300000000000000B1 /* TestEventTests.swift in Sources */,
+				TEST002400000000000000B1 /* UIElementTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

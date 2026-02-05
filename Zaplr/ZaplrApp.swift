@@ -464,7 +464,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
 
-        let licenseView = LicenseWindow {
+        let licenseView = LicenseWindow { [weak self] in
+            // Close trial expired popup if open
+            self?.trialWindow?.close()
+            self?.showTrialExpiredPopup = false
+
             Task { @MainActor [weak self] in
                 self?.licenseStatus = await LicenseManager.shared.checkLicenseStatus()
                 self?.menuBarManager.updateLicenseStatus(self?.licenseStatus ?? .trialActive(daysRemaining: 15))

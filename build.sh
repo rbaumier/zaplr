@@ -33,8 +33,8 @@ cp Zaplr/Assets.xcassets/menubar-icon.imageset/menubar-icon@2x.png build/Build/P
 # Code signing
 echo "🔏 Signing app bundle..."
 xattr -cr build/Build/Products/Release/Zaplr.app
-codesign --force --sign "${CODE_SIGN_IDENTITY:-"-"}" --options runtime build/Build/Products/Release/Zaplr.app/Contents/Frameworks/libzaplr.dylib
-codesign --force --sign "${CODE_SIGN_IDENTITY:-"-"}" --options runtime build/Build/Products/Release/Zaplr.app
+codesign --force --sign "${CODE_SIGN_IDENTITY:-"Apple Development"}" --options runtime build/Build/Products/Release/Zaplr.app/Contents/Frameworks/libzaplr.dylib
+codesign --force --sign "${CODE_SIGN_IDENTITY:-"Apple Development"}" --options runtime build/Build/Products/Release/Zaplr.app
 
 # Get version from Info.plist
 VERSION=$(defaults read "$(pwd)/build/Build/Products/Release/Zaplr.app/Contents/Info.plist" CFBundleShortVersionString)

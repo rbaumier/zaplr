@@ -195,6 +195,20 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
             setupWindow(device: dev)
         } else {
         }
+
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(screenParametersDidChange),
+            name: NSApplication.didChangeScreenParametersNotification,
+            object: nil
+        )
+    }
+
+    @objc private func screenParametersDidChange(_ notification: Notification) {
+        guard let screen = NSScreen.main else { return }
+        let frame = screen.frame
+        highlightWindow?.setFrame(frame, display: true)
+        metalView?.frame = CGRect(origin: .zero, size: frame.size)
     }
 
     private func setupWindow(device: MTLDevice) {

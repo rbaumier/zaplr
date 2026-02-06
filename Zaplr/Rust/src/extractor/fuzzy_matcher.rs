@@ -124,6 +124,8 @@ pub fn calculate_hybrid_score(
                 // Check if the character before the match is a word boundary
                 if pos == 0 || !candidate.chars().nth(pos - 1).unwrap_or(' ').is_alphanumeric() {
                     bonus = 150; // Word boundary match
+                } else {
+                    bonus = 100; // Substring match within a word
                 }
             }
             bonus
@@ -659,6 +661,28 @@ mod tests {
         assert!(!results.is_empty(), "Should have at least one Linux match");
         assert!(results[0].0 == 1 || results[0].0 == 2,
             "Expected Linux articles (idx 1 or 2) to be top match, but got idx {}",
+            results[0].0
+        );
+    }
+
+    #[test]
+    fn test_substring_match_microslop() {
+        // Regression test: "slop" should match "Microslop forced me to switch to Linux"
+        // even though "slop" is embedded inside the word "Microslop" (not at a word boundary)
+        let candidates = vec![
+            "Signaler",
+            "Microslop forced me to switch to Linux",
+        ];
+        let results = fuzzy_match("slop", &candidates, 10);
+
+        println!("\n=== Substring Match Test: 'slop' ===");
+        for (idx, score) in &results {
+            println!("  [{}] '{}' -> score: {}", idx, candidates[*idx], score);
+        }
+
+        assert!(!results.is_empty(), "Should find matches");
+        assert_eq!(results[0].0, 1,
+            "'Microslop' should rank above 'Signaler', but got index {}",
             results[0].0
         );
     }

@@ -37,6 +37,9 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
     // TODO: Remove when Rust StateMachine becomes single source of truth
     private var currentSelectedIndex: Int = 0
 
+    // Generation counter to cancel stale async label tasks
+    private var renderGeneration: UInt64 = 0
+
     // Track which highlights need redrawing (differential rendering)
     private var dirtyHighlightIndices: Set<Int> = []
 
@@ -369,6 +372,8 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         let phase1Time = (CFAbsoluteTimeGetCurrent() - renderStart) * 1000
 
         // PHASE 2: Compute and show labels ASYNC (heavy computation off main thread)
+        renderGeneration += 1
+        let currentGeneration = renderGeneration
         Task.detached(priority: .userInitiated) { [weak self] in
             guard let self = self else { return }
 
@@ -376,7 +381,8 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
                 highlightsWithLabels: highlightsWithLabels,
                 screenWidth: screenWidth,
                 screenHeight: screenHeight,
-                metalView: metalView
+                metalView: metalView,
+                generation: currentGeneration
             )
         }
     }
@@ -385,7 +391,8 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         highlightsWithLabels: [HighlightWithIndex],
         screenWidth: CGFloat,
         screenHeight: CGFloat,
-        metalView: MTKView
+        metalView: MTKView,
+        generation: UInt64
     ) async {
         let computeStart = CFAbsoluteTimeGetCurrent()
 
@@ -437,6 +444,9 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         // RETURN TO MAIN THREAD to add label layers (CALayer requires main thread)
         await MainActor.run { [weak self] in
             guard let self = self else { return }
+
+            // Bail out if a newer show() has been called — prevents stale labels
+            guard self.renderGeneration == generation else { return }
 
             let layerStart = CFAbsoluteTimeGetCurrent()
 

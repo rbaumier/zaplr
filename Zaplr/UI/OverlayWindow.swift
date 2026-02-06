@@ -552,13 +552,14 @@ class SearchInputWindowController: NSObject {
     }
 
     /// Select element directly by number (CMD+1 to CMD+5)
-    /// Maps cmd+N to the Nth element that has a visible label (skips static text)
+    /// ⌘1 = focused element, ⌘2-⌘5 = next non-static elements after focus
     func selectElementByNumber(_ number: Int) {
-        var labelCount = 0
-        for result in results {
+        var shortcutCount = 0
+        for index in selectedIndex..<results.count {
+            let result = results[index]
             if !result.element.isStaticText {
-                labelCount += 1
-                if labelCount == number {
+                shortcutCount += 1
+                if shortcutCount == number {
                     selectElement(result, keepOpen: false)
                     return
                 }

@@ -7,6 +7,7 @@ class HighlightCoordinator {
     private let renderer: HighlightRenderer
     private let stateMachine: StateMachine
     private var currentResults: [SearchResult] = []
+    private var currentShortcutStartIndex: Int = 0
 
     init() {
         self.renderer = HighlightRenderer()
@@ -35,8 +36,9 @@ class HighlightCoordinator {
             )
         }
 
-        // Store results BEFORE applyDiff (needed by createHighlights)
+        // Store results and shortcutStartIndex BEFORE applyDiff (needed by createHighlights)
         currentResults = results
+        currentShortcutStartIndex = shortcutStartIndex
 
         // Dispatch Show action to state machine
         let diff = stateMachine.dispatchShow(
@@ -49,11 +51,10 @@ class HighlightCoordinator {
         applyDiff(diff, targetScreen: targetScreen)
     }
 
-    /// Update selection without re-rendering elements
+    /// Update selection — labels are stable, only colors change
     func updateSelection(selectedIndex: Int) {
         debugLog("📍 HighlightCoordinator.updateSelection: selectedIndex=\(selectedIndex)")
         let diff = stateMachine.dispatchSelectIndex(selectedIndex)
-        debugLog("   StateDiff returned: \(diff)")
         applyDiff(diff, targetScreen: nil)
     }
 
@@ -83,9 +84,24 @@ class HighlightCoordinator {
     }
 
     /// Create highlights from results
-    func createHighlights(results: [SearchResult], selectedIndex: Int) -> [HighlightRenderer.Highlight] {
-        var highlights: [HighlightRenderer.Highlight] = []
+    /// ⌘N labels are stable — assigned from shortcutStartIndex, NOT from selectedIndex
+    func createHighlights(results: [SearchResult], selectedIndex: Int, shortcutStartIndex: Int) -> [HighlightRenderer.Highlight] {
+        // Pre-compute which indices get ⌘N labels: start from shortcutStartIndex (stable)
+        var shortcutByIndex: [Int: Int] = [:]
         var shortcutCount = 0
+        for index in shortcutStartIndex..<results.count {
+            let element = results[index].element
+            if !element.isStaticText {
+                shortcutCount += 1
+                if shortcutCount <= 5 {
+                    shortcutByIndex[index] = shortcutCount
+                } else {
+                    break
+                }
+            }
+        }
+
+        var highlights: [HighlightRenderer.Highlight] = []
 
         for (index, result) in results.enumerated() {
             var title = result.element.title
@@ -120,20 +136,14 @@ class HighlightCoordinator {
             // Truncate title to 10 characters max
             let truncatedTitle = title.count > 10 ? String(title.prefix(10)) : title
 
-            // Determine if element needs a label
-            let needsLabel = shouldShowLabel(for: result.element)
-
-            // Keyboard shortcuts (⌘1 to ⌘5) only count elements with visible labels
+            // Label: ⌘N if this element has a shortcut, otherwise title for icon-only elements, otherwise nil
             let label: String?
-            if !needsLabel {
-                label = nil
+            if let shortcutNumber = shortcutByIndex[index] {
+                label = "\(truncatedTitle) ⌘\(shortcutNumber)"
+            } else if shouldShowLabel(for: result.element) {
+                label = truncatedTitle
             } else {
-                shortcutCount += 1
-                if shortcutCount <= 5 {
-                    label = "\(truncatedTitle) ⌘\(shortcutCount)"
-                } else {
-                    label = truncatedTitle
-                }
+                label = nil
             }
 
             let style = HighlightRenderer.styleForSelection(isSelected: isSelected, isStaticText: result.element.isStaticText)
@@ -168,7 +178,8 @@ class HighlightCoordinator {
             debugLog("   🔴 FULL RENDER triggered!")
             let highlights = createHighlights(
                 results: currentResults,
-                selectedIndex: stateMachine.selectedIndex
+                selectedIndex: stateMachine.selectedIndex,
+                shortcutStartIndex: currentShortcutStartIndex
             )
             renderer.show(highlights: highlights, targetScreen: targetScreen)
 

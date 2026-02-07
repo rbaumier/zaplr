@@ -552,10 +552,10 @@ class SearchInputWindowController: NSObject {
     }
 
     /// Select element directly by number (CMD+1 to CMD+5)
-    /// ⌘1 = focused element, ⌘2-⌘5 = next non-static elements after focus
+    /// Must match label assignment in HighlightCoordinator.createHighlights
     func selectElementByNumber(_ number: Int) {
         var shortcutCount = 0
-        for index in selectedIndex..<results.count {
+        for index in shortcutStartIndex..<results.count {
             let result = results[index]
             if !result.element.isStaticText {
                 shortcutCount += 1

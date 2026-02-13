@@ -116,12 +116,7 @@ fn calculate_angle(source: &Rect, dest: &Rect, direction: Direction) -> f64 {
     }
 
     // Normalize to [0, 180]
-    while angle_deg > 180.0 {
-        angle_deg -= 360.0;
-    }
-    while angle_deg < 0.0 {
-        angle_deg += 360.0;
-    }
+    angle_deg = angle_deg.rem_euclid(360.0);
     if angle_deg > 180.0 {
         angle_deg = 360.0 - angle_deg;
     }

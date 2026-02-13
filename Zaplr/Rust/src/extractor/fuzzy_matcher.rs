@@ -4,6 +4,14 @@ use strsim::damerau_levenshtein;
 use unicode_normalization::UnicodeNormalization;
 pub use crate::common::Rect;
 
+const EXACT_MATCH_BONUS: i64 = 500;
+const WORD_MATCH_BONUS: i64 = 300;
+const PREFIX_MATCH_BONUS: i64 = 200;
+const WORD_BOUNDARY_BONUS: i64 = 150;
+const SUBSTRING_BONUS: i64 = 100;
+const WORD_CONCAT_BONUS: f64 = 350.0;
+const SINGLE_WORD_TYPO_BONUS: f64 = 400.0;
+
 /// Normalise string: lowercase + remove diacritics + normalize dashes
 /// Examples: "Boîte" -> "boite", "Café" -> "cafe", "[–]" -> "[-]"
 pub fn normalize(s: &str) -> String {
@@ -20,133 +28,102 @@ pub fn normalize(s: &str) -> String {
         .to_lowercase()
 }
 
+/// Word concatenation bonus: checks if query matches single words (typo) or consecutive words
+fn calculate_word_concat_bonus(query: &str, candidate: &str) -> i64 {
+    let words: Vec<&str> = candidate.split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .collect();
+
+    let mut best_score = 0;
+
+    // Check single word typos (for short queries <=6 chars)
+    if query.len() <= 6 {
+        for word in &words {
+            let distance = damerau_levenshtein(query, word);
+            if distance <= 2 && word.len() >= 3 {
+                let similarity = 1.0 - (distance as f64 / word.len().max(query.len()) as f64);
+                let score = (similarity * SINGLE_WORD_TYPO_BONUS) as i64;
+                best_score = best_score.max(score);
+            }
+        }
+    }
+
+    // Check word concatenations (2-3 consecutive words)
+    for window_size in 2..=3 {
+        for i in 0..words.len().saturating_sub(window_size - 1) {
+            let concatenated = words[i..i + window_size].join("");
+            let distance = damerau_levenshtein(query, &concatenated);
+            let max_distance = (query.len().max(concatenated.len()) as f64 * 0.3) as usize;
+            if distance <= max_distance && concatenated.len() >= 3 {
+                let similarity = 1.0 - (distance as f64 / query.len().max(concatenated.len()) as f64);
+                let score = (similarity * WORD_CONCAT_BONUS) as i64;
+                best_score = best_score.max(score);
+            }
+        }
+    }
+
+    best_score
+}
+
+/// Levenshtein score: typo tolerance via edit distance similarity ratio
+fn calculate_levenshtein_score(query: &str, candidate: &str) -> i64 {
+    if query.len() < 2 {
+        return 0;
+    }
+    let distance = damerau_levenshtein(query, candidate);
+    let max_len = query.len().max(candidate.len());
+    let similarity_ratio = 1.0 - (distance as f64 / max_len as f64);
+    (similarity_ratio.max(0.0) * 100.0) as i64
+}
+
+/// Word boundary bonus: favors whole word, prefix, and boundary matches
+fn calculate_word_boundary_bonus(query: &str, candidate: &str) -> i64 {
+    if candidate == query {
+        return EXACT_MATCH_BONUS;
+    }
+
+    let words: Vec<&str> = candidate.split(|c: char| !c.is_alphanumeric()).collect();
+
+    if words.contains(&query) {
+        WORD_MATCH_BONUS
+    } else if candidate.starts_with(query) {
+        PREFIX_MATCH_BONUS
+    } else if let Some(pos) = candidate.find(query) {
+        if pos == 0 || !candidate.chars().nth(pos - 1).unwrap_or(' ').is_alphanumeric() {
+            WORD_BOUNDARY_BONUS
+        } else {
+            SUBSTRING_BONUS
+        }
+    } else {
+        0
+    }
+}
+
 /// Calculate hybrid score: Universal ranking system (never rejects)
 ///
-/// Strategy:
-/// 1. ALWAYS calculate both skim and levenshtein scores
-/// 2. Apply word boundary bonus for whole word matches
-/// 3. Apply length penalty to favor candidates with similar length to query
-/// 4. Final score = ((skim_score × 10) + levenshtein_score) × length_penalty_factor + word_bonus
-///    → Word bonus is added AFTER penalty to avoid dilution by length differences
-///    → This is a RANKER, not a FILTER. Every candidate gets a score.
+/// Combines skim (subsequence), levenshtein (typo tolerance), word boundary,
+/// and word concatenation bonuses with a length penalty.
+/// This is a RANKER, not a FILTER. Every candidate gets a score.
 pub fn calculate_hybrid_score(
     skim: &SkimMatcherV2,
     query: &str,
     candidate: &str,
 ) -> i64 {
-    // 1. Skim score (subsequence matching) - ALWAYS calculated
-    let skim_score = skim
-        .fuzzy_match(candidate, query)
-        .unwrap_or(0);
+    let skim_score = skim.fuzzy_match(candidate, query).unwrap_or(0);
+    let word_concat_bonus = calculate_word_concat_bonus(query, candidate);
+    let lev_score = calculate_levenshtein_score(query, candidate);
+    let word_bonus = calculate_word_boundary_bonus(query, candidate);
 
-    // 2. Word concatenation bonus: Check if query matches consecutive words
-    // Examples:
-    // - "z3fapi" → "Z3" + "API" (concatenated words)
-    // - "fgpa" → "FPGA" (single word typo)
-    // 2. Word concatenation bonus: Check if query matches consecutive words
-    // Inputs are already normalized (lowercased) by callers via normalize()
-    let word_concat_bonus = {
-        let words: Vec<&str> = candidate.split(|c: char| !c.is_alphanumeric())
-            .filter(|w| !w.is_empty())
-            .collect();
-
-        let mut best_score = 0;
-
-        // Check single word typos (for short queries <=6 chars)
-        if query.len() <= 6 {
-            for word in &words {
-                let distance = damerau_levenshtein(query, word);
-
-                // Close match to a word (1-2 letter difference)
-                if distance <= 2 && word.len() >= 3 {
-                    let similarity = 1.0 - (distance as f64 / word.len().max(query.len()) as f64);
-                    let score = (similarity * 400.0) as i64;
-                    best_score = best_score.max(score);
-                }
-            }
-        }
-
-        // Check word concatenations (2-3 consecutive words)
-        for window_size in 2..=3 {
-            for i in 0..words.len().saturating_sub(window_size - 1) {
-                let concatenated = words[i..i + window_size].join("");
-                let distance = damerau_levenshtein(query, &concatenated);
-
-                // Allow more distance for concatenations (up to 30% of length)
-                let max_distance = (query.len().max(concatenated.len()) as f64 * 0.3) as usize;
-                if distance <= max_distance && concatenated.len() >= 3 {
-                    let similarity = 1.0 - (distance as f64 / query.len().max(concatenated.len()) as f64);
-                    let score = (similarity * 350.0) as i64; // Big bonus for concatenation match
-                    best_score = best_score.max(score);
-                }
-            }
-        }
-
-        best_score
-    };
-
-    // 3. Levenshtein score (typo tolerance) - ALWAYS calculated
-    let lev_score = if query.len() >= 2 {
-        let distance = damerau_levenshtein(query, candidate);
-        let max_len = query.len().max(candidate.len());
-
-        // Calculate similarity ratio (NO REJECTION, just scoring)
-        let similarity_ratio = 1.0 - (distance as f64 / max_len as f64);
-        (similarity_ratio.max(0.0) * 100.0) as i64
-    } else {
-        0
-    };
-
-    // 4. Word boundary bonus: favor whole word matches
-    // Examples:
-    // - "track" in "track the activity" → complete word bonus (300)
-    // - "track" matching "track" exactly → exact match bonus (500)
-    // - "track" in "uncracked" → no bonus (substring in middle of word)
-    // 4. Word boundary bonus: favor whole word matches
-    // Inputs are already normalized (lowercased) by callers via normalize()
-    let word_bonus = if candidate == query {
-        // Exact match: highest bonus
-        500
-    } else {
-        // Check if query appears as a complete word (surrounded by non-alphanumeric)
-        let words: Vec<&str> = candidate.split(|c: char| !c.is_alphanumeric()).collect();
-
-        if words.iter().any(|w| *w == query) {
-            // Complete word match: "track" is a complete word in "track the activity"
-            300
-        } else if candidate.starts_with(query) {
-            // Prefix match: query is at start of candidate
-            200
-        } else {
-            // Check if query starts at a word boundary
-            let mut bonus = 0;
-            if let Some(pos) = candidate.find(query) {
-                // Check if the character before the match is a word boundary
-                if pos == 0 || !candidate.chars().nth(pos - 1).unwrap_or(' ').is_alphanumeric() {
-                    bonus = 150; // Word boundary match
-                } else {
-                    bonus = 100; // Substring match within a word
-                }
-            }
-            bonus
-        }
-    };
-
-    // 5. Length penalty factor (penalize candidates with very different length)
+    // Length penalty factor
     let length_diff = (query.len() as i64 - candidate.len() as i64).abs();
     let max_len = query.len().max(candidate.len()) as f64;
     let length_penalty_factor = 1.0 - (length_diff as f64 / max_len);
 
-    // 6. Combined score: Apply length penalty to base score, then add bonuses
-    // This ensures bonuses are not diluted by length penalty
+    // Combined: apply length penalty to base score, then add bonuses
     let base_score = (skim_score * 10) + lev_score;
     let penalized_score = base_score as f64 * length_penalty_factor;
-    let final_score = (penalized_score + word_bonus as f64 + word_concat_bonus as f64).max(1.0);
-
-    final_score as i64
+    (penalized_score + word_bonus as f64 + word_concat_bonus as f64).max(1.0) as i64
 }
-
-
 
 #[cfg(test)]
 mod tests {
@@ -426,15 +403,6 @@ mod tests {
 
         assert!(!results.is_empty(), "Should find matches");
 
-        // Debug: Print scores to understand scoring behavior
-        println!("\n=== Scoring for 'Download' ===");
-        for (idx, score) in &results {
-            println!("  [{}] '{}' -> score: {}", idx, candidates[*idx], score);
-        }
-
-        // The algorithm may prioritize "Downloader Settings" due to prefix matching
-        // This is actually correct behavior - exact prefix matches score higher than
-        // exact matches in longer strings. Let's verify the exact match is in top 3.
         let indices: Vec<usize> = results.iter().map(|r| r.0).collect();
         assert!(indices.contains(&2), "Exact 'Download' should be in results");
         assert!(results.len() >= 3, "Should have all 3 candidates");
@@ -495,13 +463,6 @@ mod tests {
 
         assert!(!results.is_empty(), "Should find matches");
 
-        // All should have same score (exact match)
-        println!("\n=== Tiebreaker Test: All 'Search' scores ===");
-        for (idx, score) in &results {
-            println!("  [{}] '{}' score: {} area: {}", idx, candidates[*idx], score, rects[*idx].area());
-        }
-
-        // After fix: Index 1 (largest area: 20000) should be first
         assert_eq!(results[0].0, 1,
             "Largest 'Search' element (index 1, area 20000) should win tiebreaker, but got index {} (area {})",
             results[0].0,
@@ -523,14 +484,6 @@ mod tests {
 
         assert!(!results.is_empty(), "Should find matches");
 
-        // Debug: Print scores to understand scoring behavior
-        println!("\n=== Word Boundary Bonus Test: 'track' ===");
-        for (idx, score) in &results {
-            println!("  [{}] '{}' -> score: {}", idx, candidates[*idx], score);
-        }
-
-        // "track" as a complete word should score higher than "track" as substring
-        // Even with longer title (65 chars), word_bonus should overcome length penalty
         assert_eq!(results[0].0, 1,
             "'track the neural activity' (complete word) should score higher than 'uncracked' (substring), but got index {}. Scores: [0]={}, [1]={}",
             results[0].0,
@@ -612,14 +565,6 @@ mod tests {
 
         let results = fuzzy_match("fgpa", &candidates, 10);
 
-        // Debug: Print scores
-        println!("\n=== Typo Test: 'fgpa' (typo of 'fpga') ===");
-        for (idx, score) in &results {
-            println!("  [{}] '{}' -> score: {}", idx, candidates[*idx], score);
-        }
-
-        // With threshold, both might be filtered out if scores are too low
-        // For now, just check if we get any results
         if results.is_empty() {
             panic!("No results found for 'fgpa' - both candidates filtered out by threshold");
         }
@@ -647,12 +592,6 @@ mod tests {
 
         let results = fuzzy_match("linx", &candidates, 10);
 
-        println!("\n=== Real HN Test: 'linx' matching ===");
-        for (idx, score) in &results {
-            println!("  [{}] '{}' -> score: {}", idx, candidates[*idx], score);
-        }
-
-        // "hide" should be filtered out (score < 40)
         assert!(!results.iter().any(|(idx, _)| *idx == 0),
             "'hide' should be filtered out (score < 40), but it appears in results"
         );
@@ -675,11 +614,6 @@ mod tests {
         ];
         let results = fuzzy_match("slop", &candidates, 10);
 
-        println!("\n=== Substring Match Test: 'slop' ===");
-        for (idx, score) in &results {
-            println!("  [{}] '{}' -> score: {}", idx, candidates[*idx], score);
-        }
-
         assert!(!results.is_empty(), "Should find matches");
         assert_eq!(results[0].0, 1,
             "'Microslop' should rank above 'Signaler', but got index {}",
@@ -697,11 +631,6 @@ mod tests {
         ];
 
         let results = fuzzy_match("Romain", &candidates, 10);
-
-        println!("\n=== Twitter Account Switch: 'Romain' ===");
-        for (idx, score) in &results {
-            println!("  [{}] '{}...' -> score: {}", idx, &candidates[*idx][..candidates[*idx].len().min(50)], score);
-        }
 
         assert!(!results.is_empty(), "Should find matches");
         assert_eq!(results[0].0, 1,

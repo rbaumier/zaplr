@@ -71,6 +71,9 @@
 use std::collections::HashMap;
 use crate::common::{Rect, rust_log};
 
+const GRID_CELL_SIZE: f64 = 100.0;
+const COLLISION_MARGIN: f64 = 2.0;
+
 /// Spatial grid for fast collision detection
 struct SpatialGrid {
     grid: HashMap<(i32, i32), Vec<Rect>>,
@@ -93,7 +96,7 @@ impl SpatialGrid {
 
         for cx in x_start..=x_end {
             for cy in y_start..=y_end {
-                self.grid.entry((cx, cy)).or_insert_with(Vec::new).push(rect);
+                self.grid.entry((cx, cy)).or_default().push(rect);
             }
         }
     }
@@ -141,7 +144,33 @@ pub struct LabelInput {
 pub struct LabelPosition {
     pub x: f64,
     pub y: f64,
-    pub is_default_position: bool,  // true si le label est au centre de l'icône
+    pub is_default_position: bool,  // true if the label is centered on the icon
+}
+
+/// Parameters shared across vertical search phases
+struct VerticalSearchCtx<'a> {
+    label: &'a LabelInput,
+    centered_x: f64,
+    centered_y: f64,
+    screen_height: f64,
+    label_grid: &'a SpatialGrid,
+    icon_grid: &'a SpatialGrid,
+    collision_margin: f64,
+    vertical_step: f64,
+}
+
+impl VerticalSearchCtx<'_> {
+    fn in_bounds(&self, test_y: f64) -> bool {
+        test_y >= 0.0 && test_y + self.label.label_height <= self.screen_height
+    }
+
+    fn test_rect(&self, test_y: f64) -> Rect {
+        Rect::new(self.centered_x, test_y, self.label.label_width, self.label.label_height)
+    }
+
+    fn pos_at(&self, test_y: f64) -> LabelPosition {
+        LabelPosition { x: self.centered_x, y: test_y, is_default_position: false }
+    }
 }
 
 pub struct LabelPlacer {
@@ -165,7 +194,7 @@ impl LabelPlacer {
     }
 
     /// Validate and filter invalid labels
-    fn validate_labels(&mut self) -> usize {
+    fn retain_valid_labels(&mut self) -> usize {
         let original_count = self.labels.len();
 
         self.labels.retain(|(label, _)| {
@@ -215,6 +244,94 @@ impl LabelPlacer {
         rust_log(&format!("✅ Sorted {} labels", self.labels.len()));
     }
 
+    /// Search upward in close range, returning best no-icon and with-icon positions
+    fn search_upward_close(
+        ctx: &VerticalSearchCtx,
+        max_offset_close: f64,
+    ) -> (Option<LabelPosition>, Option<(LabelPosition, f64)>) {
+        let mut found_no_icon = None;
+        let mut found_with_icon = None;
+
+        for i in 1..=((max_offset_close / ctx.vertical_step) as i32) {
+            let offset = (i as f64) * ctx.vertical_step;
+            let test_y = ctx.centered_y - offset;
+
+            if ctx.in_bounds(test_y) {
+                let test_rect = ctx.test_rect(test_y);
+
+                if !ctx.label_grid.has_collision(test_rect, ctx.collision_margin) {
+                    if !ctx.icon_grid.has_collision(test_rect, 0.0) {
+                        found_no_icon = Some(ctx.pos_at(test_y));
+                        rust_log(&format!("    ✅ Vertical offset up: -{:.1}px → ({:.1}, {:.1}) [no icon]", offset, ctx.centered_x, test_y));
+                        break;
+                    } else if found_with_icon.is_none() {
+                        found_with_icon = Some((ctx.pos_at(test_y), offset));
+                    }
+                }
+            }
+        }
+
+        (found_no_icon, found_with_icon)
+    }
+
+    /// Search upward in extended range (beyond close range up to max_offset)
+    fn search_upward_extended(
+        ctx: &VerticalSearchCtx,
+        max_offset_close: f64,
+        max_offset: f64,
+    ) -> Option<LabelPosition> {
+        for i in ((max_offset_close / ctx.vertical_step) as i32 + 1)..=((max_offset / ctx.vertical_step) as i32) {
+            let offset = (i as f64) * ctx.vertical_step;
+            let test_y = ctx.centered_y - offset;
+
+            if ctx.in_bounds(test_y) {
+                let test_rect = ctx.test_rect(test_y);
+
+                if !ctx.label_grid.has_collision(test_rect, ctx.collision_margin) && !ctx.icon_grid.has_collision(test_rect, 0.0) {
+                    return Some(ctx.pos_at(test_y));
+                }
+            }
+        }
+        None
+    }
+
+    /// Search downward, returning best no-icon and with-icon positions
+    fn search_downward(
+        ctx: &VerticalSearchCtx,
+        max_offset: f64,
+        current_best_no_icon: &Option<LabelPosition>,
+    ) -> (Option<LabelPosition>, Option<(LabelPosition, f64)>) {
+        let mut found_no_icon = None;
+        let mut found_with_icon = None;
+
+        for i in 1..=((max_offset / ctx.vertical_step) as i32) {
+            let offset = (i as f64) * ctx.vertical_step;
+            let test_y = ctx.centered_y + offset;
+
+            if ctx.in_bounds(test_y) {
+                let test_rect = ctx.test_rect(test_y);
+
+                if !ctx.label_grid.has_collision(test_rect, ctx.collision_margin) {
+                    if !ctx.icon_grid.has_collision(test_rect, 0.0) {
+                        let current_best_dist = match current_best_no_icon {
+                            Some(pos) => (pos.y - ctx.centered_y).abs(),
+                            None => f64::MAX
+                        };
+
+                        if offset < current_best_dist {
+                            found_no_icon = Some(ctx.pos_at(test_y));
+                            break;
+                        }
+                    } else if found_with_icon.is_none() {
+                        found_with_icon = Some((ctx.pos_at(test_y), offset));
+                    }
+                }
+            }
+        }
+
+        (found_no_icon, found_with_icon)
+    }
+
     /// Find best vertical offset position for a label
     fn find_best_vertical_position(
         &self,
@@ -225,97 +342,35 @@ impl LabelPlacer {
         icon_grid: &SpatialGrid,
         collision_margin: f64,
     ) -> LabelPosition {
-        let vertical_step = 5.0;
         let max_offset_close = 35.0;
         let max_offset = 100.0;
         let max_acceptable_distance = 50.0;
 
-        let overlaps_other_icon = |test_rect: &Rect| -> bool {
-            icon_grid.has_collision(*test_rect, 0.0)
+        let ctx = VerticalSearchCtx {
+            label, centered_x, centered_y,
+            screen_height: self.screen_height,
+            label_grid, icon_grid, collision_margin,
+            vertical_step: 5.0,
         };
 
-        let mut found_no_icon: Option<LabelPosition> = None;
-        let mut found_with_icon: Option<(LabelPosition, f64)> = None;
-
         // Phase 1: Search upward (close range)
-        for i in 1..=((max_offset_close / vertical_step) as i32) {
-            let offset = (i as f64) * vertical_step;
-            let test_y = centered_y - offset;
-
-            if test_y >= 0.0 && test_y + label.label_height <= self.screen_height {
-                let test_rect = Rect::new(centered_x, test_y, label.label_width, label.label_height);
-
-                if !label_grid.has_collision(test_rect, collision_margin) {
-                    let overlaps_icon = overlaps_other_icon(&test_rect);
-                    if !overlaps_icon {
-                        found_no_icon = Some(LabelPosition { x: centered_x, y: test_y, is_default_position: false });
-                        rust_log(&format!("    ✅ Vertical offset up: -{:.1}px → ({:.1}, {:.1}) [no icon]", offset, centered_x, test_y));
-                        break;
-                    } else if found_with_icon.is_none() {
-                        found_with_icon = Some((LabelPosition { x: centered_x, y: test_y, is_default_position: false }, offset));
-                    }
-                }
-            }
-        }
+        let (mut found_no_icon, mut found_with_icon) = Self::search_upward_close(&ctx, max_offset_close);
 
         // Phase 2: Search upward (extended range)
         if found_no_icon.is_none() {
-            for i in ((max_offset_close / vertical_step) as i32 + 1)..=((max_offset / vertical_step) as i32) {
-                let offset = (i as f64) * vertical_step;
-                let test_y = centered_y - offset;
-
-                if test_y >= 0.0 && test_y + label.label_height <= self.screen_height {
-                    let test_rect = Rect {
-                        x: centered_x,
-                        y: test_y,
-                        width: label.label_width,
-                        height: label.label_height,
-                    };
-
-                    if !label_grid.has_collision(test_rect, collision_margin) && !overlaps_other_icon(&test_rect) {
-                        found_no_icon = Some(LabelPosition { x: centered_x, y: test_y, is_default_position: false });
-                        break;
-                    }
-                }
-            }
+            found_no_icon = Self::search_upward_extended(&ctx, max_offset_close, max_offset);
         }
 
-        // Phase 3: Search downward if needed
-        let has_good_close_position = match &found_no_icon {
-            Some(pos) => (pos.y - centered_y).abs() <= max_offset_close,
-            None => false
-        };
+        // Phase 3: Search downward if no good close position found
+        let has_good_close_position = matches!(&found_no_icon, Some(pos) if (pos.y - centered_y).abs() <= max_offset_close);
 
         if !has_good_close_position {
-            for i in 1..=((max_offset / vertical_step) as i32) {
-                let offset = (i as f64) * vertical_step;
-                let test_y = centered_y + offset;
-
-                if test_y >= 0.0 && test_y + label.label_height <= self.screen_height {
-                    let test_rect = Rect {
-                        x: centered_x,
-                        y: test_y,
-                        width: label.label_width,
-                        height: label.label_height,
-                    };
-
-                    if !label_grid.has_collision(test_rect, collision_margin) {
-                        let overlaps_icon = overlaps_other_icon(&test_rect);
-                        if !overlaps_icon {
-                            let current_best_dist = match &found_no_icon {
-                                Some(pos) => (pos.y - centered_y).abs(),
-                                None => f64::MAX
-                            };
-
-                            if offset < current_best_dist {
-                                found_no_icon = Some(LabelPosition { x: centered_x, y: test_y, is_default_position: false });
-                                break;
-                            }
-                        } else if found_with_icon.is_none() {
-                            found_with_icon = Some((LabelPosition { x: centered_x, y: test_y, is_default_position: false }, offset));
-                        }
-                    }
-                }
+            let (down_no_icon, down_with_icon) = Self::search_downward(&ctx, max_offset, &found_no_icon);
+            if down_no_icon.is_some() {
+                found_no_icon = down_no_icon;
+            }
+            if found_with_icon.is_none() {
+                found_with_icon = down_with_icon;
             }
         }
 
@@ -326,9 +381,7 @@ impl LabelPlacer {
 
                 if dist_no_icon <= max_acceptable_distance {
                     pos_no_icon
-                } else if offset_with_icon <= max_offset_close {
-                    pos_with_icon
-                } else if offset_with_icon < dist_no_icon {
+                } else if offset_with_icon <= max_offset_close || offset_with_icon < dist_no_icon {
                     pos_with_icon
                 } else {
                     pos_no_icon
@@ -349,12 +402,12 @@ impl LabelPlacer {
 
         rust_log(&format!("🦀 [Rust LabelPlacer] Starting optimized algorithm for {} labels", self.labels.len()));
 
-        self.validate_labels();
+        self.retain_valid_labels();
         self.sort_labels_by_position();
 
         rust_log("🔄 Creating spatial grids...");
-        let mut label_grid = SpatialGrid::new(100.0);
-        let mut icon_grid = SpatialGrid::new(100.0);
+        let mut label_grid = SpatialGrid::new(GRID_CELL_SIZE);
+        let mut icon_grid = SpatialGrid::new(GRID_CELL_SIZE);
 
         for (label, _) in &self.labels {
             let icon_rect = Rect::new(
@@ -369,9 +422,9 @@ impl LabelPlacer {
         rust_log(&format!("✅ Populated icon_grid for {} labels", self.labels.len()));
 
         let mut positions = vec![LabelPosition { x: 0.0, y: 0.0, is_default_position: false }; self.labels.len()];
-        let collision_margin = 2.0;
+        let collision_margin = COLLISION_MARGIN;
 
-        for (_icon_index, (label, original_index)) in self.labels.iter().enumerate() {
+        for (label, original_index) in &self.labels {
             let centered_x = label.anchor_x - label.label_width / 2.0;
             let centered_y = label.anchor_y - label.label_height / 2.0;
 

@@ -67,8 +67,12 @@ impl State {
     pub fn dispatch(&mut self, action: Action) -> StateDiff {
         match action {
             Action::Show { elements, selected_index, shortcut_start_index } => {
+                self.selected_index = if elements.is_empty() {
+                    0
+                } else {
+                    selected_index.min(elements.len() - 1)
+                };
                 self.elements = elements;
-                self.selected_index = selected_index;
                 self.shortcut_start_index = shortcut_start_index;
                 self.is_showing = true;
                 StateDiff::FullRender
@@ -236,7 +240,7 @@ mod tests {
         });
 
         assert_eq!(diff, StateDiff::FullRender);
-        assert_eq!(state.selected_index(), 5);
+        assert_eq!(state.selected_index(), 0); // Clamped to len-1 = 0
         assert!(state.is_showing());
     }
 

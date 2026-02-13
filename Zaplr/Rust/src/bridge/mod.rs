@@ -202,8 +202,7 @@ pub fn search_with_context_bridge(
         .collect();
 
     // Perform contextual search with aliases
-    let ctx = SearchContext::new();
-    let results = ctx.search_contextual_with_aliases(&query, &candidates_refs, &aliases_parsed, &rust_rects, focused_index);
+    let results = SearchContext::search_contextual_with_aliases(&query, &candidates_refs, &aliases_parsed, &rust_rects, focused_index);
 
     #[cfg(feature = "debug-logging")]
     eprintln!("🦀 Rust: Found {} results", results.len());

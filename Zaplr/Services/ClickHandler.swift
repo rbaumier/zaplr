@@ -165,8 +165,20 @@ class ClickHandler {
             debugLog("   Skipping AXPress: clickType=\(clickType), hasAxElement=\(element.axElement != nil), role=\(element.role)")
         }
 
-        // Find a safe click point that avoids overlapping elements
-        let clickPoint = findSafeClickPoint(for: element)
+        // For multi-line browser links, click at top-right of bounding box
+        // Center of bounding box may land on non-link text (AX reports bounding rect for inline wrapped elements)
+        let clickPoint: CGPoint
+        let isMultiLineBrowserLink = isBrowser && element.hasRole(.link) && element.frame.height > 25
+        if isMultiLineBrowserLink {
+            clickPoint = CGPoint(
+                x: element.frame.maxX - Constants.clickSafePadding,
+                y: element.frame.minY + Constants.clickSafePadding
+            )
+            debugLog("   📐 Multi-line browser link: clicking top-right at \(clickPoint) instead of center")
+        } else {
+            // Find a safe click point that avoids overlapping elements
+            clickPoint = findSafeClickPoint(for: element)
+        }
         debugLog("   Clicking at: \(clickPoint)")
 
         // Always use mouse simulation for consistent behavior

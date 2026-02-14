@@ -58,3 +58,4 @@ Version from `MARKETING_VERSION` Xcode build setting. Notarize with `NOTARIZE=1 
 
 - **SourceKit diagnostics are noise for multi-file Swift projects** — reports "Cannot find X in scope" for types in other files. Only `bash build.sh` is the source of truth for compile errors.
 - **Never use `replace_all` when the search string appears in both call sites and declarations** — e.g. replacing `getAttribute(element:` also corrupts `func getAttribute(element:`. Use targeted edits instead.
+- **Chrome AX frames for inline wrapped elements are bounding boxes** — multi-line `<a>` links get a frame covering all text lines including surrounding non-link text. `AXBoundsForRange`/`AXNumberOfCharacters` return nil in Chrome. Click at top-right of bbox (always on link's first line) instead of center (may land on non-link text).

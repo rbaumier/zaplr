@@ -99,7 +99,12 @@ class SpecialCaseHandlers {
         multiSearchQuery["AXSearchKey"] = searchKeys
 
         if let rawElements = propertyExtractor.getParameterizedAttribute(element: webArea, attribute: "AXUIElementsForSearchPredicate", parameter: multiSearchQuery as CFTypeRef) as? [AXUIElement] {
-            let filteredElements = rawElements.compactMap { propertyExtractor.createUIElement(from: $0) }
+            // Filter out AXStaticText — non-interactive text nodes returned by some browsers' search predicates
+            let interactiveElements = rawElements.filter { element in
+                let role = propertyExtractor.getAttribute(element: element, attribute: kAXRoleAttribute) as? String
+                return role != AXRole.staticText.rawValue
+            }
+            let filteredElements = interactiveElements.compactMap { propertyExtractor.createUIElement(from: $0) }
 
             debugLog("🔍 Multi-key: \(rawElements.count) raw -> \(filteredElements.count) filtered")
 
@@ -115,7 +120,11 @@ class SpecialCaseHandlers {
             singleSearchQuery["AXSearchKey"] = searchKey
 
             if let rawElements = propertyExtractor.getParameterizedAttribute(element: webArea, attribute: "AXUIElementsForSearchPredicate", parameter: singleSearchQuery as CFTypeRef) as? [AXUIElement] {
-                elements.append(contentsOf: rawElements.compactMap { propertyExtractor.createUIElement(from: $0) })
+                let interactiveElements = rawElements.filter { element in
+                    let role = propertyExtractor.getAttribute(element: element, attribute: kAXRoleAttribute) as? String
+                    return role != AXRole.staticText.rawValue
+                }
+                elements.append(contentsOf: interactiveElements.compactMap { propertyExtractor.createUIElement(from: $0) })
             }
         }
 

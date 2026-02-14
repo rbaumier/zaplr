@@ -167,14 +167,16 @@ class ClickHandler {
 
         // For multi-line browser links, click at top-right of bounding box
         // Center of bounding box may land on non-link text (AX reports bounding rect for inline wrapped elements)
+        // Use height-scaled padding to stay inside border-radius of styled buttons
         let clickPoint: CGPoint
         let isMultiLineBrowserLink = isBrowser && element.hasRole(.link) && element.frame.height > 25
         if isMultiLineBrowserLink {
+            let inset = max(Constants.clickSafePadding, element.frame.height * 0.25)
             clickPoint = CGPoint(
-                x: element.frame.maxX - Constants.clickSafePadding,
-                y: element.frame.minY + Constants.clickSafePadding
+                x: element.frame.maxX - inset,
+                y: element.frame.minY + inset
             )
-            debugLog("   📐 Multi-line browser link: clicking top-right at \(clickPoint) instead of center")
+            debugLog("   📐 Multi-line browser link: clicking top-right (inset=\(inset)) at \(clickPoint)")
         } else {
             // Find a safe click point that avoids overlapping elements
             clickPoint = findSafeClickPoint(for: element)

@@ -170,7 +170,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             ActionLogger.shared.log("show_overlay", context: ["targetApp": targetApp?.bundleIdentifier ?? "nil"])
         }
 
-
         // Debug: write to custom log file
         debugLog("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
         debugLog("🚀 showOverlay() called")
@@ -299,62 +298,57 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 self.overlayController.hide()
             }
 
-            // Use DispatchQueue.main.async to ensure we're on main thread
-            DispatchQueue.main.async { [weak self] in
-                guard let self = self else { return }
-
-                // If window already exists and is visible, bring it to front
-                if let window = self.preferencesWindow, window.isVisible {
-                    debugLog("🪟 Preferences window already exists, bringing to front")
-                    window.makeKeyAndOrderFront(nil)
-                    NSApp.activate()
-                    return
-                }
-
-                debugLog("🪟 Creating new preferences window")
-
-                let contentView = PreferencesWindow(
-                    onShortcutChanged: { [weak self] in
-                        debugLog("🔄 Shortcut changed callback")
-                        self?.reloadHotkeys()
-                    },
-                    onMenuBarVisibilityChanged: { [weak self] visible in
-                        debugLog("🔄 Menu bar visibility changed: \(visible)")
-                        self?.menuBarManager.setVisible(visible)
-                    }
-                )
-
-                let window = NSWindow(
-                    contentRect: NSRect(x: 0, y: 0, width: 500, height: 400),
-                    styleMask: [.titled, .closable],
-                    backing: .buffered,
-                    defer: false
-                )
-                window.center()
-                window.title = "Settings"
-                window.contentView = NSHostingView(rootView: contentView)
-                window.isReleasedWhenClosed = false
-
-                debugLog("🪟 Window created, showing...")
+            // If window already exists and is visible, bring it to front
+            if let window = self.preferencesWindow, window.isVisible {
+                debugLog("🪟 Preferences window already exists, bringing to front")
                 window.makeKeyAndOrderFront(nil)
                 NSApp.activate()
-
-                self.preferencesWindow = window
-                KeyboardEventManager.shared.setPreferencesOpen(true)
-
-                // Observe window close to update KeyboardEventManager
-                NotificationCenter.default.addObserver(
-                    forName: NSWindow.willCloseNotification,
-                    object: window,
-                    queue: .main
-                ) { _ in
-                    TestingEnvironment.shared.execute(actionName: "close_preferences") {
-                        KeyboardEventManager.shared.setPreferencesOpen(false)
-                    }
-                }
-
-                debugLog("🪟 Preferences window shown")
+                return
             }
+
+            debugLog("🪟 Creating new preferences window")
+
+            let contentView = PreferencesWindow(
+                onShortcutChanged: { [weak self] in
+                    debugLog("🔄 Shortcut changed callback")
+                    self?.reloadHotkeys()
+                },
+                onMenuBarVisibilityChanged: { [weak self] visible in
+                    debugLog("🔄 Menu bar visibility changed: \(visible)")
+                    self?.menuBarManager.setVisible(visible)
+                }
+            )
+
+            let window = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 500, height: 400),
+                styleMask: [.titled, .closable],
+                backing: .buffered,
+                defer: false
+            )
+            window.center()
+            window.title = "Settings"
+            window.contentView = NSHostingView(rootView: contentView)
+            window.isReleasedWhenClosed = false
+
+            debugLog("🪟 Window created, showing...")
+            window.makeKeyAndOrderFront(nil)
+            NSApp.activate()
+
+            self.preferencesWindow = window
+            KeyboardEventManager.shared.setPreferencesOpen(true)
+
+            // Observe window close to update KeyboardEventManager
+            NotificationCenter.default.addObserver(
+                forName: NSWindow.willCloseNotification,
+                object: window,
+                queue: .main
+            ) { _ in
+                TestingEnvironment.shared.execute(actionName: "close_preferences") {
+                    KeyboardEventManager.shared.setPreferencesOpen(false)
+                }
+            }
+
+            debugLog("🪟 Preferences window shown")
         }
     }
 

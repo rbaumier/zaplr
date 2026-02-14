@@ -59,6 +59,17 @@ enum ArrowLayerFactory {
         let perpDy = iconCenterInLayerCoords.x - edgePoint.x
         let perpLength = sqrt(perpDx * perpDx + perpDy * perpDy)
 
+        // Guard against degenerate case where label overlaps icon
+        guard perpLength > 0.001 else {
+            path.addLine(to: iconCenterInLayerCoords)
+            let arrowLayer = CAShapeLayer()
+            arrowLayer.path = path
+            arrowLayer.strokeColor = CGColor(red: 1, green: 1, blue: 1, alpha: 0.8)
+            arrowLayer.fillColor = nil
+            arrowLayer.lineWidth = 1.5
+            return arrowLayer
+        }
+
         let curveOffset: CGFloat = 20
         let controlPoint = CGPoint(
             x: midX + (perpDx / perpLength) * curveOffset,

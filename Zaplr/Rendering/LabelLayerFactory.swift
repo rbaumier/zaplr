@@ -11,10 +11,9 @@ enum LabelLayerFactory {
         let attributes: [NSAttributedString.Key: Any] = [.font: font]
         let textSize = (labelText as NSString).size(withAttributes: attributes)
 
-        // Add padding around text (12px horizontal, 2px vertical)
         return CGSize(
-            width: textSize.width + 12,
-            height: textSize.height + 2
+            width: textSize.width + Constants.labelHorizontalPadding,
+            height: textSize.height + Constants.labelVerticalPadding
         )
     }
 

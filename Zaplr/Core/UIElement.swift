@@ -277,7 +277,8 @@ struct UIElement {
     }
 }
 
-// Safety: AXUIElement (CFTypeRef) is documented thread-safe for reading.
-// All mutations happen on main thread during extraction.
+// SAFETY: UIElement instances are created on the main thread during extraction,
+// then passed read-only to Rust/rendering. AXUIElement refs are only dereferenced
+// on the main thread via ClickHandler. No concurrent AX API calls occur after handoff.
 extension ElementSource: @unchecked Sendable {}
 extension UIElement: @unchecked Sendable {}

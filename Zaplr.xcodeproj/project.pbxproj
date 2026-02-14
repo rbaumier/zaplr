@@ -30,6 +30,7 @@
 		9347BB85E76F4961A0D41E70 /* ElementFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20BB748863D46C6B47BA433 /* ElementFilter.swift */; };
 		99ED6F06636D310F3677B4AA /* Constants.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4A741E44E56FD0B6B51EABC /* Constants.swift */; };
 		A2A336C8D7BF4924A00C8251 /* RustBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 845F57C6F68B43188CF3FE87 /* RustBridge.swift */; };
+		A455E3E7B619152D8A3FCDF5 /* SpecialCaseHandlers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0ECAE8B152D0F294FFC7A665 /* SpecialCaseHandlers.swift */; };
 		A949F44A4CACCD819C4DDB29 /* AccessibilityExtractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = D59B21768C825F07F918553C /* AccessibilityExtractor.swift */; };
 		ASSETS00000000000000B1 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = ASSETS00000000000000F1 /* Assets.xcassets */; };
 		AXSAFE00000000000000001 /* AXSafeCast.swift in Sources */ = {isa = PBXBuildFile; fileRef = AXSAFE00000000000000002 /* AXSafeCast.swift */; };
@@ -109,6 +110,7 @@
 		0AD6938F34619FE513128E54 /* AppDelegate.swift */ = {isa = PBXFileReference; explicitFileType = sourcecode.swift; lastKnownFileType = sourcecode.swift; name = AppDelegate.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		0D8BCD88EE9644ACA3A36A03 /* TestEvent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestEvent.swift; sourceTree = "<group>"; };
 		0E46EFFAC1BB421794E701EB /* ShortcutsPreferencesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutsPreferencesView.swift; sourceTree = "<group>"; };
+		0ECAE8B152D0F294FFC7A665 /* SpecialCaseHandlers.swift */ = {isa = PBXFileReference; explicitFileType = sourcecode.swift; lastKnownFileType = sourcecode.swift; name = SpecialCaseHandlers.swift; path = SpecialCaseHandlers.swift; sourceTree = "<group>"; };
 		1557873723A8E31A758DBA49 /* ActionLogger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActionLogger.swift; sourceTree = "<group>"; };
 		17D1F0A630EE4EDBA5904724 /* LicenseSystemTests.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = LicenseSystemTests.swift; sourceTree = "<group>"; };
 		1EB148D5D32C438EADF1E8F4 /* StateMachine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StateMachine.swift; sourceTree = "<group>"; };
@@ -308,6 +310,7 @@
 				8A7E97CE0915902684E747C3 /* Testing */,
 				D4A741E44E56FD0B6B51EABC /* Constants.swift */,
 				DCADB4568CDF1FD3C095CC5E /* Logger.swift */,
+				0ECAE8B152D0F294FFC7A665 /* SpecialCaseHandlers.swift */,
 			);
 			path = Core;
 			sourceTree = "<group>";
@@ -520,6 +523,7 @@
 				528B094AA6249AB504C30570 /* AppDelegate.swift in Sources */,
 				8F113C9507514D97168A0D90 /* ArrowLayerFactory.swift in Sources */,
 				81D4644F29A6F2180231DDB9 /* LabelLayerFactory.swift in Sources */,
+				A455E3E7B619152D8A3FCDF5 /* SpecialCaseHandlers.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

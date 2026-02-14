@@ -30,9 +30,10 @@ class Logger {
     /// Log a message to the debug log file
     /// - Parameter message: The message to log
     func log(_ message: String) {
-        // File I/O and timestamp on background serial queue
+        // Capture time at call site; format inside queue (DateFormatter is not thread-safe)
+        let now = Date()
         queue.async { [self] in
-            let timestamp = dateFormatter.string(from: Date())
+            let timestamp = dateFormatter.string(from: now)
             let logMessage = "[\(timestamp)] \(message)\n"
 
             guard let data = logMessage.data(using: .utf8) else { return }

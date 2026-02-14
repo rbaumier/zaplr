@@ -149,8 +149,7 @@ class ClickHandler {
             AXRole.menuBarItem.rawValue,    // Menu bar items
         ]
         // Skip AXPress for browsers - always use mouse simulation for web content
-        let browserBundleIDs = Set(Constants.supportedBrowsers)
-        let isBrowser = targetApp?.bundleIdentifier.map { browserBundleIDs.contains($0) } ?? false
+        let isBrowser = targetApp?.bundleIdentifier.map { Constants.supportedBrowserSet.contains($0) } ?? false
         debugLog("   targetApp: \(targetApp?.bundleIdentifier ?? "nil"), isBrowser: \(isBrowser)")
         if clickType == .normal, let axElement = element.axElement, rolesWithReliableAXPress.contains(element.role), !isBrowser {
             debugLog("   Trying AXPress action (element has axElement, role=\(element.role))")

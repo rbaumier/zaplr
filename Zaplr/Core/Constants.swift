@@ -110,6 +110,14 @@ enum Constants {
         "org.chromium.Chromium"            // Chromium
     ]
 
+    /// Pre-computed set for O(1) browser lookup
+    static let supportedBrowserSet = Set(supportedBrowsers)
+
+    // MARK: - Label Layout
+
+    static let labelHorizontalPadding: CGFloat = 12
+    static let labelVerticalPadding: CGFloat = 2
+
     // MARK: - Known Application Bundle IDs
 
     /// Bundle ID for macOS Finder

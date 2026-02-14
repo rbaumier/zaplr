@@ -258,12 +258,22 @@ class ElementPropertyExtractor {
                 (kAXValueAttribute, "value")
             ]
 
+            let children = (preloadedAttrs?[kAXChildrenAttribute] as? [AXUIElement]) ??
+                           (getAttribute(element: axElement, attribute: kAXChildrenAttribute) as? [AXUIElement])
+
             if let result = firstNonEmptyAttribute(from: axElement, priorities: attrs) {
                 (title, foundAttribute) = result
+
+                // When title comes from desc/help/value (not "title"), children visible
+                // text may differ (e.g. aria-label vs display name). Add as aliases.
+                if foundAttribute != "title" {
+                    let childTexts = collectStaticTexts(from: children ?? [], depth: 10)
+                    for text in childTexts where text != title {
+                        searchAliases.append(text)
+                    }
+                }
             } else {
                 // Fallback: search children (for icon links like HN upvote)
-                let children = (preloadedAttrs?[kAXChildrenAttribute] as? [AXUIElement]) ??
-                               (getAttribute(element: axElement, attribute: kAXChildrenAttribute) as? [AXUIElement])
                 for child in children ?? [] {
                     if let result = firstNonEmptyAttribute(from: child, priorities: attrs) {
                         (title, foundAttribute) = (result.title, "child-\(result.attribute)")
@@ -278,6 +288,20 @@ class ElementPropertyExtractor {
         }
 
         return (title, foundAttribute, searchAliases)
+    }
+
+    /// Recursively collect static text values from an AX subtree (depth-limited)
+    private func collectStaticTexts(from elements: [AXUIElement], depth: Int) -> [String] {
+        guard depth > 0 else { return [] }
+        var texts: [String] = []
+        for element in elements {
+            if let text = textFromStaticTextElement(element) {
+                texts.append(text)
+            } else if let children = getAttribute(element: element, attribute: kAXChildrenAttribute) as? [AXUIElement] {
+                texts.append(contentsOf: collectStaticTexts(from: children, depth: depth - 1))
+            }
+        }
+        return texts
     }
 
     /// Extract text from a static text or label element

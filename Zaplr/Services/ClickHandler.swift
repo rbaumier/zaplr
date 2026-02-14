@@ -266,8 +266,6 @@ class ClickHandler {
 
     /// Find a safe click point that avoids overlapping elements
     func findSafeClickPoint(for targetElement: UIElement) -> CGPoint {
-        // Always use element frame for clicking (not labelFrame)
-        // labelFrame is for navigation/cursor, but clicks should target the interactive element itself
         let targetFrame = targetElement.frame
 
         // Find overlapping elements (excluding self)

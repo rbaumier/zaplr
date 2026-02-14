@@ -125,7 +125,6 @@ struct UIElement {
     let title: String
     let role: String  // Keep String for Rust FFI compatibility
     let frame: CGRect
-    let labelFrame: CGRect?  // Frame of first StaticText child, if exists
     let searchAliases: [String]  // Alternative search terms (e.g., placeholder for input fields)
     let source: ElementSource
     let isFromMainContent: Bool
@@ -136,11 +135,6 @@ struct UIElement {
 
     var searchableText: String {
         "\(title) \(role)"
-    }
-
-    /// Returns true if this element is static text
-    var isStaticText: Bool {
-        return role == AXRole.staticText.rawValue
     }
 
     /// Returns true if this element's value attribute is settable (editable input)
@@ -161,62 +155,6 @@ struct UIElement {
     /// Check if this element's role matches any of the specified roles
     func hasAnyRole(_ roles: [AXRole]) -> Bool {
         return roles.contains { role == $0.rawValue }
-    }
-
-    /// Check if this element has any StaticText children (visible text)
-    /// Returns true if element contains visible text content
-    func hasStaticTextChild() -> Bool {
-        guard let element = axElement else { return false }
-
-        var children: AnyObject?
-        let result = AXUIElementCopyAttributeValue(
-            element,
-            kAXChildrenAttribute as CFString,
-            &children
-        )
-
-        guard result == .success,
-              let childrenArray = children as? [AXUIElement] else {
-            return false
-        }
-
-        // Check if any child is StaticText with VISIBLE content
-        for child in childrenArray {
-            var roleValue: AnyObject?
-            guard AXUIElementCopyAttributeValue(
-                child,
-                kAXRoleAttribute as CFString,
-                &roleValue
-            ) == .success,
-                  let childRole = roleValue as? String else {
-                continue
-            }
-
-            if childRole == AXRole.staticText.rawValue {
-                // Check if StaticText has visible content (not just whitespace/zero-width chars)
-                var titleValue: AnyObject?
-                AXUIElementCopyAttributeValue(child, kAXTitleAttribute as CFString, &titleValue)
-                var valueValue: AnyObject?
-                AXUIElementCopyAttributeValue(child, kAXValueAttribute as CFString, &valueValue)
-
-                let title = (titleValue as? String) ?? ""
-                let value = (valueValue as? String) ?? ""
-                let content = title.isEmpty ? value : title
-
-                // Filter out invisible characters (zero-width space U+200B, etc.)
-                let visibleContent = content.filter { char in
-                    !char.isWhitespace && char != "\u{200B}" && char != "\u{FEFF}"
-                }
-
-                // Ignore very short text (1-2 chars) - likely just symbols like "#" or "×"
-                // These are not meaningful visible text that describes the element
-                if visibleContent.count > 2 {
-                    return true
-                }
-            }
-        }
-
-        return false
     }
 
     /// Check if this element's first child is a heading
@@ -323,22 +261,20 @@ struct UIElement {
     // MARK: - Initializers
 
     /// Initialize from Swift AX extraction
-    init(title: String, role: String, frame: CGRect, labelFrame: CGRect? = nil, searchAliases: [String] = [], axElement: AXUIElement, isFromMainContent: Bool) {
+    init(title: String, role: String, frame: CGRect, searchAliases: [String] = [], axElement: AXUIElement, isFromMainContent: Bool) {
         self.title = title
         self.role = role
         self.frame = frame
-        self.labelFrame = labelFrame
         self.searchAliases = searchAliases
         self.source = .swift(axElement)
         self.isFromMainContent = isFromMainContent
     }
 
     /// Initialize from Rust extraction
-    init(title: String, role: String, frame: CGRect, labelFrame: CGRect? = nil, searchAliases: [String] = [], isFromMainContent: Bool) {
+    init(title: String, role: String, frame: CGRect, searchAliases: [String] = [], isFromMainContent: Bool) {
         self.title = title
         self.role = role
         self.frame = frame
-        self.labelFrame = labelFrame
         self.searchAliases = searchAliases
         self.source = .rust
         self.isFromMainContent = isFromMainContent

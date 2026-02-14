@@ -63,30 +63,6 @@ final class UIElementTests: XCTestCase {
         XCTAssertFalse(element.hasAnyRole([]))
     }
 
-    // MARK: - isStaticText
-
-    func testIsStaticTextReturnsTrueForStaticTextRole() {
-        let element = UIElement(
-            title: "Hello",
-            role: AXRole.staticText.rawValue,
-            frame: .zero,
-            isFromMainContent: false
-        )
-
-        XCTAssertTrue(element.isStaticText)
-    }
-
-    func testIsStaticTextReturnsFalseForOtherRole() {
-        let element = UIElement(
-            title: "Hello",
-            role: AXRole.button.rawValue,
-            frame: .zero,
-            isFromMainContent: false
-        )
-
-        XCTAssertFalse(element.isStaticText)
-    }
-
     // MARK: - searchableText
 
     func testSearchableTextConcatenatesTitleAndRole() {
@@ -213,17 +189,6 @@ final class UIElementTests: XCTestCase {
         XCTAssertFalse(FilterMode.input.shouldShow(element: link))
     }
 
-    func testFilterModeInputHidesStaticText() {
-        let text = UIElement(
-            title: "Label",
-            role: AXRole.staticText.rawValue,
-            frame: .zero,
-            isFromMainContent: false
-        )
-
-        XCTAssertFalse(FilterMode.input.shouldShow(element: text))
-    }
-
     // MARK: - FilterMode display names
 
     func testFilterModeDisplayNames() {
@@ -260,30 +225,6 @@ final class UIElementTests: XCTestCase {
     }
 
     // MARK: - Optional fields
-
-    func testLabelFrameDefaultsToNil() {
-        let element = UIElement(
-            title: "Test",
-            role: AXRole.button.rawValue,
-            frame: .zero,
-            isFromMainContent: false
-        )
-
-        XCTAssertNil(element.labelFrame)
-    }
-
-    func testLabelFrameIsPreserved() {
-        let labelFrame = CGRect(x: 10, y: 20, width: 80, height: 16)
-        let element = UIElement(
-            title: "Test",
-            role: AXRole.button.rawValue,
-            frame: .zero,
-            labelFrame: labelFrame,
-            isFromMainContent: false
-        )
-
-        XCTAssertEqual(element.labelFrame, labelFrame)
-    }
 
     func testSearchAliasesDefaultsToEmpty() {
         let element = UIElement(

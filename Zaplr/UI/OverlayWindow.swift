@@ -380,14 +380,6 @@ class SearchInputWindowController: NSObject {
     }
 
     private func computeInitialSelection() -> Int {
-        guard !results.isEmpty else { return 0 }
-
-        // Select first non-static-text element (first with visible label)
-        for (index, result) in results.enumerated() {
-            if !result.element.isStaticText {
-                return index
-            }
-        }
         return 0
     }
 
@@ -497,30 +489,17 @@ class SearchInputWindowController: NSObject {
             return
         }
 
-        // Extract frames from elements, using labelFrame if available (for label-based navigation)
         var rectsX = RustVec<Double>()
         var rectsY = RustVec<Double>()
         var rectsWidth = RustVec<Double>()
         var rectsHeight = RustVec<Double>()
 
         for result in results {
-            // Use labelFrame if it exists, otherwise fallback to element frame
-            let navigationFrame = result.element.labelFrame ?? result.element.frame
-
-            rectsX.push(value: navigationFrame.origin.x)
-            rectsY.push(value: navigationFrame.origin.y)
-            rectsWidth.push(value: navigationFrame.size.width)
-            rectsHeight.push(value: navigationFrame.size.height)
+            rectsX.push(value: result.element.frame.origin.x)
+            rectsY.push(value: result.element.frame.origin.y)
+            rectsWidth.push(value: result.element.frame.size.width)
+            rectsHeight.push(value: result.element.frame.size.height)
         }
-
-        #if DEBUG
-        debugLog("moveSelectionSpatial: Using frames for navigation:")
-        for (index, result) in results.enumerated() {
-            let frame = result.element.labelFrame ?? result.element.frame
-            let usingLabel = result.element.labelFrame != nil
-            debugLog("   [\(index)] \(result.element.title): \(usingLabel ? "LABEL" : "ICON") frame=\(frame)")
-        }
-        #endif
 
         // Convert direction to u8 (0=Up, 1=Down, 2=Left, 3=Right)
         let directionValue: UInt8 = switch direction {
@@ -557,12 +536,10 @@ class SearchInputWindowController: NSObject {
         var shortcutCount = 0
         for index in shortcutStartIndex..<results.count {
             let result = results[index]
-            if !result.element.isStaticText {
-                shortcutCount += 1
-                if shortcutCount == number {
-                    selectElement(result, keepOpen: false)
-                    return
-                }
+            shortcutCount += 1
+            if shortcutCount == number {
+                selectElement(result, keepOpen: false)
+                return
             }
         }
     }

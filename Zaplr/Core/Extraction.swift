@@ -49,74 +49,6 @@ class ElementPropertyExtractor {
 
     // MARK: - UI Element Creation
 
-    /// Extract the frame of the first StaticText child from an AXUIElement
-    /// Returns nil if no StaticText child exists
-    func extractStaticTextChildFrame(from element: AXUIElement) -> CGRect? {
-        // Get children array
-        var children: AnyObject?
-        let result = AXUIElementCopyAttributeValue(
-            element,
-            kAXChildrenAttribute as CFString,
-            &children
-        )
-
-        guard result == .success,
-              let childrenArray = children as? [AXUIElement] else {
-            return nil
-        }
-
-        // Find first StaticText child
-        for child in childrenArray {
-            var roleValue: AnyObject?
-            guard AXUIElementCopyAttributeValue(
-                child,
-                kAXRoleAttribute as CFString,
-                &roleValue
-            ) == .success,
-                  let childRole = roleValue as? String else {
-                continue
-            }
-
-            if childRole == AXRole.staticText.rawValue {
-                // Get frame of this StaticText
-                var positionValue: AnyObject?
-                var sizeValue: AnyObject?
-                AXUIElementCopyAttributeValue(
-                    child,
-                    kAXPositionAttribute as CFString,
-                    &positionValue
-                )
-                AXUIElementCopyAttributeValue(
-                    child,
-                    kAXSizeAttribute as CFString,
-                    &sizeValue
-                )
-
-                // Extract position and size using safe casts
-                var point = CGPoint.zero
-                var size = CGSize.zero
-                if let pos = AXSafeCast.toCGPoint(positionValue) {
-                    point = pos
-                }
-                if let sz = AXSafeCast.toCGSize(sizeValue) {
-                    size = sz
-                }
-
-                // Validate frame: must be at least 5x5 and have finite coordinates
-                let frame = CGRect(origin: point, size: size)
-                guard frame.width >= 5.0 && frame.height >= 5.0,
-                      frame.origin.x.isFinite && frame.origin.y.isFinite,
-                      frame.width.isFinite && frame.height.isFinite else {
-                    continue  // Invalid frame, skip this StaticText child
-                }
-
-                return frame
-            }
-        }
-
-        return nil
-    }
-
     /// Create a UIElement from an AXUIElement by extracting its properties
     /// Returns nil if the element has no displayable text
     /// Unified element extraction function
@@ -148,6 +80,12 @@ class ElementPropertyExtractor {
         let windowControlSubroles = ["AXCloseButton", "AXMinimizeButton", "AXZoomButton", "AXFullScreenButton"]
         if let subrole = subrole, windowControlSubroles.contains(subrole) {
             debugLog("   ✂️ FILTERED: Window control button (\(subrole))")
+            return nil
+        }
+
+        // FILTER: Skip list marker elements (::marker pseudo-elements from HTML lists)
+        if role == "AXListMarker" {
+            debugLog("   ✂️ FILTERED: List marker element")
             return nil
         }
 
@@ -258,6 +196,16 @@ class ElementPropertyExtractor {
             }
         }
 
+        // FILTER: Skip list marker characters (bullet points from ::marker pseudo-elements)
+        if role == AXRole.staticText.rawValue {
+            let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+            let listMarkerChars: Set<Character> = ["•", "◦", "▪", "▫", "▸", "▹", "‣", "⁃", "◾", "◽", "■", "□", "●", "○"]
+            if trimmed.count == 1, let char = trimmed.first, listMarkerChars.contains(char) {
+                debugLog("❌ Filtered [\(role)] '\(title)' - list marker bullet")
+                return nil
+            }
+        }
+
         // Handle empty title cases
         if title.isEmpty {
             // Images/graphics without labels are not useful - skip them
@@ -333,12 +281,9 @@ class ElementPropertyExtractor {
             return nil
         }
 
-        // Extract label frame if this element has StaticText children
-        let labelFrame = extractStaticTextChildFrame(from: axElement)
-
         debugLog("📦 Element: '\(title)' (\(role)) - \(String(format: "%.0fx%.0f", frame.width, frame.height)) ✅")
 
-        return UIElement(title: title, role: role, frame: frame, labelFrame: labelFrame, searchAliases: searchAliases, axElement: axElement, isFromMainContent: isFromMainContent)
+        return UIElement(title: title, role: role, frame: frame, searchAliases: searchAliases, axElement: axElement, isFromMainContent: isFromMainContent)
     }
 
     /// Find a label sibling for an input element
@@ -525,7 +470,6 @@ class SpecialCaseHandlers {
             AXAttribute.graphicSearchKey.rawValue,
             AXAttribute.linkSearchKey.rawValue,
             AXAttribute.radioGroupSearchKey.rawValue,
-            AXAttribute.staticTextSearchKey.rawValue,  // Include static text for web pages
             AXAttribute.textFieldSearchKey.rawValue
         ]
 

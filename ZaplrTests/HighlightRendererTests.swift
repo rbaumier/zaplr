@@ -16,31 +16,14 @@ final class HighlightRendererTests: XCTestCase {
         XCTAssertEqual(style.fillAlpha, 1.0, accuracy: 0.001)
     }
 
-    func testStyleForSelection_notSelected_interactive() {
-        let style = HighlightRenderer.styleForSelection(isSelected: false, isStaticText: false)
-        // Yellow for interactive elements
+    func testStyleForSelection_notSelected() {
+        let style = HighlightRenderer.styleForSelection(isSelected: false)
+        // Yellow for unselected elements
         XCTAssertEqual(style.red, 0.941, accuracy: 0.001)
         XCTAssertEqual(style.green, 0.694, accuracy: 0.001)
         XCTAssertEqual(style.blue, 0.0, accuracy: 0.001)
         XCTAssertEqual(style.lineWidth, 4.0, accuracy: 0.001)
         XCTAssertEqual(style.fillAlpha, 1.0, accuracy: 0.001)
-    }
-
-    func testStyleForSelection_notSelected_staticText() {
-        let style = HighlightRenderer.styleForSelection(isSelected: false, isStaticText: true)
-        // Blue for static text
-        XCTAssertEqual(style.red, 0.0, accuracy: 0.001)
-        XCTAssertEqual(style.green, 0.478, accuracy: 0.001)
-        XCTAssertEqual(style.blue, 1.0, accuracy: 0.001)
-        XCTAssertEqual(style.lineWidth, 4.0, accuracy: 0.001)
-        XCTAssertEqual(style.fillAlpha, 0.0, accuracy: 0.001)
-    }
-
-    func testStyleForSelection_selected_overridesStaticText() {
-        // Even if isStaticText=true, selected should return green
-        let style = HighlightRenderer.styleForSelection(isSelected: true, isStaticText: true)
-        XCTAssertEqual(style.red, 0.0, accuracy: 0.001)
-        XCTAssertEqual(style.green, 0.788, accuracy: 0.001)
     }
 
     // MARK: - Highlight.withSelectionStyle tests (immutability)
@@ -56,8 +39,7 @@ final class HighlightRendererTests: XCTestCase {
             connectionStart: .zero,
             connectionEnd: .zero,
             label: "test",
-            fillAlpha: 0.5,
-            isStaticText: false
+            fillAlpha: 0.5
         )
 
         let updated = original.withSelectionStyle(
@@ -82,39 +64,10 @@ final class HighlightRendererTests: XCTestCase {
         XCTAssertEqual(updated.connectionStart, original.connectionStart)
         XCTAssertEqual(updated.connectionEnd, original.connectionEnd)
         XCTAssertEqual(updated.label, "test")
-        XCTAssertEqual(updated.isStaticText, false)
 
         // Original unchanged
         XCTAssertEqual(original.red, 1.0, accuracy: 0.001)
         XCTAssertEqual(original.green, 0.0, accuracy: 0.001)
-    }
-
-    func testWithSelectionStyle_preservesStaticTextFlag() {
-        let highlight = HighlightRenderer.Highlight(
-            frame: .zero,
-            red: 0.0,
-            green: 0.0,
-            blue: 1.0,
-            alpha: 1.0,
-            lineWidth: 2.0,
-            connectionStart: .zero,
-            connectionEnd: .zero,
-            label: nil,
-            fillAlpha: 0.0,
-            isStaticText: true
-        )
-
-        let updated = highlight.withSelectionStyle(
-            red: 0.0,
-            green: 0.788,
-            blue: 0.318,
-            lineWidth: 4.0,
-            fillAlpha: 1.0,
-            alpha: 1.0
-        )
-
-        XCTAssertTrue(updated.isStaticText)
-        XCTAssertNil(updated.label)
     }
 
     // MARK: - isValidSize tests

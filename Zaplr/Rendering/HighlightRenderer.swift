@@ -44,13 +44,11 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
     private var dirtyHighlightIndices: Set<Int> = []
 
     // Centralized style logic - single source of truth
-    static func styleForSelection(isSelected: Bool, isStaticText: Bool = false) -> (red: CGFloat, green: CGFloat, blue: CGFloat, lineWidth: CGFloat, fillAlpha: CGFloat) {
+    static func styleForSelection(isSelected: Bool) -> (red: CGFloat, green: CGFloat, blue: CGFloat, lineWidth: CGFloat, fillAlpha: CGFloat) {
         if isSelected {
             return (0.0, 0.788, 0.318, 4.0, 1.0)  // Green
-        } else if isStaticText {
-            return (0.0, 0.478, 1.0, 4.0, 0.0)  // Blue for static text
         } else {
-            return (0.941, 0.694, 0.0, 4.0, 1.0)  // Yellow for interactive elements
+            return (0.941, 0.694, 0.0, 4.0, 1.0)  // Yellow
         }
     }
 
@@ -86,7 +84,6 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         let connectionEnd: CGPoint
         let label: String?  // Keyboard shortcut label (e.g., "⌘1")
         let fillAlpha: CGFloat  // Background fill alpha (0.0 = no fill, >0.0 = semi-transparent fill)
-        let isStaticText: Bool  // True if element is static text
 
         /// Create a new Highlight with updated selection style
         func withSelectionStyle(red: CGFloat, green: CGFloat, blue: CGFloat, lineWidth: CGFloat, fillAlpha: CGFloat, alpha: CGFloat) -> Highlight {
@@ -100,8 +97,7 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
                 connectionStart: self.connectionStart,
                 connectionEnd: self.connectionEnd,
                 label: self.label,
-                fillAlpha: fillAlpha,
-                isStaticText: self.isStaticText
+                fillAlpha: fillAlpha
             )
         }
     }
@@ -328,7 +324,6 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
             debugLog("      - Label: \(firstElement.label ?? "nil")")
             debugLog("      - Alpha: \(firstElement.alpha)")
             debugLog("      - LineWidth: \(firstElement.lineWidth)")
-            debugLog("      - IsStaticText: \(firstElement.isStaticText)")
         }
 
         // Create label layers for highlights with labels
@@ -466,7 +461,7 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
                     size: labelSize,
                     screenHeight: screenHeight
                 ) else {
-                    // Skip this label if it couldn't be created (e.g., static text with no label)
+                    // Skip this label if it couldn't be created
                     continue
                 }
 
@@ -515,7 +510,6 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
             debugLog("      - Label: \(selected.label ?? "nil")")
             debugLog("      - Alpha: \(selected.alpha)")
             debugLog("      - LineWidth: \(selected.lineWidth)")
-            debugLog("      - IsStaticText: \(selected.isStaticText)")
             debugLog("      ⚠️  MISSING TITLE - need to log from SearchInputWindowController")
         }
 
@@ -524,9 +518,8 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
             guard index < highlights.count else { continue }
 
             let isSelected = index == newIndex
-            let isStaticText = highlights[index].isStaticText
-            let style = HighlightRenderer.styleForSelection(isSelected: isSelected, isStaticText: isStaticText)
-            let newAlpha: CGFloat = isSelected ? 1.0 : (isStaticText ? 0.0 : 1.0)
+            let style = HighlightRenderer.styleForSelection(isSelected: isSelected)
+            let newAlpha: CGFloat = 1.0
 
             let updatedHighlight = highlights[index].withSelectionStyle(
                 red: style.red,
@@ -538,7 +531,7 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
             )
             highlights[index] = updatedHighlight
 
-            debugLog("   🎨 Updated index \(index): isSelected=\(isSelected), isStaticText=\(isStaticText), alpha=\(updatedHighlight.alpha), lineWidth=\(updatedHighlight.lineWidth), rgb=(\(updatedHighlight.red), \(updatedHighlight.green), \(updatedHighlight.blue))")
+            debugLog("   🎨 Updated index \(index): isSelected=\(isSelected), alpha=\(updatedHighlight.alpha), lineWidth=\(updatedHighlight.lineWidth), rgb=(\(updatedHighlight.red), \(updatedHighlight.green), \(updatedHighlight.blue))")
 
             // Update text label background color (CALayer updates are immediate)
             if index < highlightLayers.count, let textLayer = highlightLayers[index].textLayer {
@@ -687,8 +680,6 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         screenHeight: CGFloat
     ) -> CATextLayer? {
         guard let labelText = highlight.label else {
-            // This can happen for static text elements which have no labels
-            debugLog("   ⚠️ createLabelLayer called for highlight without label (likely static text)")
             return nil
         }
 

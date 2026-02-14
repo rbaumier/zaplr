@@ -98,10 +98,6 @@ class ElementSearchService {
                 focusedIndices: [focusedIndex]
             )
 
-            // Don't filter static text - they can still be clicked via mouse simulation
-            // (Previously filtered to avoid non-interactive text, but this breaks
-            // clickable text elements like Twitter usernames extracted as AXStaticText)
-
             // Convert to SearchResult
             return matchedElements.prefix(limit).map { element in
                 SearchResult(element: element, score: 100, matchedIndices: [])

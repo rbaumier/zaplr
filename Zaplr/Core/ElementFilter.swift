@@ -154,9 +154,9 @@ class FinderFilterStrategy: ElementFilterStrategy {
 
     func shortcutStartIndex(for elements: [UIElement], context: FilterContext) -> Int {
         // Find first file/folder item (skip toolbar, sidebar)
-        // Look for first AXStaticText in main content area
+        // Finder files are extracted as AXCell (first cell of each AXRow)
         for (index, element) in elements.enumerated() {
-            if element.hasRole(.staticText) && element.frame.minY > Constants.finderMainContentMinY {
+            if element.hasRole(.cell) && element.frame.minY > Constants.finderMainContentMinY {
                 return index
             }
         }

@@ -49,11 +49,6 @@ final class HighlightCoordinatorTests: XCTestCase {
 
     // MARK: - shouldShowLabel Tests
 
-    func testShouldShowLabel_staticText_returnsFalse() {
-        let element = makeElement(role: .staticText)
-        XCTAssertFalse(coordinator.shouldShowLabel(for: element))
-    }
-
     func testShouldShowLabel_image_returnsTrue() {
         let element = makeElement(role: .image)
         XCTAssertTrue(coordinator.shouldShowLabel(for: element))
@@ -65,7 +60,6 @@ final class HighlightCoordinatorTests: XCTestCase {
     }
 
     func testShouldShowLabel_button_noAXChildren_returnsTrue() {
-        // Rust-source element has no axElement, so hasStaticTextChild() returns false
         let element = makeElement(role: .button)
         XCTAssertTrue(coordinator.shouldShowLabel(for: element))
     }
@@ -125,37 +119,6 @@ final class HighlightCoordinatorTests: XCTestCase {
         XCTAssertEqual(h.green, style.green)
         XCTAssertEqual(h.blue, style.blue)
         XCTAssertEqual(h.alpha, 1.0)
-        XCTAssertFalse(h.isStaticText)
-    }
-
-    // MARK: - createHighlights: Static text handling
-
-    func testCreateHighlights_staticText_invisibleUnlessSelected() {
-        let results = [
-            makeResult(title: "Hello", role: .staticText),
-            makeResult(title: "Click me", role: .button),
-        ]
-
-        // Index 1 selected (button)
-        let highlights = coordinator.createHighlights(results: results, selectedIndex: 1)
-        XCTAssertEqual(highlights.count, 2)
-
-        // Static text not selected → alpha 0
-        XCTAssertEqual(highlights[0].alpha, 0.0)
-        XCTAssertTrue(highlights[0].isStaticText)
-        XCTAssertNil(highlights[0].label)
-
-        // Button selected → alpha 1
-        XCTAssertEqual(highlights[1].alpha, 1.0)
-        XCTAssertFalse(highlights[1].isStaticText)
-    }
-
-    func testCreateHighlights_staticText_selectedBecomesVisible() {
-        let results = [makeResult(title: "Hello", role: .staticText)]
-        let highlights = coordinator.createHighlights(results: results, selectedIndex: 0)
-
-        XCTAssertEqual(highlights[0].alpha, 1.0)
-        XCTAssertTrue(highlights[0].isStaticText)
     }
 
     // MARK: - createHighlights: Label numbering (shortcut ⌘1-5)
@@ -175,21 +138,6 @@ final class HighlightCoordinatorTests: XCTestCase {
         XCTAssertEqual(highlights[3].label, "B4 ⌘4")
         XCTAssertEqual(highlights[4].label, "B5 ⌘5")
         XCTAssertEqual(highlights[5].label, "B6")
-    }
-
-    func testCreateHighlights_staticTextDoesNotConsumeShortcutSlot() {
-        // Static text between buttons should not eat a shortcut number
-        let results = [
-            makeResult(title: "Btn1", role: .button),
-            makeResult(title: "Text", role: .staticText),
-            makeResult(title: "Btn2", role: .button, frame: CGRect(x: 200, y: 0, width: 100, height: 40)),
-        ]
-
-        let highlights = coordinator.createHighlights(results: results, selectedIndex: 0)
-
-        XCTAssertEqual(highlights[0].label, "Btn1 ⌘1")
-        XCTAssertNil(highlights[1].label)  // static text
-        XCTAssertEqual(highlights[2].label, "Btn2 ⌘2")
     }
 
     func testCreateHighlights_groupDoesNotGetLabel() {
@@ -274,15 +222,6 @@ final class HighlightCoordinatorTests: XCTestCase {
         XCTAssertEqual(highlights[1].blue, unselectedStyle.blue)
     }
 
-    func testCreateHighlights_selectedStaticTextUsesGreenStyle() {
-        let results = [makeResult(title: "Text", role: .staticText)]
-        let highlights = coordinator.createHighlights(results: results, selectedIndex: 0)
-
-        let style = HighlightRenderer.styleForSelection(isSelected: true, isStaticText: true)
-        XCTAssertEqual(highlights[0].red, style.red)
-        XCTAssertEqual(highlights[0].green, style.green)
-    }
-
     // MARK: - createHighlights: Edge cases
 
     func testCreateHighlights_selectedIndexOutOfBounds_noGreenHighlight() {
@@ -309,19 +248,17 @@ final class HighlightCoordinatorTests: XCTestCase {
     func testCreateHighlights_allNonLabeledRoles_noShortcutsConsumed() {
         // All elements that don't get labels should not consume shortcut slots
         let results = [
-            makeResult(title: "A", role: .staticText),
-            makeResult(title: "B", role: .group, frame: CGRect(x: 110, y: 0, width: 100, height: 40)),
-            makeResult(title: "C", role: .textField, frame: CGRect(x: 220, y: 0, width: 100, height: 40)),
-            makeResult(title: "D", role: .button, frame: CGRect(x: 330, y: 0, width: 100, height: 40)),
+            makeResult(title: "B", role: .group),
+            makeResult(title: "C", role: .textField, frame: CGRect(x: 110, y: 0, width: 100, height: 40)),
+            makeResult(title: "D", role: .button, frame: CGRect(x: 220, y: 0, width: 100, height: 40)),
         ]
 
         let highlights = coordinator.createHighlights(results: results, selectedIndex: 0)
 
-        // Only the button (index 3) gets a label, and it should be ⌘1
+        // Only the button (index 2) gets a label, and it should be ⌘1
         XCTAssertNil(highlights[0].label)
         XCTAssertNil(highlights[1].label)
-        XCTAssertNil(highlights[2].label)
-        XCTAssertEqual(highlights[3].label, "D ⌘1")
+        XCTAssertEqual(highlights[2].label, "D ⌘1")
     }
 
     func testCreateHighlights_preservesFrames() {
@@ -332,7 +269,7 @@ final class HighlightCoordinatorTests: XCTestCase {
         XCTAssertEqual(highlights[0].frame, frame)
     }
 
-    func testCreateHighlights_nonStaticAlpha_alwaysOne() {
+    func testCreateHighlights_alpha_alwaysOne() {
         let results = [
             makeResult(title: "A", role: .button),
             makeResult(title: "B", role: .link, frame: CGRect(x: 200, y: 0, width: 100, height: 40)),
@@ -341,7 +278,7 @@ final class HighlightCoordinatorTests: XCTestCase {
 
         let highlights = coordinator.createHighlights(results: results, selectedIndex: 1)
 
-        // All non-static-text elements have alpha 1.0 regardless of selection
+        // All elements have alpha 1.0 regardless of selection
         for h in highlights {
             XCTAssertEqual(h.alpha, 1.0)
         }
@@ -362,10 +299,4 @@ final class HighlightCoordinatorTests: XCTestCase {
         XCTAssertEqual(style.blue, 0.0)
     }
 
-    func testStyleForSelection_staticTextUnselected_isBlue() {
-        let style = HighlightRenderer.styleForSelection(isSelected: false, isStaticText: true)
-        XCTAssertEqual(style.red, 0.0)
-        XCTAssertGreaterThan(style.blue, 0.9)
-        XCTAssertEqual(style.fillAlpha, 0.0)
-    }
 }

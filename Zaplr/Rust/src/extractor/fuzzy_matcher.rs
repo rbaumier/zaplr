@@ -119,10 +119,13 @@ pub fn calculate_hybrid_score(
     let max_len = query.len().max(candidate.len()) as f64;
     let length_penalty_factor = 1.0 - (length_diff as f64 / max_len);
 
-    // Combined: apply length penalty to base score, then add bonuses
+    // Combined: apply length penalty to base score AND word_concat (typo bonus)
+    // Typo bonus must scale with length — "rom"≈"from" in a 300-char tweet shouldn't
+    // outweigh a prefix match on "Romain" in a 14-char candidate.
     let base_score = (skim_score * 10) + lev_score;
     let penalized_score = base_score as f64 * length_penalty_factor;
-    (penalized_score + word_bonus as f64 + word_concat_bonus as f64).max(1.0) as i64
+    let penalized_word_concat = word_concat_bonus as f64 * length_penalty_factor;
+    (penalized_score + word_bonus as f64 + penalized_word_concat).max(1.0) as i64
 }
 
 #[cfg(test)]
@@ -619,6 +622,23 @@ mod tests {
             "'Microslop' should rank above 'Signaler', but got index {}",
             results[0].0
         );
+    }
+
+    #[test]
+    fn test_prefix_match_beats_typo_in_long_text() {
+        // Regression: "rom" should match "Romain Baumier" (prefix) over a long tweet
+        // containing "from" (1-edit typo of "rom"). The typo bonus must be
+        // length-penalized so huge text blobs don't outrank short precise matches.
+        let candidates = vec![
+            "SwiftWasm @swiftwasm 21 hours ago BridgeJS is here! Import directly from TypeScript type definitions",
+            "Romain Baumier",
+        ];
+
+        let results = fuzzy_match("rom", &candidates, 10);
+        assert!(!results.is_empty());
+        assert_eq!(results[0].0, 1,
+            "Prefix match 'Romain Baumier' should beat typo 'from' in long tweet, got idx {}",
+            results[0].0);
     }
 
     #[test]

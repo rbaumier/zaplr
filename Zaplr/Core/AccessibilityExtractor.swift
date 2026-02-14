@@ -315,16 +315,16 @@ class AccessibilityExtractor {
 
         // Get window title for unique cache key
         var windowTitle: String? = nil
-        if let focusedWindowValue = getAttribute(element: appElement, attribute: kAXFocusedWindowAttribute),
+        if let focusedWindowValue = propertyExtractor.getAttribute(element: appElement, attribute: kAXFocusedWindowAttribute),
            let focusedWindow = AXSafeCast.toAXElement(focusedWindowValue) {
-            windowTitle = getAttribute(element: focusedWindow, attribute: kAXTitleAttribute) as? String
+            windowTitle = propertyExtractor.getAttribute(element: focusedWindow, attribute: kAXTitleAttribute) as? String
         }
 
         // Extract URL for browser apps (needed for URL-specific filtering)
         var currentURL: String? = nil
         if let bundleID = focusedApp.bundleIdentifier {
             if Constants.supportedBrowsers.contains(bundleID) {
-                currentURL = extractBrowserURL(from: appElement)
+                currentURL = specialCaseHandlers.extractBrowserURL(from: appElement)
                 debugLog("🌐 Browser URL detected: \(currentURL ?? "unknown")")
                 debugLog("🌐 URL extraction timestamp: \(Date().timeIntervalSince1970)")
             }
@@ -400,13 +400,13 @@ class AccessibilityExtractor {
         var windowFrame: CGRect?
 
         // Try focused window with a quick timeout check
-        if let focusedWindowValue = getAttribute(element: appElement, attribute: kAXFocusedWindowAttribute),
+        if let focusedWindowValue = propertyExtractor.getAttribute(element: appElement, attribute: kAXFocusedWindowAttribute),
            let window = AXSafeCast.toAXElement(focusedWindowValue) {
             focusedWindowElement = window
         } else {
             // Fallback: Get first visible window from windows list
             // This is faster than waiting for focused window on some apps
-            if let windows = getAttribute(element: appElement, attribute: kAXWindowsAttribute) as? [AXUIElement],
+            if let windows = propertyExtractor.getAttribute(element: appElement, attribute: kAXWindowsAttribute) as? [AXUIElement],
                let firstWindow = windows.first {
                 focusedWindowElement = firstWindow
                 debugLog("💡 Using first window from windows list (focused window unavailable)")
@@ -417,11 +417,11 @@ class AccessibilityExtractor {
             // Get window frame for visibility filtering
             var point = CGPoint.zero
             var rectSize = CGSize.zero
-            if let position = getAttribute(element: windowElement, attribute: kAXPositionAttribute),
+            if let position = propertyExtractor.getAttribute(element: windowElement, attribute: kAXPositionAttribute),
                let pos = AXSafeCast.toCGPoint(position) {
                 point = pos
             }
-            if let size = getAttribute(element: windowElement, attribute: kAXSizeAttribute),
+            if let size = propertyExtractor.getAttribute(element: windowElement, attribute: kAXSizeAttribute),
                let sz = AXSafeCast.toCGSize(size) {
                 rectSize = sz
             }
@@ -437,7 +437,7 @@ class AccessibilityExtractor {
         let sourceElement = focusedWindowElement ?? appElement
 
         // Check the role of the source element to see which path will be taken
-        if let role = getAttribute(element: sourceElement, attribute: kAXRoleAttribute) as? String {
+        if let role = propertyExtractor.getAttribute(element: sourceElement, attribute: kAXRoleAttribute) as? String {
             if role == AXRole.webArea.rawValue {
                 debugLog("📍 Source element is WebArea - will use WebArea extraction")
             } else {
@@ -515,30 +515,6 @@ class AccessibilityExtractor {
         return await treeTraversal.extractElementsRecursive(from: element, windowFrame: windowFrame, timeout: timeout, bundleIdentifier: bundleIdentifier, depth: depth, isInMainContent: isInMainContent, filterMode: filterMode)
     }
 
-    // Special case handler methods moved to SpecialCaseHandlers class below
-    // Delegate calls to specialCaseHandlers instance
-    private func extractWebAreaElements(from webArea: AXUIElement) -> [UIElement]? {
-        return specialCaseHandlers.extractWebAreaElements(from: webArea)
-    }
-
-    // Property extraction methods moved to ElementPropertyExtractor class below
-    // Delegate calls to propertyExtractor instance
-    private func createUIElement(from axElement: AXUIElement) -> UIElement? {
-        return propertyExtractor.createUIElement(from: axElement)
-    }
-
-    private func getParameterizedAttribute(element: AXUIElement, attribute: String, parameter: CFTypeRef) -> AnyObject? {
-        return propertyExtractor.getParameterizedAttribute(element: element, attribute: attribute, parameter: parameter)
-    }
-
-    private func getAttribute(element: AXUIElement, attribute: String) -> AnyObject? {
-        return propertyExtractor.getAttribute(element: element, attribute: attribute)
-    }
-
-    private func getAttributes(element: AXUIElement, attributes: [String]) -> [String: AnyObject] {
-        return propertyExtractor.getAttributes(element: element, attributes: attributes)
-    }
-
     func invalidateCache() {
         accessibilityCache.invalidateCache()
     }
@@ -547,12 +523,6 @@ class AccessibilityExtractor {
         if let observer = workspaceObserver {
             NSWorkspace.shared.notificationCenter.removeObserver(observer)
         }
-    }
-
-    // MARK: - URL Extraction for Browsers (delegated to SpecialCaseHandlers)
-
-    private func extractBrowserURL(from appElement: AXUIElement) -> String? {
-        return specialCaseHandlers.extractBrowserURL(from: appElement)
     }
 }
 
@@ -672,6 +642,10 @@ enum ErrorSeverity: Int, Comparable {
 }
 
 // MARK: - Equatable Conformance
+
+extension AccessibilityError: Sendable {}
+extension ErrorSeverity: Sendable {}
+extension FilteredExtractionResult: Sendable {}
 
 extension AccessibilityError: Equatable {
     static func == (lhs: AccessibilityError, rhs: AccessibilityError) -> Bool {

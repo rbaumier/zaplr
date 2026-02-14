@@ -41,7 +41,7 @@ class EventLogger {
             fileHandle = try FileHandle(forWritingTo: logFileURL)
             fileHandle?.seekToEndOfFile()
         } catch {
-            print("⚠️ Failed to open log file for writing: \(error)")
+            debugLog("⚠️ Failed to open log file for writing: \(error)")
         }
     }
 
@@ -71,7 +71,7 @@ class EventLogger {
                 }
 
             } catch {
-                print("⚠️ Failed to write event to log: \(error)")
+                debugLog("⚠️ Failed to write event to log: \(error)")
             }
         }
     }
@@ -95,7 +95,7 @@ class EventLogger {
                 setupLogFile()
 
             } catch {
-                print("⚠️ Failed to clear log file: \(error)")
+                debugLog("⚠️ Failed to clear log file: \(error)")
             }
         }
     }

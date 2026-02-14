@@ -65,14 +65,6 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         dirtyHighlightIndices.removeAll()
     }
 
-    // OPTIMIZATION: Buffer pool to avoid allocating new buffers every frame (2-3ms improvement)
-    // TODO: Profile to verify this optimization is still needed. Consider removing if not measurably faster.
-    // Adds 35 lines of complexity for minimal gain. May be premature optimization.
-    // To test: Comment out pooling, use device.makeBuffer() directly, measure with Instruments
-    private var vertexBufferPool: [MTLBuffer] = []
-    private let maxBuffersInPool = 20
-    private var currentBufferIndex = 0
-
     struct Highlight {
         let frame: CGRect
         let red: CGFloat
@@ -177,8 +169,8 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
                 tempPipelineState = try device.makeRenderPipelineState(descriptor: pipelineDescriptor)
                 tempIsEnabled = true
             } catch {
-                print("❌ HighlightRenderer: Failed to create Metal pipeline - \(error)")
-                print("   Highlights will be disabled. Check Metal support on this device.")
+                debugLog("❌ HighlightRenderer: Failed to create Metal pipeline - \(error)")
+                debugLog("   Highlights will be disabled. Check Metal support on this device.")
             }
         } // End of autoreleasepool
 
@@ -266,23 +258,7 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
     // MARK: - Label Rendering
 
     private func calculateLabelSize(for labelText: String) -> CGSize {
-        let label = labelText
-        let fontSize: CGFloat = 12  // 12px par défaut pour les labels d'icônes
-
-        // No truncation - calculate size based on full text with shortcut
-        // This ensures labels can display both text and keyboard shortcut
-
-        // Calculate actual text size
-        let font = NSFont.boldSystemFont(ofSize: fontSize)
-        let attributes: [NSAttributedString.Key: Any] = [.font: font]
-        let textSize = (label as NSString).size(withAttributes: attributes)
-
-        // Add padding around text (12px horizontal, 2px vertical)
-        // Width adapts automatically to text size
-        return CGSize(
-            width: textSize.width + 12,
-            height: textSize.height + 2
-        )
+        LabelLayerFactory.calculateLabelSize(for: labelText)
     }
 
     func show(highlights: [Highlight], targetScreen: NSScreen? = nil) {
@@ -575,102 +551,7 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
 
 
     private func createArrowLayer(from labelRect: CGRect, to highlight: Highlight, screenHeight: CGFloat) -> CAShapeLayer {
-        // Convert icon position to layer coords
-        let iconCenterInLayerCoords = CGPoint(
-            x: highlight.frame.midX,
-            y: screenHeight - highlight.frame.midY
-        )
-
-        // Calculate which edge of the label is closest to the icon
-        let labelCenter = CGPoint(x: labelRect.midX, y: labelRect.midY)
-        let dx = iconCenterInLayerCoords.x - labelCenter.x
-        let dy = iconCenterInLayerCoords.y - labelCenter.y
-
-        // Determine edge point based on direction to icon
-        var edgePoint = labelCenter
-        let absX = abs(dx)
-        let absY = abs(dy)
-
-        if absX > absY {
-            // Icon is more to the left or right
-            if dx > 0 {
-                // Icon is to the right
-                edgePoint = CGPoint(x: labelRect.maxX, y: labelCenter.y)
-            } else {
-                // Icon is to the left
-                edgePoint = CGPoint(x: labelRect.minX, y: labelCenter.y)
-            }
-        } else {
-            // Icon is more above or below
-            if dy > 0 {
-                // Icon is below
-                edgePoint = CGPoint(x: labelCenter.x, y: labelRect.maxY)
-            } else {
-                // Icon is above
-                edgePoint = CGPoint(x: labelCenter.x, y: labelRect.minY)
-            }
-        }
-
-        // Create curved path from edge to icon
-        let path = CGMutablePath()
-        path.move(to: edgePoint)
-
-        // Calculate control point for quadratic curve
-        // Offset perpendicular to the line for a nice curve
-        let midX = (edgePoint.x + iconCenterInLayerCoords.x) / 2
-        let midY = (edgePoint.y + iconCenterInLayerCoords.y) / 2
-
-        // Perpendicular offset (20px to the side)
-        let perpDx = -(iconCenterInLayerCoords.y - edgePoint.y)
-        let perpDy = iconCenterInLayerCoords.x - edgePoint.x
-        let perpLength = sqrt(perpDx * perpDx + perpDy * perpDy)
-
-        let curveOffset: CGFloat = 20
-        let controlPoint = CGPoint(
-            x: midX + (perpDx / perpLength) * curveOffset,
-            y: midY + (perpDy / perpLength) * curveOffset
-        )
-
-        // Add quadratic curve instead of straight line
-        path.addQuadCurve(to: iconCenterInLayerCoords, control: controlPoint)
-
-        // Calculate arrowhead triangle at icon end (tangent to curve)
-        // For quadratic curve, tangent at end is from control point to end point
-        let arrowDx = iconCenterInLayerCoords.x - controlPoint.x
-        let arrowDy = iconCenterInLayerCoords.y - controlPoint.y
-        let angle = atan2(arrowDy, arrowDx)
-        let arrowLength: CGFloat = 8
-        let arrowAngle: CGFloat = .pi / 6  // 30 degrees
-
-        let arrowPoint1 = CGPoint(
-            x: iconCenterInLayerCoords.x - arrowLength * cos(angle - arrowAngle),
-            y: iconCenterInLayerCoords.y - arrowLength * sin(angle - arrowAngle)
-        )
-        let arrowPoint2 = CGPoint(
-            x: iconCenterInLayerCoords.x - arrowLength * cos(angle + arrowAngle),
-            y: iconCenterInLayerCoords.y - arrowLength * sin(angle + arrowAngle)
-        )
-
-        // Add arrowhead triangle
-        path.move(to: arrowPoint1)
-        path.addLine(to: iconCenterInLayerCoords)
-        path.addLine(to: arrowPoint2)
-
-        // Create shape layer
-        let arrowLayer = CAShapeLayer()
-        arrowLayer.path = path
-        arrowLayer.strokeColor = NSColor(
-            red: highlight.red,
-            green: highlight.green,
-            blue: highlight.blue,
-            alpha: 1.0
-        ).cgColor
-        arrowLayer.lineWidth = 2.0
-        arrowLayer.lineCap = .round
-        arrowLayer.lineJoin = .round
-        arrowLayer.fillColor = nil
-
-        return arrowLayer
+        ArrowLayerFactory.createArrowLayer(from: labelRect, to: highlight, screenHeight: screenHeight)
     }
 
     private func createLabelLayer(
@@ -679,43 +560,7 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         size: CGSize,
         screenHeight: CGFloat
     ) -> CATextLayer? {
-        guard let labelText = highlight.label else {
-            return nil
-        }
-
-        // No truncation - display full text with shortcut
-        let label = labelText
-
-        // Convert position from screen coords (bottom-left) to layer coords (top-left)
-        let layerY = screenHeight - position.y - size.height
-
-        // Use consistent font size (12px as specified)
-        let fontSize: CGFloat = 12
-
-        // Create text layer
-        let textLayer = CATextLayer()
-        textLayer.frame = CGRect(
-            x: position.x,
-            y: layerY,
-            width: size.width,
-            height: size.height
-        )
-        textLayer.string = label
-        textLayer.fontSize = fontSize
-        textLayer.font = NSFont.boldSystemFont(ofSize: fontSize)
-        textLayer.alignmentMode = .center
-        // Black text on highlight-colored background
-        textLayer.foregroundColor = CGColor(red: 0, green: 0, blue: 0, alpha: 1)
-        textLayer.backgroundColor = CGColor(
-            red: highlight.red,
-            green: highlight.green,
-            blue: highlight.blue,
-            alpha: 0.8
-        )
-        textLayer.cornerRadius = 0  // No radius
-        textLayer.contentsScale = NSScreen.main?.backingScaleFactor ?? 2.0
-
-        return textLayer
+        LabelLayerFactory.createLabelLayer(for: highlight, at: position, size: size, screenHeight: screenHeight)
     }
 
     private func drawHighlights(in renderEncoder: MTLRenderCommandEncoder, screenSize: CGSize) {
@@ -758,43 +603,6 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         clearDirty()
     }
 
-    // OPTIMIZATION: Get or create a buffer from the pool
-    private func getVertexBuffer(size: Int) -> MTLBuffer? {
-        guard let device = device else { return nil }
-
-        // Reset index at start of frame
-        if currentBufferIndex == 0 {
-            // Frame started, reuse existing buffers
-        }
-
-        // Try to reuse existing buffer
-        if currentBufferIndex < vertexBufferPool.count {
-            let buffer = vertexBufferPool[currentBufferIndex]
-            currentBufferIndex += 1
-
-            // Check if buffer is large enough
-            if buffer.length >= size {
-                return buffer
-            }
-        }
-
-        // Create new buffer if pool is not full
-        if vertexBufferPool.count < maxBuffersInPool {
-            if let newBuffer = device.makeBuffer(length: size, options: .storageModeShared) {
-                vertexBufferPool.append(newBuffer)
-                currentBufferIndex = vertexBufferPool.count
-                return newBuffer
-            }
-        }
-
-        // Fallback: create temporary buffer (not pooled)
-        return device.makeBuffer(length: size, options: .storageModeShared)
-    }
-
-    private func resetBufferPool() {
-        currentBufferIndex = 0
-    }
-
     private func drawRect(_ rect: CGRect, red: CGFloat, green: CGFloat, blue: CGFloat, alpha: CGFloat,
                          lineWidth: CGFloat, filled: Bool, in renderEncoder: MTLRenderCommandEncoder, screenSize: CGSize) {
         guard device != nil else { return }
@@ -826,7 +634,7 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
             ]
 
             let size = vertices.count * MemoryLayout<Float>.size
-            if let vertexBuffer = getVertexBuffer(size: size) {
+            if let vertexBuffer = device?.makeBuffer(length: size, options: .storageModeShared) {
                 memcpy(vertexBuffer.contents(), &vertices, size)
                 renderEncoder.setVertexBuffer(vertexBuffer, offset: 0, index: 0)
                 renderEncoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 6)
@@ -850,7 +658,7 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         ]
 
         let size = vertices.count * MemoryLayout<Float>.size
-        if let vertexBuffer = getVertexBuffer(size: size) {
+        if let vertexBuffer = device?.makeBuffer(length: size, options: .storageModeShared) {
             memcpy(vertexBuffer.contents(), &vertices, size)
             renderEncoder.setVertexBuffer(vertexBuffer, offset: 0, index: 0)
             renderEncoder.drawPrimitives(type: .line, vertexStart: 0, vertexCount: 8)
@@ -866,9 +674,6 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
               let pipelineState = pipelineState else {
             return
         }
-
-        // OPTIMIZATION: Reset buffer pool at start of frame
-        resetBufferPool()
 
         let currentTime = CFAbsoluteTimeGetCurrent()
         let deltaTime = currentTime - lastFrameTime
@@ -906,6 +711,8 @@ class HighlightRenderer: NSObject, MTKViewDelegate {
         commandBuffer.commit()
     }
 }
+
+extension HighlightRenderer.Highlight: Sendable {}
 
 extension CGRect {
     var midPoint: CGPoint {

@@ -95,106 +95,12 @@ class ElementPropertyExtractor {
             return nil
         }
 
-        // Try to get title, description, or value
-        var title = ""
-        var foundAttribute = ""
-        var searchAliases: [String] = []
+        let isInputField = [AXRole.textField.rawValue, AXRole.textArea.rawValue, AXRole.searchField.rawValue].contains(role)
 
-        // Special handling for text fields and text areas - prioritize label sibling over placeholder
-        let inputRoles = [AXRole.textField.rawValue, AXRole.textArea.rawValue, AXRole.searchField.rawValue]
-        let isInputField = inputRoles.contains(role)
-
-        if isInputField {
-            // For input fields: check label sibling FIRST, then aria-label, then placeholder
-            if let labelSibling = findLabelSibling(for: axElement), !labelSibling.isEmpty {
-                title = labelSibling
-                foundAttribute = "label-sibling"
-                debugLog("✅ Input field: using label-sibling '\(title)'")
-            } else if let titleStr = getAttribute(element: axElement, attribute: kAXTitleAttribute) as? String, !titleStr.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                title = titleStr.trimmingCharacters(in: .whitespacesAndNewlines)
-                foundAttribute = "title"
-                debugLog("✅ Input field: using title '\(title)'")
-            } else if let descStr = getAttribute(element: axElement, attribute: kAXDescriptionAttribute) as? String, !descStr.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                // AXDescription often contains aria-label value
-                title = descStr.trimmingCharacters(in: .whitespacesAndNewlines)
-                foundAttribute = "aria-label"
-                debugLog("✅ Input field: using aria-label '\(title)'")
-            } else if let placeholderStr = getAttribute(element: axElement, attribute: "AXPlaceholderValue" as String) as? String, !placeholderStr.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                title = placeholderStr.trimmingCharacters(in: .whitespacesAndNewlines)
-                foundAttribute = "placeholder"
-                debugLog("✅ Input field: using placeholder '\(title)'")
-            }
-
-            // Add placeholder as search alias if we didn't use it as title
-            if foundAttribute != "placeholder" {
-                if let placeholderStr = getAttribute(element: axElement, attribute: "AXPlaceholderValue" as String) as? String, !placeholderStr.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    let placeholder = placeholderStr.trimmingCharacters(in: .whitespacesAndNewlines)
-                    searchAliases.append(placeholder)
-                    debugLog("✅ Input field: added placeholder '\(placeholder)' as search alias")
-                }
-            }
-
-            // Add current value as search alias (allows searching by typed text)
-            // SECURITY: Never read values from secure text fields
-            if subrole != "AXSecureTextField",
-               let valueStr = getAttribute(element: axElement, attribute: kAXValueAttribute) as? String, !valueStr.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                let value = valueStr.trimmingCharacters(in: .whitespacesAndNewlines)
-                searchAliases.append(value)
-                debugLog("✅ Input field: added value '\(value)' as search alias")
-            }
-        } else {
-            // For non-input elements: use standard priority
-            // Priority: title > description > help > value
-            if let titleStr = getAttribute(element: axElement, attribute: kAXTitleAttribute) as? String, !titleStr.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                title = titleStr.trimmingCharacters(in: .whitespacesAndNewlines)
-                foundAttribute = "title"
-            } else if let descStr = getAttribute(element: axElement, attribute: kAXDescriptionAttribute) as? String, !descStr.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                title = descStr.trimmingCharacters(in: .whitespacesAndNewlines)
-                foundAttribute = "desc"
-            } else if let helpStr = getAttribute(element: axElement, attribute: kAXHelpAttribute) as? String, !helpStr.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                title = helpStr.trimmingCharacters(in: .whitespacesAndNewlines)
-                foundAttribute = "help"
-            } else if let valueStr = getAttribute(element: axElement, attribute: kAXValueAttribute) as? String, !valueStr.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                title = valueStr.trimmingCharacters(in: .whitespacesAndNewlines)
-                foundAttribute = "value"
-            } else {
-                // Try to get title from children (for icon links like HN upvote)
-                let children = (preloadedAttrs?[kAXChildrenAttribute] as? [AXUIElement]) ??
-                               (getAttribute(element: axElement, attribute: kAXChildrenAttribute) as? [AXUIElement])
-                if let children = children, !children.isEmpty {
-                    debugLog("🔍 Searching \(children.count) children for title...")
-                    for (index, child) in children.enumerated() {
-                        // Log child role for debugging
-                        if let childRole = getAttribute(element: child, attribute: kAXRoleAttribute) as? String {
-                            debugLog("   Child[\(index)] role: \(childRole)")
-                        }
-
-                        // Try all possible attributes
-                        if let childTitle = getAttribute(element: child, attribute: kAXTitleAttribute) as? String, !childTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                            title = childTitle.trimmingCharacters(in: .whitespacesAndNewlines)
-                            foundAttribute = "child-title"
-                            debugLog("✅ Got title from child[\(index)]: '\(title)'")
-                            break
-                        } else if let childDesc = getAttribute(element: child, attribute: kAXDescriptionAttribute) as? String, !childDesc.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                            title = childDesc.trimmingCharacters(in: .whitespacesAndNewlines)
-                            foundAttribute = "child-desc"
-                            debugLog("✅ Got description from child[\(index)]: '\(title)'")
-                            break
-                        } else if let childHelp = getAttribute(element: child, attribute: kAXHelpAttribute) as? String, !childHelp.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                            title = childHelp.trimmingCharacters(in: .whitespacesAndNewlines)
-                            foundAttribute = "child-help"
-                            debugLog("✅ Got help from child[\(index)]: '\(title)'")
-                            break
-                        } else if let childValue = getAttribute(element: child, attribute: kAXValueAttribute) as? String, !childValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                            title = childValue.trimmingCharacters(in: .whitespacesAndNewlines)
-                            foundAttribute = "child-value"
-                            debugLog("✅ Got value from child[\(index)]: '\(title)'")
-                            break
-                        }
-                    }
-                }
-            }
-        }
+        var (title, foundAttribute, searchAliases) = resolveTitle(
+            from: axElement, role: role, subrole: subrole,
+            isInput: isInputField, preloadedAttrs: preloadedAttrs
+        )
 
         // FILTER: Skip list marker characters (bullet points from ::marker pseudo-elements)
         if role == AXRole.staticText.rawValue {
@@ -230,7 +136,7 @@ class ElementPropertyExtractor {
             }
 
             // For input fields, try to use placeholder as title
-            if inputRoles.contains(role) {
+            if isInputField {
                 if let placeholder = getAttribute(element: axElement, attribute: "AXPlaceholderValue") as? String,
                    !placeholder.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     title = placeholder.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -286,6 +192,104 @@ class ElementPropertyExtractor {
         return UIElement(title: title, role: role, frame: frame, searchAliases: searchAliases, axElement: axElement, isFromMainContent: isFromMainContent)
     }
 
+    /// Get a trimmed, non-empty string attribute from an AX element
+    private func trimmedAttribute(from element: AXUIElement, attribute: String) -> String? {
+        guard let value = getAttribute(element: element, attribute: attribute) as? String else { return nil }
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
+    /// Return the first non-empty attribute match from a priority-ordered list
+    private func firstNonEmptyAttribute(
+        from element: AXUIElement,
+        priorities: [(key: String, label: String)]
+    ) -> (title: String, attribute: String)? {
+        for (key, label) in priorities {
+            if let value = trimmedAttribute(from: element, attribute: key) {
+                return (value, label)
+            }
+        }
+        return nil
+    }
+
+    /// Resolve a displayable title for an AX element
+    /// Input fields: label sibling → title → aria-label → placeholder (+ search aliases)
+    /// Non-input: title → desc → help → value → children
+    private func resolveTitle(
+        from axElement: AXUIElement,
+        role: String,
+        subrole: String?,
+        isInput: Bool,
+        preloadedAttrs: [String: AnyObject]?
+    ) -> (title: String, attribute: String, aliases: [String]) {
+        var title = ""
+        var foundAttribute = ""
+        var searchAliases: [String] = []
+
+        if isInput {
+            // Priority: label sibling → title → aria-label → placeholder
+            if let label = findLabelSibling(for: axElement), !label.isEmpty {
+                (title, foundAttribute) = (label, "label-sibling")
+            } else if let result = firstNonEmptyAttribute(from: axElement, priorities: [
+                (kAXTitleAttribute, "title"),
+                (kAXDescriptionAttribute, "aria-label"),
+                ("AXPlaceholderValue", "placeholder")
+            ]) {
+                (title, foundAttribute) = result
+            }
+
+            // Search aliases: placeholder (if not used as title) + current value
+            if foundAttribute != "placeholder",
+               let placeholder = trimmedAttribute(from: axElement, attribute: "AXPlaceholderValue") {
+                searchAliases.append(placeholder)
+            }
+            // SECURITY: Never read values from secure text fields
+            if subrole != "AXSecureTextField",
+               let value = trimmedAttribute(from: axElement, attribute: kAXValueAttribute) {
+                searchAliases.append(value)
+            }
+        } else {
+            let attrs: [(key: String, label: String)] = [
+                (kAXTitleAttribute, "title"),
+                (kAXDescriptionAttribute, "desc"),
+                (kAXHelpAttribute, "help"),
+                (kAXValueAttribute, "value")
+            ]
+
+            if let result = firstNonEmptyAttribute(from: axElement, priorities: attrs) {
+                (title, foundAttribute) = result
+            } else {
+                // Fallback: search children (for icon links like HN upvote)
+                let children = (preloadedAttrs?[kAXChildrenAttribute] as? [AXUIElement]) ??
+                               (getAttribute(element: axElement, attribute: kAXChildrenAttribute) as? [AXUIElement])
+                for child in children ?? [] {
+                    if let result = firstNonEmptyAttribute(from: child, priorities: attrs) {
+                        (title, foundAttribute) = (result.title, "child-\(result.attribute)")
+                        break
+                    }
+                }
+            }
+        }
+
+        if !title.isEmpty {
+            debugLog("✅ Resolved '\(title)' via \(foundAttribute)")
+        }
+
+        return (title, foundAttribute, searchAliases)
+    }
+
+    /// Extract text from a static text or label element
+    /// Returns trimmed text if element is AXStaticText/AXLabel with non-empty value
+    private func textFromStaticTextElement(_ element: AXUIElement) -> String? {
+        guard let role = getAttribute(element: element, attribute: kAXRoleAttribute) as? String,
+              role == AXRole.staticText.rawValue || role == "AXLabel",
+              let text = getAttribute(element: element, attribute: kAXValueAttribute) as? String,
+              !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return nil
+        }
+        return text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     /// Find a label sibling for an input element
     /// Searches parent's children for AXStaticText elements near the input
     private func findLabelSibling(for element: AXUIElement) -> String? {
@@ -328,13 +332,9 @@ class ElementPropertyExtractor {
                 debugLog("🔍 findLabelSibling: prev sibling role = \(role)")
 
                 // If prev sibling is AXStaticText, use its value directly
-                if role == AXRole.staticText.rawValue || role == "AXLabel" {
-                    if let text = getAttribute(element: prevSibling, attribute: kAXValueAttribute) as? String {
-                        debugLog("🔍 findLabelSibling: prev sibling value = '\(text)'")
-                        if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                            return text.trimmingCharacters(in: .whitespacesAndNewlines)
-                        }
-                    }
+                if let text = textFromStaticTextElement(prevSibling) {
+                    debugLog("🔍 findLabelSibling: prev sibling value = '\(text)'")
+                    return text
                 }
 
                 // If prev sibling is a Group, search for AXStaticText inside it
@@ -342,12 +342,9 @@ class ElementPropertyExtractor {
                     if let groupChildren = getAttribute(element: prevSibling, attribute: kAXChildrenAttribute) as? [AXUIElement] {
                         debugLog("🔍 findLabelSibling: prev sibling is group with \(groupChildren.count) children")
                         for groupChild in groupChildren {
-                            if let childRole = getAttribute(element: groupChild, attribute: kAXRoleAttribute) as? String,
-                               (childRole == AXRole.staticText.rawValue || childRole == "AXLabel"),
-                               let text = getAttribute(element: groupChild, attribute: kAXValueAttribute) as? String,
-                               !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            if let text = textFromStaticTextElement(groupChild) {
                                 debugLog("🔍 findLabelSibling: found label in group: '\(text)'")
-                                return text.trimmingCharacters(in: .whitespacesAndNewlines)
+                                return text
                             }
                         }
                     }
@@ -357,16 +354,9 @@ class ElementPropertyExtractor {
 
         // Also check for AXStaticText children of the parent (label might be parent's first child)
         for (sibIndex, sibling) in siblings.enumerated() where CFHash(sibling) != elementHash {
-            if let role = getAttribute(element: sibling, attribute: kAXRoleAttribute) as? String {
-                debugLog("🔍 findLabelSibling: sibling[\(sibIndex)] role = \(role)")
-                if role == AXRole.staticText.rawValue || role == "AXLabel" {
-                    if let text = getAttribute(element: sibling, attribute: kAXValueAttribute) as? String {
-                        debugLog("🔍 findLabelSibling: sibling[\(sibIndex)] value = '\(text)'")
-                        if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                            return text.trimmingCharacters(in: .whitespacesAndNewlines)
-                        }
-                    }
-                }
+            if let text = textFromStaticTextElement(sibling) {
+                debugLog("🔍 findLabelSibling: sibling[\(sibIndex)] value = '\(text)'")
+                return text
             }
         }
 

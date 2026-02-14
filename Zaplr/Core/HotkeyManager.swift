@@ -134,7 +134,7 @@ class HotkeyManager {
         )
 
         guard installStatus == noErr else {
-            print("Failed to install event handler: \(installStatus)")
+            debugLog("Failed to install event handler: \(installStatus)")
             return false
         }
 

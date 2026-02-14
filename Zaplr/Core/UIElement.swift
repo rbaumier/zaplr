@@ -240,12 +240,8 @@ struct UIElement {
 
         var point = CGPoint.zero
         var size = CGSize.zero
-        if let positionValue = positionValue {
-            AXValueGetValue(positionValue as! AXValue, .cgPoint, &point)
-        }
-        if let sizeValue = sizeValue {
-            AXValueGetValue(sizeValue as! AXValue, .cgSize, &size)
-        }
+        if let pos = AXSafeCast.toCGPoint(positionValue) { point = pos }
+        if let sz = AXSafeCast.toCGSize(sizeValue) { size = sz }
 
         let frame = CGRect(origin: point, size: size)
 
@@ -280,3 +276,8 @@ struct UIElement {
         self.isFromMainContent = isFromMainContent
     }
 }
+
+// Safety: AXUIElement (CFTypeRef) is documented thread-safe for reading.
+// All mutations happen on main thread during extraction.
+extension ElementSource: @unchecked Sendable {}
+extension UIElement: @unchecked Sendable {}

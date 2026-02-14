@@ -47,7 +47,7 @@ struct GeneralPreferencesView: View {
                     try SMAppService.mainApp.unregister()
                 }
             } catch {
-                print("Failed to \(enabled ? "enable" : "disable") login item: \(error)")
+                debugLog("Failed to \(enabled ? "enable" : "disable") login item: \(error)")
             }
         }
     }

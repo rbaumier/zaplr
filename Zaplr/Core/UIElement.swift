@@ -34,8 +34,7 @@ enum FilterMode: String {
         case .all:
             return true
         case .input:
-            // Include editable input fields only (exclude readonly inputs)
-            return element.hasAnyRole([.textField, .textArea, .searchField, .comboBox]) && element.isEditable
+            return element.isEditable
         }
     }
 }
@@ -77,6 +76,7 @@ enum AXRole: String {
     case document = "AXDocument"
     case splitter = "AXSplitter"
     case heading = "AXHeading"
+    case dateField = "AXDateField"
 
     // Special buttons
     case closeButton = "AXCloseButton"

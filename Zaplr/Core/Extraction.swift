@@ -597,25 +597,8 @@ class ElementTreeTraversal {
             return []
         }
 
-        // FILTER MODE PRUNING: In input mode, skip non-input elements early
-        if filterMode == .input {
-            let inputRolesForFilter = [AXRole.textField.rawValue, AXRole.textArea.rawValue, AXRole.searchField.rawValue, AXRole.comboBox.rawValue]
-            // DEBUG: Log all roles seen in input mode
-            debugLog("   🔍 INPUT MODE: role=\(role), isInput=\(inputRolesForFilter.contains(role))")
-            if !inputRolesForFilter.contains(role) {
-                // Not an input - check if it might contain inputs (recurse through containers)
-                let containerRoles = [
-                    "AXGroup", "AXWindow", "AXWebArea", "AXApplication",
-                    "AXScrollArea", "AXList", "AXTable"
-                ]
-                if !containerRoles.contains(role) {
-                    // Not a container either - skip it entirely
-                    debugLog("   ✂️ FILTERED: \(role) (input mode - not input or container)")
-                    return []
-                }
-                // It's a container - continue recursion but don't extract this element
-            }
-        }
+        // Input mode filtering is handled downstream by FilterMode.shouldShow (isEditable check)
+        // No early pruning here — all elements must be traversed to find nested inputs
 
         // GEOMETRIC PRUNING: Skip elements entirely outside the window frame
         if let windowFrame = windowFrame, role != "AXApplication" {

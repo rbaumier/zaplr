@@ -647,6 +647,20 @@ class ElementTreeTraversal {
             if let uiElement = propertyExtractor.createUIElement(from: element, bundleIdentifier: bundleIdentifier, isFromMainContent: currentIsInMainContent, preloadedAttrs: attrs) {
                 elements.append(uiElement)
             }
+        } else {
+            // Fallback: include pressable leaf elements not in the whitelist
+            // (e.g., Messages conversations are AXStaticText with AXPress action)
+            let children = attrs[kAXChildrenAttribute] as? [AXUIElement]
+            if children == nil || children!.isEmpty {
+                var actionNames: CFArray?
+                if AXUIElementCopyActionNames(element, &actionNames) == .success,
+                   let actions = actionNames as? [String],
+                   actions.contains("AXPress") {
+                    if let uiElement = propertyExtractor.createUIElement(from: element, bundleIdentifier: bundleIdentifier, isFromMainContent: currentIsInMainContent, preloadedAttrs: attrs) {
+                        elements.append(uiElement)
+                    }
+                }
+            }
         }
 
         // Check timeout

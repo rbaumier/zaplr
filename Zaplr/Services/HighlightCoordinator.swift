@@ -66,7 +66,15 @@ class HighlightCoordinator {
             return true
         }
 
-        // Default: no label (prefer minimal visual noise)
+        // Show label when title text wouldn't fit inside the element
+        // (icon-only buttons, small elements with hidden accessible names)
+        let titleWidth = (element.title as NSString).size(
+            withAttributes: [.font: NSFont.systemFont(ofSize: 13)]
+        ).width
+        if titleWidth > element.frame.width {
+            return true
+        }
+
         return false
     }
 

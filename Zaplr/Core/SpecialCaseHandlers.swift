@@ -147,8 +147,17 @@ class SpecialCaseHandlers {
         }
     }
 
+    private static let interactiveRoles: Set<String> = [
+        AXRole.button.rawValue, AXRole.link.rawValue,
+        AXRole.textField.rawValue, AXRole.textArea.rawValue,
+        AXRole.comboBox.rawValue, AXRole.searchField.rawValue,
+        AXRole.checkBox.rawValue, AXRole.radioButton.rawValue,
+        AXRole.popUpButton.rawValue
+    ]
+
     /// Remove elements whose frames overlap significantly (>80% of the smaller one).
-    /// Keeps the larger element to avoid nested duplicates (e.g., link + input inside it).
+    /// Prefers interactive elements (inputs, buttons, links) over containers.
+    /// When both are interactive, keeps the larger one.
     private func deduplicateOverlapping(_ elements: [UIElement]) -> [UIElement] {
         var toRemove = Set<Int>()
 
@@ -168,10 +177,18 @@ class SpecialCaseHandlers {
 
                 guard smallerArea > 0, overlapArea / smallerArea > 0.8 else { continue }
 
-                // Keep the larger element, remove the smaller
-                let areaI = elements[i].frame.width * elements[i].frame.height
-                let areaJ = elements[j].frame.width * elements[j].frame.height
-                toRemove.insert(areaI >= areaJ ? j : i)
+                let iIsInteractive = Self.interactiveRoles.contains(elements[i].role)
+                let jIsInteractive = Self.interactiveRoles.contains(elements[j].role)
+
+                if iIsInteractive != jIsInteractive {
+                    // Keep the interactive one, remove the container
+                    toRemove.insert(iIsInteractive ? j : i)
+                } else {
+                    // Both same priority: keep the larger element
+                    let areaI = elements[i].frame.width * elements[i].frame.height
+                    let areaJ = elements[j].frame.width * elements[j].frame.height
+                    toRemove.insert(areaI >= areaJ ? j : i)
+                }
             }
         }
 

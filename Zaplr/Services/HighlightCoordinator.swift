@@ -66,13 +66,65 @@ class HighlightCoordinator {
             return true
         }
 
-        // Show label when title text wouldn't fit inside the element
-        // (icon-only buttons, small elements with hidden accessible names)
-        let titleWidth = (element.title as NSString).size(
-            withAttributes: [.font: NSFont.systemFont(ofSize: 13)]
-        ).width
-        if titleWidth > element.frame.width {
-            return true
+        guard let axElement = element.axElement else { return false }
+
+        // Check if element has AX children
+        var childrenRef: AnyObject?
+        guard AXUIElementCopyAttributeValue(axElement, kAXChildrenAttribute as CFString, &childrenRef) == .success,
+              let children = childrenRef as? [AXUIElement], !children.isEmpty else {
+            // Leaf element (no AX children):
+            // Native elements render their own text → no label
+            // Web inputs show placeholder/value → no label
+            // Web buttons/links are likely icon-only (aria-hidden SVG removed from AX) → label
+            if !element.isFromMainContent { return false }
+            let inputRoles: [AXRole] = [.textField, .textArea, .searchField, .comboBox, .popUpButton, .checkBox, .radioButton]
+            return !element.hasAnyRole(inputRoles)
+        }
+
+        // Non-leaf: check if any descendant has visible text
+        return !containsVisibleText(children, maxDepth: 3)
+    }
+
+    /// Recursively check for visible text: AXStaticText with size > 2x2, or input fields with value
+    private func containsVisibleText(_ elements: [AXUIElement], maxDepth: Int) -> Bool {
+        guard maxDepth > 0 else { return false }
+
+        for element in elements {
+            var roleRef: AnyObject?
+            guard AXUIElementCopyAttributeValue(element, kAXRoleAttribute as CFString, &roleRef) == .success,
+                  let role = roleRef as? String else { continue }
+
+            // Visible static text (not sr-only which is typically 1x1 or 0x0)
+            if role == AXRole.staticText.rawValue {
+                var sizeRef: AnyObject?
+                if AXUIElementCopyAttributeValue(element, kAXSizeAttribute as CFString, &sizeRef) == .success,
+                   let sizeVal = sizeRef {
+                    var size = CGSize.zero
+                    if AXValueGetValue(sizeVal as! AXValue, .cgSize, &size),
+                       size.width > 2, size.height > 2 {
+                        return true
+                    }
+                }
+            }
+
+            // Input fields with non-empty value = visible text
+            let inputRoles = [AXRole.textField.rawValue, AXRole.textArea.rawValue, AXRole.searchField.rawValue]
+            if inputRoles.contains(role) {
+                var valueRef: AnyObject?
+                if AXUIElementCopyAttributeValue(element, kAXValueAttribute as CFString, &valueRef) == .success,
+                   let value = valueRef as? String, !value.isEmpty {
+                    return true
+                }
+            }
+
+            // Recurse into child's children
+            var subChildrenRef: AnyObject?
+            if AXUIElementCopyAttributeValue(element, kAXChildrenAttribute as CFString, &subChildrenRef) == .success,
+               let subChildren = subChildrenRef as? [AXUIElement], !subChildren.isEmpty {
+                if containsVisibleText(subChildren, maxDepth: maxDepth - 1) {
+                    return true
+                }
+            }
         }
 
         return false

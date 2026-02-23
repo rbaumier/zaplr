@@ -99,18 +99,13 @@ class SpecialCaseHandlers {
         multiSearchQuery["AXSearchKey"] = searchKeys
 
         if let rawElements = propertyExtractor.getParameterizedAttribute(element: webArea, attribute: "AXUIElementsForSearchPredicate", parameter: multiSearchQuery as CFTypeRef) as? [AXUIElement] {
-            // Filter out AXStaticText — non-interactive text nodes returned by some browsers' search predicates
-            let interactiveElements = rawElements.filter { element in
-                let role = propertyExtractor.getAttribute(element: element, attribute: kAXRoleAttribute) as? String
-                return role != AXRole.staticText.rawValue
-            }
-            let filteredElements = interactiveElements.compactMap { propertyExtractor.createUIElement(from: $0) }
+            let interactiveElements = filterInteractive(rawElements)
+            elements = extractWithParentFallback(interactiveElements)
 
-            debugLog("🔍 Multi-key: \(rawElements.count) raw -> \(filteredElements.count) filtered")
+            debugLog("🔍 Multi-key: \(rawElements.count) raw -> \(elements.count) filtered")
 
-            elements = filteredElements
             if !elements.isEmpty {
-                return elements
+                return deduplicateOverlapping(elements)
             }
         }
 
@@ -120,14 +115,68 @@ class SpecialCaseHandlers {
             singleSearchQuery["AXSearchKey"] = searchKey
 
             if let rawElements = propertyExtractor.getParameterizedAttribute(element: webArea, attribute: "AXUIElementsForSearchPredicate", parameter: singleSearchQuery as CFTypeRef) as? [AXUIElement] {
-                let interactiveElements = rawElements.filter { element in
-                    let role = propertyExtractor.getAttribute(element: element, attribute: kAXRoleAttribute) as? String
-                    return role != AXRole.staticText.rawValue
-                }
-                elements.append(contentsOf: interactiveElements.compactMap { propertyExtractor.createUIElement(from: $0) })
+                let interactiveElements = filterInteractive(rawElements)
+                elements.append(contentsOf: extractWithParentFallback(interactiveElements))
             }
         }
 
-        return elements.isEmpty ? nil : elements
+        return elements.isEmpty ? nil : deduplicateOverlapping(elements)
+    }
+
+    /// Filter out AXStaticText — non-interactive text nodes returned by some browsers' search predicates
+    private func filterInteractive(_ rawElements: [AXUIElement]) -> [AXUIElement] {
+        rawElements.filter { element in
+            let role = propertyExtractor.getAttribute(element: element, attribute: kAXRoleAttribute) as? String
+            return role != AXRole.staticText.rawValue
+        }
+    }
+
+    /// Extract elements, falling back to parent for sr-only (tiny) elements
+    /// e.g., <input type="file" class="sr-only"> inside a visible <label>
+    private func extractWithParentFallback(_ rawElements: [AXUIElement]) -> [UIElement] {
+        rawElements.compactMap { rawElement -> UIElement? in
+            if let element = propertyExtractor.createUIElement(from: rawElement) {
+                return element
+            }
+            // Element was filtered (likely too small / sr-only). Try parent's frame instead.
+            if let parentValue = propertyExtractor.getAttribute(element: rawElement, attribute: kAXParentAttribute),
+               let parent = AXSafeCast.toAXElement(parentValue) {
+                return propertyExtractor.createUIElement(from: parent)
+            }
+            return nil
+        }
+    }
+
+    /// Remove elements whose frames overlap significantly (>80% of the smaller one).
+    /// Keeps the larger element to avoid nested duplicates (e.g., link + input inside it).
+    private func deduplicateOverlapping(_ elements: [UIElement]) -> [UIElement] {
+        var toRemove = Set<Int>()
+
+        for i in 0..<elements.count {
+            if toRemove.contains(i) { continue }
+            for j in (i + 1)..<elements.count {
+                if toRemove.contains(j) { continue }
+
+                let intersection = elements[i].frame.intersection(elements[j].frame)
+                guard !intersection.isNull else { continue }
+
+                let overlapArea = intersection.width * intersection.height
+                let smallerArea = min(
+                    elements[i].frame.width * elements[i].frame.height,
+                    elements[j].frame.width * elements[j].frame.height
+                )
+
+                guard smallerArea > 0, overlapArea / smallerArea > 0.8 else { continue }
+
+                // Keep the larger element, remove the smaller
+                let areaI = elements[i].frame.width * elements[i].frame.height
+                let areaJ = elements[j].frame.width * elements[j].frame.height
+                toRemove.insert(areaI >= areaJ ? j : i)
+            }
+        }
+
+        return elements.enumerated()
+            .filter { !toRemove.contains($0.offset) }
+            .map { $0.element }
     }
 }

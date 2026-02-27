@@ -157,101 +157,70 @@ struct UIElement {
         return roles.contains { role == $0.rawValue }
     }
 
-    /// Check if this element's first child is a heading
-    /// Used for Google Search: main result links have structure <a><h3>Title</h3></a>
+    /// Check if any child is a heading
+    /// Used for Google Search: result links contain an <h3> heading
     func hasHeadingAsFirstChild() -> Bool {
         guard let element = axElement else { return false }
 
         var children: AnyObject?
-        let result = AXUIElementCopyAttributeValue(
-            element,
-            kAXChildrenAttribute as CFString,
-            &children
-        )
-
-        guard result == .success,
-              let childrenArray = children as? [AXUIElement],
-              let firstChild = childrenArray.first else {
+        guard AXUIElementCopyAttributeValue(element, kAXChildrenAttribute as CFString, &children) == .success,
+              let childrenArray = children as? [AXUIElement] else {
             return false
         }
 
-        var roleValue: AnyObject?
-        guard AXUIElementCopyAttributeValue(
-            firstChild,
-            kAXRoleAttribute as CFString,
-            &roleValue
-        ) == .success,
-              let childRole = roleValue as? String else {
-            return false
+        for child in childrenArray {
+            var roleValue: AnyObject?
+            if AXUIElementCopyAttributeValue(child, kAXRoleAttribute as CFString, &roleValue) == .success,
+               let childRole = roleValue as? String,
+               childRole == AXRole.heading.rawValue {
+                return true
+            }
         }
-
-        return childRole == AXRole.heading.rawValue
+        return false
     }
 
-    /// Get the first child heading element if it exists
+    /// Get the first heading child element if it exists
     /// Returns a UIElement for the heading child
     func getHeadingChild() -> UIElement? {
         guard let element = axElement else { return nil }
 
         var children: AnyObject?
-        let result = AXUIElementCopyAttributeValue(
-            element,
-            kAXChildrenAttribute as CFString,
-            &children
-        )
-
-        guard result == .success,
-              let childrenArray = children as? [AXUIElement],
-              let firstChild = childrenArray.first else {
+        guard AXUIElementCopyAttributeValue(element, kAXChildrenAttribute as CFString, &children) == .success,
+              let childrenArray = children as? [AXUIElement] else {
             return nil
         }
 
-        var roleValue: AnyObject?
-        guard AXUIElementCopyAttributeValue(
-            firstChild,
-            kAXRoleAttribute as CFString,
-            &roleValue
-        ) == .success,
-              let childRole = roleValue as? String,
-              childRole == AXRole.heading.rawValue else {
-            return nil
+        for child in childrenArray {
+            var roleValue: AnyObject?
+            guard AXUIElementCopyAttributeValue(child, kAXRoleAttribute as CFString, &roleValue) == .success,
+                  let childRole = roleValue as? String,
+                  childRole == AXRole.heading.rawValue else {
+                continue
+            }
+
+            var titleValue: AnyObject?
+            AXUIElementCopyAttributeValue(child, kAXTitleAttribute as CFString, &titleValue)
+            let title = (titleValue as? String) ?? ""
+
+            var positionValue: AnyObject?
+            var sizeValue: AnyObject?
+            AXUIElementCopyAttributeValue(child, kAXPositionAttribute as CFString, &positionValue)
+            AXUIElementCopyAttributeValue(child, kAXSizeAttribute as CFString, &sizeValue)
+
+            var point = CGPoint.zero
+            var size = CGSize.zero
+            if let pos = AXSafeCast.toCGPoint(positionValue) { point = pos }
+            if let sz = AXSafeCast.toCGSize(sizeValue) { size = sz }
+
+            return UIElement(
+                title: title,
+                role: AXRole.heading.rawValue,
+                frame: CGRect(origin: point, size: size),
+                axElement: child,
+                isFromMainContent: self.isFromMainContent
+            )
         }
-
-        var titleValue: AnyObject?
-        AXUIElementCopyAttributeValue(
-            firstChild,
-            kAXTitleAttribute as CFString,
-            &titleValue
-        )
-        let title = (titleValue as? String) ?? ""
-
-        var positionValue: AnyObject?
-        var sizeValue: AnyObject?
-        AXUIElementCopyAttributeValue(
-            firstChild,
-            kAXPositionAttribute as CFString,
-            &positionValue
-        )
-        AXUIElementCopyAttributeValue(
-            firstChild,
-            kAXSizeAttribute as CFString,
-            &sizeValue
-        )
-
-        var point = CGPoint.zero
-        var size = CGSize.zero
-        if let pos = AXSafeCast.toCGPoint(positionValue) { point = pos }
-        if let sz = AXSafeCast.toCGSize(sizeValue) { size = sz }
-
-        let frame = CGRect(origin: point, size: size)
-
-        return UIElement(
-            title: title,
-            role: AXRole.heading.rawValue,
-            frame: frame,
-            axElement: firstChild,
-            isFromMainContent: self.isFromMainContent
-        )
+        return nil
     }
 
     // MARK: - Initializers

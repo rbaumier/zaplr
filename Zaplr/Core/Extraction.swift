@@ -280,6 +280,16 @@ class ElementPropertyExtractor {
                         break
                     }
                 }
+
+                // Deeper fallback: collect text from descendant static texts
+                // (e.g., <div> buttons with nested <span> text nodes)
+                if title.isEmpty, let children = children, !children.isEmpty {
+                    let texts = collectStaticTexts(from: children, depth: 5)
+                    if !texts.isEmpty {
+                        title = texts.joined(separator: " ")
+                        foundAttribute = "descendant-text"
+                    }
+                }
             }
         }
 

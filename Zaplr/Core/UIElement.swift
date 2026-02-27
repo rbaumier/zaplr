@@ -137,12 +137,17 @@ struct UIElement {
         "\(title) \(role)"
     }
 
-    /// Returns true if this element's value attribute is settable (editable input)
+    /// Returns true if this element's value attribute is settable (editable text input)
     var isEditable: Bool {
         guard let element = axElement else { return true }  // Assume editable if no AX access
         var settable: DarwinBoolean = false
         let result = AXUIElementIsAttributeSettable(element, kAXValueAttribute as CFString, &settable)
-        return result == .success && settable.boolValue
+        guard result == .success && settable.boolValue else { return false }
+
+        // Exclude non-text-input roles whose value is technically settable
+        // (e.g., radio buttons from role="tab", checkboxes, popup menus)
+        let nonTextRoles = ["AXRadioButton", "AXCheckBox", "AXPopUpButton", "AXTab", "AXButton"]
+        return !nonTextRoles.contains(role)
     }
 
     // MARK: - Type-safe role checking

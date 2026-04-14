@@ -66,6 +66,18 @@ class HighlightCoordinator {
             return true
         }
 
+        // If the title text doesn't fit inside the element's frame, the user
+        // cannot read it from the element itself (icon-only buttons, codicons,
+        // sr-only labels). Show a label regardless of AX tree shape — the
+        // children-based heuristic below misclassifies these as "has visible text"
+        // when Chromium exposes a sized AXStaticText for the icon glyph.
+        let titleWidth = (element.title as NSString).size(
+            withAttributes: [.font: NSFont.systemFont(ofSize: 13)]
+        ).width
+        if titleWidth > element.frame.width {
+            return true
+        }
+
         guard let axElement = element.axElement else { return false }
 
         // Check if element has AX children

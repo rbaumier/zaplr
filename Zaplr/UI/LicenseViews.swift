@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Key field + Activate + Buy, shared by the license window and the preferences tab.
+/// Key field + Activate + Buy.
 struct LicenseKeyForm: View {
     var onActivated: () -> Void
 
@@ -56,31 +56,9 @@ struct LicenseKeyForm: View {
     }
 }
 
-struct LicenseWindow: View {
-    var onActivated: () -> Void
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        VStack(spacing: 20) {
-            Text("Enter License Key")
-                .font(.title2)
-                .fontWeight(.semibold)
-            LicenseKeyForm {
-                onActivated()
-                dismiss()
-            }
-            .frame(width: 400)
-            Button("Cancel") { dismiss() }
-                .keyboardShortcut(.cancelAction)
-        }
-        .padding(30)
-        .frame(width: 500)
-    }
-}
-
 struct TrialExpiredPopup: View {
-    var onOpenLicenseWindow: () -> Void
-    @Environment(\.dismiss) private var dismiss
+    /// Closes this popup and opens the License settings.
+    var onHaveLicense: () -> Void
 
     var body: some View {
         VStack(spacing: 24) {
@@ -99,10 +77,7 @@ struct TrialExpiredPopup: View {
                     Text("Buy License").frame(maxWidth: .infinity).padding(.vertical, 8)
                 }
                 .buttonStyle(.borderedProminent)
-                Button {
-                    dismiss()
-                    onOpenLicenseWindow()
-                } label: {
+                Button(action: onHaveLicense) {
                     Text("I have a license").frame(maxWidth: .infinity).padding(.vertical, 8)
                 }
                 .buttonStyle(.bordered)
@@ -116,6 +91,9 @@ struct TrialExpiredPopup: View {
 }
 
 struct LicensePreferencesView: View {
+    /// Fires after an activation or deactivation, once `License` holds the new key.
+    var onLicenseChanged: () -> Void
+
     @State private var status: LicenseStatus?
     @State private var key = License.storedKey
     @State private var isChangingKey = false
@@ -143,12 +121,16 @@ struct LicensePreferencesView: View {
             Divider()
             if key == nil || isChangingKey {
                 Text(key == nil ? "Enter License Key" : "Change License").font(.headline)
-                LicenseKeyForm { Task { await reload() } }
+                LicenseKeyForm {
+                    onLicenseChanged()
+                    Task { await reload() }
+                }
             } else {
                 HStack(spacing: 12) {
                     Button("Change License") { isChangingKey = true }
                     Button("Deactivate License") {
                         License.removeKey()
+                        onLicenseChanged()
                         Task { await reload() }
                     }
                 }

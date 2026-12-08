@@ -1,18 +1,19 @@
 import AppKit
 import Carbon
 
-/// Global hotkeys. Bindings live in UserDefaults as Carbon key code + modifiers; 0 means "use the default".
+/// Global hotkeys. A binding lives in UserDefaults as Carbon key code + modifiers; without a usable stored
+/// binding (keys absent, or modifiers missing ⌘/⌃/⌥), the default applies.
 enum Hotkey: UInt32, CaseIterable {
     case trigger = 1
     case refresh = 2
     case inputFilter = 4
 
-    var keyCodeDefaultsKey: String { "\(name)HotkeyKeyCode" }
-    var modifiersDefaultsKey: String { "\(name)HotkeyModifiers" }
+    var keyCodeDefaultsKey: String { "\(self)HotkeyKeyCode" }
+    var modifiersDefaultsKey: String { "\(self)HotkeyModifiers" }
 
-    var defaultKeyCode: UInt32 {
+    @MainActor var defaultKeyCode: UInt32 {
         switch self {
-        case .trigger: 6 // Z on QWERTY; the registered default follows the current layout
+        case .trigger: KeyboardLayout.keyCode(for: "z") ?? 6 // the key typing Z on the current layout
         case .refresh: 15 // R
         case .inputFilter: 34 // I
         }
@@ -25,33 +26,27 @@ enum Hotkey: UInt32, CaseIterable {
         }
     }
 
-    private var name: String {
-        switch self {
-        case .trigger: "trigger"
-        case .refresh: "refresh"
-        case .inputFilter: "inputFilter"
-        }
+    /// Shift alone would steal capital letters from every app, so a hotkey needs ⌘, ⌃ or ⌥.
+    static func isUsable(modifiers: UInt32) -> Bool {
+        modifiers & UInt32(cmdKey | controlKey | optionKey) != 0
     }
 
-    fileprivate var binding: (keyCode: UInt32, modifiers: UInt32) {
-        let defaults = UserDefaults.standard
-        let keyCode = UInt32(defaults.integer(forKey: keyCodeDefaultsKey))
+    /// The binding `HotkeyManager` registers.
+    @MainActor func binding(in defaults: UserDefaults = .standard) -> (keyCode: UInt32, modifiers: UInt32) {
         let modifiers = UInt32(defaults.integer(forKey: modifiersDefaultsKey))
-        let defaultKeyCode = self == .trigger ? (HotkeyManager.keyCode(for: "z") ?? defaultKeyCode) : defaultKeyCode
-        return (keyCode != 0 ? keyCode : defaultKeyCode, modifiers != 0 ? modifiers : defaultModifiers)
+        guard Self.isUsable(modifiers: modifiers) else { return (defaultKeyCode, defaultModifiers) }
+        return (UInt32(defaults.integer(forKey: keyCodeDefaultsKey)), modifiers)
     }
 }
 
-/// Registers the Carbon hotkeys and a session event tap that steals ⌘, for the preferences while Zaplr wants it.
-/// Owned by the app delegate for the whole app lifetime: callbacks reference it unretained.
+/// Registers the Carbon hotkeys.
+/// Owned by the app delegate for the whole app lifetime: the event handler references it unretained.
+@MainActor
 final class HotkeyManager {
     /// The frontmost app is captured when the hotkey fires, before Zaplr activates.
     var onHotkey: ((Hotkey, NSRunningApplication?) -> Void)?
-    var onPreferencesShortcut: (() -> Void)?
-    var shouldInterceptPreferences: (() -> Bool)?
 
     private var references: [Hotkey: EventHotKeyRef] = [:]
-    private var eventTap: CFMachPort?
     private static let signature = OSType(0x5A41504C) // 'ZAPL'
 
     init() {
@@ -67,14 +62,13 @@ final class HotkeyManager {
             return noErr
         }, 1, &eventType, Unmanaged.passUnretained(self).toOpaque(), nil)
         if status != noErr { debugLog("Hotkey handler installation failed: \(status)") }
-        installPreferencesTap()
     }
 
     /// (Re)registers every hotkey from its current binding.
     func registerAll() {
+        unregisterAll()
         for hotkey in Hotkey.allCases {
-            references.removeValue(forKey: hotkey).map { _ = UnregisterEventHotKey($0) }
-            let (keyCode, modifiers) = hotkey.binding
+            let (keyCode, modifiers) = hotkey.binding()
             var reference: EventHotKeyRef?
             let status = RegisterEventHotKey(keyCode, modifiers, EventHotKeyID(signature: Self.signature, id: hotkey.rawValue), GetApplicationEventTarget(), 0, &reference)
             if status == noErr, let reference {
@@ -85,45 +79,48 @@ final class HotkeyManager {
         }
     }
 
-    private func installPreferencesTap() {
-        let tap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
-                                    eventsOfInterest: CGEventMask(1 << CGEventType.keyDown.rawValue), callback: { _, type, event, userInfo in
-            guard let userInfo else { return Unmanaged.passUnretained(event) }
-            let manager = Unmanaged<HotkeyManager>.fromOpaque(userInfo).takeUnretainedValue()
-            if type == .tapDisabledByTimeout, let tap = manager.eventTap {
-                CGEvent.tapEnable(tap: tap, enable: true)
-            }
-            // Comma is 43 on QWERTY, 46 on AZERTY.
-            let isComma = [43, 46].contains(event.getIntegerValueField(.keyboardEventKeycode))
-            let modifiers = event.flags.intersection([.maskCommand, .maskShift, .maskAlternate, .maskControl])
-            guard type == .keyDown, isComma, modifiers == .maskCommand, manager.shouldInterceptPreferences?() == true else {
-                return Unmanaged.passUnretained(event)
-            }
-            DispatchQueue.main.async { manager.onPreferencesShortcut?() }
-            return nil
-        }, userInfo: Unmanaged.passUnretained(self).toOpaque())
-        guard let tap else {
-            debugLog("⌘, event tap creation failed; Accessibility permission is probably missing")
-            return
-        }
-        CFRunLoopAddSource(CFRunLoopGetMain(), CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0), .commonModes)
-        CGEvent.tapEnable(tap: tap, enable: true)
-        eventTap = tap
+    /// Carbon hotkeys swallow their keystroke, so they are off while a shortcut is being recorded.
+    func unregisterAll() {
+        references.values.forEach { _ = UnregisterEventHotKey($0) }
+        references = [:]
+    }
+}
+
+/// Key code ↔ character on the current keyboard layout. Main thread only: TIS asserts it on macOS 14+.
+@MainActor
+enum KeyboardLayout {
+    /// What the key cap shows (uppercased), e.g. "Z" for key code 13 on AZERTY.
+    static func character(for keyCode: UInt32) -> String? {
+        withLayout { translate(keyCode, $0) }?.uppercased()
     }
 
-    /// Key code producing `character` without modifiers on the current keyboard layout.
+    /// Key code producing `character` without modifiers.
     static func keyCode(for character: String) -> UInt32? {
-        guard let source = TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue(),
-              let layoutData = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData) else { return nil }
-        let layout = unsafeBitCast(CFDataGetBytePtr(unsafeBitCast(layoutData, to: CFData.self)), to: UnsafePointer<UCKeyboardLayout>.self)
+        withLayout { layout in
+            (0..<128).first { translate($0, layout)?.lowercased() == character.lowercased() }
+        }
+    }
+
+    private static func withLayout<T>(_ body: (UnsafePointer<UCKeyboardLayout>) -> T?) -> T? {
+        // Some input methods (e.g. CJK) have no Unicode layout data; their ASCII-capable layout does.
+        for copySource in [TISCopyCurrentKeyboardLayoutInputSource, TISCopyCurrentASCIICapableKeyboardLayoutInputSource] {
+            guard let source = copySource()?.takeRetainedValue(),
+                  let layoutData = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData) else { continue }
+            let data = Unmanaged<CFData>.fromOpaque(layoutData).takeUnretainedValue()
+            return withExtendedLifetime(source) {
+                body(UnsafeRawPointer(CFDataGetBytePtr(data)).assumingMemoryBound(to: UCKeyboardLayout.self))
+            }
+        }
+        return nil
+    }
+
+    private static func translate(_ keyCode: UInt32, _ layout: UnsafePointer<UCKeyboardLayout>) -> String? {
         var deadKeyState: UInt32 = 0
         var length = 0
         var characters = [UniChar](repeating: 0, count: 4)
-        return (0..<128).first { keyCode in
-            UCKeyTranslate(layout, UInt16(keyCode), UInt16(kUCKeyActionDown), 0, UInt32(LMGetKbdType()), OptionBits(kUCKeyTranslateNoDeadKeysMask),
-                           &deadKeyState, characters.count, &length, &characters) == noErr
-                && length > 0
-                && String(utf16CodeUnits: characters, count: length).lowercased() == character.lowercased()
-        }.map(UInt32.init)
+        let status = UCKeyTranslate(layout, UInt16(keyCode), UInt16(kUCKeyActionDisplay), 0, UInt32(LMGetKbdType()),
+                                    OptionBits(kUCKeyTranslateNoDeadKeysMask), &deadKeyState, characters.count, &length, &characters)
+        guard status == noErr, length > 0 else { return nil }
+        return String(utf16CodeUnits: characters, count: length)
     }
 }

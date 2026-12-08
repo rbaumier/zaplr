@@ -1,8 +1,11 @@
 import AppKit
+import Carbon.HIToolbox
 
 /// Which text, if any, sits next to each highlighted element.
 enum HighlightLabels {
-    static let shortcutCount = 5
+    /// The keys of ⌘1–⌘5, in result order.
+    static let shortcutKeyCodes = [kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3, kVK_ANSI_4, kVK_ANSI_5].map(UInt16.init)
+    static var shortcutCount: Int { shortcutKeyCodes.count }
     private static let titleLengthMax = 10
 
     /// The first `shortcutCount` results get "title ⌘N"; others get their title only when it is not readable on screen.

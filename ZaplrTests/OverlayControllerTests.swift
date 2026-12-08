@@ -19,7 +19,6 @@ private final class PendingScans: Sendable {
     }
 }
 
-/// Overlays are left visible: hiding one activates its target, and the resign notification would hide the next test's overlay.
 @MainActor
 final class OverlayControllerTests: XCTestCase {
     private let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock")[0]
@@ -109,6 +108,10 @@ final class OverlayControllerTests: XCTestCase {
         XCTAssertEqual(overlay.results.count, 50, "matches are capped")
         overlay.search("")
         XCTAssertEqual(overlay.results.count, 60)
+        overlay.search(" ")
+        XCTAssertEqual(overlay.results.count, 60, "a whitespace-only query is empty")
+        overlay.search("\u{3000}")
+        XCTAssertEqual(overlay.results.count, 60, "the IME's full-width space is whitespace")
     }
 
     func testElementsOffTheOverlayScreenAreDropped() async {
@@ -134,6 +137,68 @@ final class OverlayControllerTests: XCTestCase {
         let request = await requests.next()!
         XCTAssertEqual(request.app.processIdentifier, dock.processIdentifier)
         request.land.resume(returning: .success([]))
+        await overlay.scan?.value
+    }
+
+    /// A visible overlay over the Dock, recording the apps it activates.
+    private func visibleOverlay(activated: @escaping (NSRunningApplication) -> Void) -> OverlayController {
+        let overlay = OverlayController(extract: { _ in .success([]) }, activate: activated)
+        overlay.show(targetApp: dock)
+        return overlay
+    }
+
+    func testLeavingForAnotherAppDoesNotReactivateTheTarget() {
+        var activated: [NSRunningApplication] = []
+        let overlay = visibleOverlay { activated.append($0) }
+
+        NotificationCenter.default.post(name: NSApplication.didResignActiveNotification, object: NSApp)
+
+        XCTAssertFalse(overlay.isVisible)
+        XCTAssertEqual(activated, [], "the app the user switched to must stay frontmost")
+    }
+
+    func testAnotherZaplrWindowTakingKeyHidesWithoutReactivating() {
+        var activated: [NSRunningApplication] = []
+        let overlay = visibleOverlay { activated.append($0) }
+
+        NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: NSWindow())
+
+        XCTAssertFalse(overlay.isVisible)
+        XCTAssertEqual(activated, [])
+    }
+
+    func testEscapeReactivatesTheTarget() {
+        var activated: [NSRunningApplication] = []
+        let overlay = visibleOverlay { activated.append($0) }
+
+        overlay.hideAndFocusSelected()
+
+        XCTAssertFalse(overlay.isVisible)
+        XCTAssertEqual(activated.map(\.processIdentifier), [dock.processIdentifier])
+    }
+
+    func testOnlyAClickInAnotherAppLeavesFocusThere() {
+        for click in [NSEvent.EventType.leftMouseDown, .rightMouseDown, .otherMouseDown] {
+            XCTAssertFalse(OverlayController.reactivatesTarget(after: click), "a click activates the clicked app")
+        }
+        XCTAssertTrue(OverlayController.reactivatesTarget(after: .scrollWheel))
+        XCTAssertTrue(OverlayController.reactivatesTarget(after: .swipe))
+    }
+
+    func testRetryClearsTheErrorWhileScanning() async {
+        let scans = PendingScans()
+        var requests = scans.requests.makeAsyncIterator()
+        let overlay = OverlayController(extract: { await scans.extract($0) })
+        overlay.show(targetApp: dock)
+        await requests.next()!.land.resume(returning: .failure(.notResponding))
+        await overlay.scan?.value
+        XCTAssertEqual(overlay.error, .notResponding)
+
+        overlay.rescan()
+
+        XCTAssertNil(overlay.error, "the old error must not stay on screen during the retry")
+        XCTAssertNotNil(overlay.scan, "the panel shows the scanning state")
+        await requests.next()!.land.resume(returning: .success([]))
         await overlay.scan?.value
     }
 

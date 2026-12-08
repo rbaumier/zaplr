@@ -28,7 +28,8 @@ struct OverlayContentView: View {
                         .accessibilityLabel("Filter: Inputs")
                         .padding(.leading, 8)
                 }
-                SearchField(text: Binding(get: { controller.searchQuery }, set: controller.search))
+                SearchField(text: Binding(get: { controller.searchQuery }, set: controller.search),
+                            placeholder: controller.scan == nil ? "Search elements..." : "Scanning…")
                     .padding(.horizontal, 7)
                     .frame(width: controller.filterMode == .all ? 258 : 200)
                     .focused($isSearchFocused)
@@ -94,10 +95,10 @@ private struct HUDBackground: NSViewRepresentable {
 /// bare arrows must not move the caret.
 private struct SearchField: NSViewRepresentable {
     @Binding var text: String
+    let placeholder: String
 
     func makeNSView(context: Context) -> NSTextField {
         let field = NSTextField()
-        field.placeholderString = "Search elements..."
         field.isBordered = false
         field.backgroundColor = .clear
         field.font = .systemFont(ofSize: 18)
@@ -109,6 +110,7 @@ private struct SearchField: NSViewRepresentable {
     func updateNSView(_ field: NSTextField, context: Context) {
         context.coordinator.parent = self
         if field.stringValue != text { field.stringValue = text }
+        field.placeholderString = placeholder
     }
 
     func makeCoordinator() -> Coordinator { Coordinator(parent: self) }

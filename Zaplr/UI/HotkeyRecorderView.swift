@@ -10,7 +10,7 @@ struct HotkeyRecorderView: View {
 
     @Environment(HotkeyManager.self) private var hotkeys
     /// Why the last change was refused.
-    @State private var rejection: HotkeyManager.Rejection?
+    @State private var rejection: Hotkey.Rejection?
     @State private var monitor: Any?
 
     private var isRecording: Bool { recording == hotkey }
@@ -64,6 +64,8 @@ struct HotkeyRecorderView: View {
         }
         // The local monitor only sees keys sent to Zaplr: leaving it would keep every hotkey off.
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in stopRecording() }
+        // Settings is the key window while recording; the overlay panel taking key must not inherit the monitor.
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in stopRecording() }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { _ in stopRecording() }
         .onDisappear(perform: stopRecording)
     }

@@ -15,15 +15,22 @@ final class OverlayController {
 
     @ObservationIgnored private(set) var results: [UIElement] = []
     @ObservationIgnored private var selectedIndex = 0
+    /// The arrows moved the selection since the results last changed.
+    @ObservationIgnored private var hasMovedSelection = false
     @ObservationIgnored private let highlights = HighlightOverlay()
     @ObservationIgnored private let extract: Extract
     @ObservationIgnored private let activate: (NSRunningApplication) -> Void
+    /// Best effort: Escape has already dismissed the overlay, so a refusal is not reported.
+    @ObservationIgnored private let focus: (UIElement) -> Void
+    @ObservationIgnored private let isZaplrActive: () -> Bool
     /// The app this session targets; nil when hidden.
     @ObservationIgnored private var targetApp: NSRunningApplication?
     /// What a hotkey pressed while Zaplr is frontmost (e.g. from Settings) targets.
     @ObservationIgnored private var lastExternalApp = NSWorkspace.shared.frontmostApplication.flatMap { isExternal($0) ? $0 : nil }
     /// The extraction in flight; cancelling it drops its result.
     private(set) var scan: Task<Void, Never>?
+    /// After an outside click, gives the target the keyboard back if that click activated no app.
+    @ObservationIgnored private(set) var outsideClickFollowUp: Task<Void, Never>?
     /// Everything extracted from the target window on the overlay's screen, before the filter mode applies.
     @ObservationIgnored private var extracted: [UIElement] = []
     @ObservationIgnored private var elements: [UIElement] = []
@@ -34,9 +41,14 @@ final class OverlayController {
 
     private static let matchesMax = 50
 
-    init(extract: @escaping Extract = { ElementExtractor.extract(from: $0) }, activate: @escaping (NSRunningApplication) -> Void = { $0.activate() }) {
+    init(extract: @escaping Extract = { ElementExtractor.extract(from: $0) },
+         activate: @escaping (NSRunningApplication) -> Void = { $0.activate() },
+         focus: @escaping (UIElement) -> Void = { element in Task { await ClickHandler.focus(element) } },
+         isZaplrActive: @escaping () -> Bool = { NSApp.isActive }) {
         self.extract = extract
         self.activate = activate
+        self.focus = focus
+        self.isZaplrActive = isZaplrActive
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             let keyCode = event.keyCode, modifiers = event.modifierFlags
             let isConsumed = MainActor.assumeIsolated { self?.handleKeyDown(keyCode, modifiers) ?? false }
@@ -46,7 +58,7 @@ final class OverlayController {
             // Trailing momentum from a trackpad fling just before the hotkey is not the user leaving.
             guard event.type != .scrollWheel || event.momentumPhase.isEmpty else { return }
             let type = event.type
-            MainActor.assumeIsolated { self?.hide(reactivatingTarget: Self.reactivatesTarget(after: type)) }
+            MainActor.assumeIsolated { self?.hide(afterOutside: type) }
         }
         // Whatever took over (⌘Tab, the Dock, a Space switch) is already frontmost: re-activating the target would undo it.
         NotificationCenter.default.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
@@ -74,6 +86,8 @@ final class OverlayController {
 
     func show(targetApp app: NSRunningApplication?, filterMode mode: FilterMode = .all) {
         filterMode = mode
+        outsideClickFollowUp?.cancel()
+        outsideClickFollowUp = nil
         if isVisible {
             rescan()
             return
@@ -103,13 +117,27 @@ final class OverlayController {
         error = nil
     }
 
-    /// Escape: leave keyboard focus on the selected element.
+    /// Escape: cancel. The keyboard goes back to the target, and to the selected element only when the user chose it
+    /// (moved the selection, or typed a query); otherwise focus stays where it was in the target.
     func hideAndFocusSelected() {
-        let selected = results.indices.contains(selectedIndex) ? results[selectedIndex] : nil
+        let isChosen = hasMovedSelection || !searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let selected = isChosen && results.indices.contains(selectedIndex) ? results[selectedIndex] : nil
         hide(reactivatingTarget: true)
-        guard let selected else { return }
-        Task {
-            if await !ClickHandler.focus(selected) { NSSound.beep() }
+        if let selected { focus(selected) }
+    }
+
+    /// A mouse event outside the panel. A scroll or a swipe activates nothing: the target gets the keyboard back.
+    /// A click usually activates the clicked app, so the overlay hides without re-activating the target; a click that
+    /// activated nothing (a menu-bar extra, a middle-click) would leave the keyboard with an invisible Zaplr, so the
+    /// target gets it back if Zaplr is still active once the click has had time to activate an app.
+    func hide(afterOutside event: NSEvent.EventType) {
+        guard isVisible else { return }
+        let target = targetApp, isClick = event != .scrollWheel && event != .swipe
+        hide(reactivatingTarget: !isClick)
+        guard isClick, let target else { return }
+        outsideClickFollowUp = Task {
+            guard (try? await Task.sleep(for: .milliseconds(250))) != nil, isZaplrActive() else { return }
+            activate(target)
         }
     }
 
@@ -160,6 +188,7 @@ final class OverlayController {
         searchIndex = Rust.SearchIndex([])
         results = []
         selectedIndex = 0
+        hasMovedSelection = false
         highlights.hide()
     }
 
@@ -176,6 +205,7 @@ final class OverlayController {
         results = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? matches : Array(matches.prefix(Self.matchesMax))
         highlights.show(results, on: panel.screen)
         select(0)
+        hasMovedSelection = false
     }
 
     private func select(_ index: Int) {
@@ -186,9 +216,10 @@ final class OverlayController {
         CGWarpMouseCursorPosition(CGPoint(x: frame.midX, y: frame.midY))
     }
 
-    private func moveSelection(_ direction: NavigationDirection) {
+    func moveSelection(_ direction: NavigationDirection) {
         guard let next = Rust.neighbor(of: selectedIndex, in: results, direction: direction) else { return }
         select(next)
+        hasMovedSelection = true
     }
 
     /// The highlight window covers the visible frame of the panel's screen only (not the menu bar or the Dock):
@@ -201,11 +232,6 @@ final class OverlayController {
 
     private nonisolated static func isExternal(_ app: NSRunningApplication) -> Bool {
         app.processIdentifier != ProcessInfo.processInfo.processIdentifier && !app.isTerminated
-    }
-
-    /// A click in another app activates that app; a scroll or a swipe activates nothing, so the target gets focus back.
-    nonisolated static func reactivatesTarget(after outsideEvent: NSEvent.EventType) -> Bool {
-        outsideEvent == .scrollWheel || outsideEvent == .swipe
     }
 
     private func click(_ element: UIElement, type: ClickType = .normal) {

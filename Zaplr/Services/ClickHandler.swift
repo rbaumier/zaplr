@@ -13,8 +13,9 @@ enum ClickHandler {
     /// Returns false when nothing was done (the caller beeps).
     nonisolated static func click(_ element: UIElement, type: ClickType, bundleIdentifier: String?, allElements: [UIElement]) async -> Bool {
         guard let axElement = element.axElement else { return false }
-        // AXPress on text fields does not reliably focus them; a field that refuses focus gets a click instead.
-        if type == .normal, element.isTextInput, focusElementOrAncestor(axElement) { return true }
+        // AXPress on text fields does not reliably focus them; a field that refuses focus gets a click instead
+        // (an ancestor taking focus would leave the field unfocused).
+        if type == .normal, element.isTextInput, setFocus(axElement) { return true }
 
         var pid: pid_t = 0
         guard AXUIElementGetPid(axElement, &pid) == .success else { return false }
@@ -38,10 +39,10 @@ enum ClickHandler {
         }
     }
 
-    /// Gives keyboard focus to the element, or to its nearest focusable ancestor. False when neither took it.
-    nonisolated static func focus(_ element: UIElement) async -> Bool {
-        guard let axElement = element.axElement else { return false }
-        return focusElementOrAncestor(axElement)
+    /// Gives keyboard focus to the element, or to its nearest focusable ancestor. Best effort: nothing reports a refusal.
+    nonisolated static func focus(_ element: UIElement) async {
+        guard let axElement = element.axElement, !setFocus(axElement), let ancestor = ancestorWithSettableFocus(of: axElement) else { return }
+        _ = setFocus(ancestor)
     }
 
     /// Whether a click at the hit-tested element reaches the target. Chains run from a node up its ancestors (to the
@@ -131,12 +132,6 @@ enum ClickHandler {
 
     private static func press(_ element: AXUIElement) -> Bool {
         AXUIElementPerformAction(element, kAXPressAction as CFString) == .success
-    }
-
-    /// Whether the element, or its nearest focusable ancestor, took keyboard focus.
-    private static func focusElementOrAncestor(_ element: AXUIElement) -> Bool {
-        if setFocus(element) { return true }
-        return ancestorWithSettableFocus(of: element).map(setFocus) ?? false
     }
 
     private static func setFocus(_ element: AXUIElement) -> Bool {

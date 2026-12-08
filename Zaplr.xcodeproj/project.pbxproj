@@ -9,14 +9,16 @@
 /* Begin PBXBuildFile section */
 		0080A0B19051F711DCEF308A /* HighlightLabelsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2154CE6A0C98A1873AE73E4 /* HighlightLabelsTests.swift */; };
 		01877EBC68FB50366FD517EB /* HighlightLabels.swift in Sources */ = {isa = PBXBuildFile; fileRef = F35492A7B330A0211495F28C /* HighlightLabels.swift */; };
+		16DC94CAF6C8140C5CDB4F7C /* HighlightOverlayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B08244919074FAFBC5AD6AAD /* HighlightOverlayTests.swift */; };
+		17E3C381BDBCDC342868F2B3 /* OverlayContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81C1063EEF94986494589AFD /* OverlayContentView.swift */; };
 		1CF527967460C7D2EF284DDF /* MenuBarManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48BE0464AE964A443EDD2595 /* MenuBarManager.swift */; };
 		28BAA301A7708BAD258C9DA8 /* ElementFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4392AEC6F0626B8E14C836E /* ElementFactory.swift */; };
 		32110DB54E1140929565E666 /* libzaplr.dylib in Embed Libraries */ = {isa = PBXBuildFile; fileRef = 39B9A2196D8B451888CEDEEF /* libzaplr.dylib */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 		528B094AA6249AB504C30570 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AD6938F34619FE513128E54 /* AppDelegate.swift */; };
 		5AF3F4252B2EA05E3F5A75F5 /* HotkeyManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EAF8E229388568B2B4519E7 /* HotkeyManager.swift */; };
 		613EC521F8781F24E70F61F8 /* OverlayController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72D1CA9F23F7546A68D6BC21 /* OverlayController.swift */; };
-		640CD93741B84E69A9FDC78A /* SearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F11741D7DCB47FD911E1B00 /* SearchView.swift */; };
 		6438EFA2A8B7D0C1358A842D /* GoogleSearchFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDFDF2FE583E8FA6EB4DA0F8 /* GoogleSearchFilter.swift */; };
+		64BB3C35D4EE548286C211EE /* Browsers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F41D712C63FBC4A16349C39 /* Browsers.swift */; };
 		66E36704574842209FBBEEE2 /* PreferencesWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CFFE6EC41EA4958A889E3F0 /* PreferencesWindow.swift */; };
 		68F5AA421C8DC7EFB5D90003 /* ElementTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E31BE39D9A3ADD9067837B7 /* ElementTests.swift */; };
 		700E69230E1AF54DEA7E25E8 /* HighlightOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = F70EB29CD8399687F12D4E46 /* HighlightOverlay.swift */; };
@@ -71,16 +73,18 @@
 		347EC526E49B6D6603FA14BA /* TestSupport.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TestSupport.swift; sourceTree = "<group>"; };
 		39B9A2196D8B451888CEDEEF /* libzaplr.dylib */ = {isa = PBXFileReference; lastKnownFileType = "compiled.mach-o.dylib"; name = libzaplr.dylib; path = Zaplr/Frameworks/libzaplr.dylib; sourceTree = "<group>"; };
 		48BE0464AE964A443EDD2595 /* MenuBarManager.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MenuBarManager.swift; sourceTree = "<group>"; };
-		4F11741D7DCB47FD911E1B00 /* SearchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchView.swift; sourceTree = "<group>"; };
+		4F41D712C63FBC4A16349C39 /* Browsers.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Browsers.swift; sourceTree = "<group>"; };
 		6DAB9A20FBA6F02CA1690B25 /* UIElement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UIElement.swift; sourceTree = "<group>"; };
 		72C4274177C43350AEDE7707 /* HotkeyTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HotkeyTests.swift; sourceTree = "<group>"; };
 		72D1CA9F23F7546A68D6BC21 /* OverlayController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OverlayController.swift; sourceTree = "<group>"; };
 		7EAF8E229388568B2B4519E7 /* HotkeyManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotkeyManager.swift; sourceTree = "<group>"; };
+		81C1063EEF94986494589AFD /* OverlayContentView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OverlayContentView.swift; sourceTree = "<group>"; };
 		845F57C6F68B43188CF3FE87 /* RustBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RustBridge.swift; sourceTree = "<group>"; };
 		9CFFE6EC41EA4958A889E3F0 /* PreferencesWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreferencesWindow.swift; sourceTree = "<group>"; };
 		A40880D40C1EB7A71F9019E8 /* AX.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AX.swift; sourceTree = "<group>"; };
 		A4392AEC6F0626B8E14C836E /* ElementFactory.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ElementFactory.swift; sourceTree = "<group>"; };
 		ASSETS00000000000000F1 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		B08244919074FAFBC5AD6AAD /* HighlightOverlayTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HighlightOverlayTests.swift; sourceTree = "<group>"; };
 		CC4704E4DED74851B7852F25 /* HotkeyRecorderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotkeyRecorderView.swift; sourceTree = "<group>"; };
 		D2154CE6A0C98A1873AE73E4 /* HighlightLabelsTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HighlightLabelsTests.swift; sourceTree = "<group>"; };
 		DCADB4568CDF1FD3C095CC5E /* Logger.swift */ = {isa = PBXFileReference; explicitFileType = sourcecode.swift; lastKnownFileType = sourcecode.swift; name = Logger.swift; path = Logger.swift; sourceTree = "<group>"; };
@@ -171,6 +175,7 @@
 				D2154CE6A0C98A1873AE73E4 /* HighlightLabelsTests.swift */,
 				72C4274177C43350AEDE7707 /* HotkeyTests.swift */,
 				347EC526E49B6D6603FA14BA /* TestSupport.swift */,
+				B08244919074FAFBC5AD6AAD /* HighlightOverlayTests.swift */,
 			);
 			path = ZaplrTests;
 			sourceTree = "<group>";
@@ -186,6 +191,7 @@
 				A4392AEC6F0626B8E14C836E /* ElementFactory.swift */,
 				FDFDF2FE583E8FA6EB4DA0F8 /* GoogleSearchFilter.swift */,
 				FB1260B55B088AF8C44F49DB /* WebAreaExtractor.swift */,
+				4F41D712C63FBC4A16349C39 /* Browsers.swift */,
 			);
 			path = Core;
 			sourceTree = "<group>";
@@ -193,11 +199,11 @@
 		E1000029000000000000001 /* UI */ = {
 			isa = PBXGroup;
 			children = (
-				4F11741D7DCB47FD911E1B00 /* SearchView.swift */,
 				CC4704E4DED74851B7852F25 /* HotkeyRecorderView.swift */,
 				9CFFE6EC41EA4958A889E3F0 /* PreferencesWindow.swift */,
 				48BE0464AE964A443EDD2595 /* MenuBarManager.swift */,
 				72D1CA9F23F7546A68D6BC21 /* OverlayController.swift */,
+				81C1063EEF94986494589AFD /* OverlayContentView.swift */,
 			);
 			path = UI;
 			sourceTree = "<group>";
@@ -338,7 +344,6 @@
 				E1001111000000000000001 /* ClickHandler.swift in Sources */,
 				E24B472BA2026CE2CDF4D694 /* UIElement.swift in Sources */,
 				E1000001000000000000001 /* ZaplrApp.swift in Sources */,
-				640CD93741B84E69A9FDC78A /* SearchView.swift in Sources */,
 				A2A336C8D7BF4924A00C8251 /* RustBridge.swift in Sources */,
 				FAA4272CAF954F8FAD8ADDB4 /* HotkeyRecorderView.swift in Sources */,
 				66E36704574842209FBBEEE2 /* PreferencesWindow.swift in Sources */,
@@ -355,6 +360,8 @@
 				700E69230E1AF54DEA7E25E8 /* HighlightOverlay.swift in Sources */,
 				1CF527967460C7D2EF284DDF /* MenuBarManager.swift in Sources */,
 				613EC521F8781F24E70F61F8 /* OverlayController.swift in Sources */,
+				64BB3C35D4EE548286C211EE /* Browsers.swift in Sources */,
+				17E3C381BDBCDC342868F2B3 /* OverlayContentView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -367,6 +374,7 @@
 				0080A0B19051F711DCEF308A /* HighlightLabelsTests.swift in Sources */,
 				ADD9E6C3D90B21952FA5614D /* HotkeyTests.swift in Sources */,
 				F266F7D0ABD24B9E441F5D62 /* TestSupport.swift in Sources */,
+				16DC94CAF6C8140C5CDB4F7C /* HighlightOverlayTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

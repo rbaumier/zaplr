@@ -102,8 +102,8 @@ final class HighlightOverlay {
         let currentGeneration = generation
         Task.detached(priority: .userInitiated) {
             let positions = Rust.placeLabels(screenSize: screenSize, labels: inputs)
-            await MainActor.run { [weak self] in
-                guard let self, self.generation == currentGeneration else { return }
+            await MainActor.run {
+                guard self.generation == currentGeneration else { return }
                 for (request, position) in zip(requests, positions) {
                     self.addLabel(request.text, index: request.index, size: request.size, at: position.point, withArrow: !position.isDefaultPosition, screenHeight: screenSize.height)
                 }

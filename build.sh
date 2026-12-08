@@ -1,14 +1,10 @@
 #!/bin/bash
 set -e
 
-# Build Rust library (extractor + state machine)
 echo "🦀 Building Rust library..."
-cd Zaplr/rust && cargo build --release && cd ../..
-
-# Copy dylib and static lib to where Xcode can find them
+(cd Zaplr/Rust && cargo build --release)
 mkdir -p Zaplr/Frameworks
-cp Zaplr/rust/target/release/libzaplr.dylib Zaplr/Frameworks/
-cp Zaplr/rust/target/release/libzaplr.a Zaplr/Frameworks/
+cp Zaplr/Rust/target/release/libzaplr.dylib Zaplr/Frameworks/
 
 echo "🔨 Building Zaplr (Release)..."
 xcodebuild -scheme Zaplr -configuration Release -derivedDataPath build clean build 2>&1 | tail -10

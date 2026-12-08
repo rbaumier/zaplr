@@ -1,4 +1,5 @@
 import ApplicationServices
+import Foundation
 
 enum Browsers {
     static let finder = "com.apple.finder"
@@ -22,22 +23,26 @@ enum Browsers {
         bundleIdentifier.map(bundleIdentifiers.contains) ?? false
     }
 
-    /// AXDocument on the focused window (Safari, Chrome), else an http(s) text field in the first window's top levels.
-    static func currentURL(of app: AXUIElement) -> String? {
-        if let window = AX.element(app, kAXFocusedWindowAttribute), let document = AX.text(window, kAXDocumentAttribute) {
-            return document
-        }
-        guard let window = (AX.attribute(app, kAXWindowsAttribute) as? [AXUIElement])?.first else { return nil }
-        return addressBarURL(in: window)
+    /// The window's AXDocument (Safari, Chrome), else its address bar: an http(s) text field outside the page.
+    static func currentURL(in window: AXUIElement) -> String? {
+        if let document = AX.text(window, kAXDocumentAttribute) { return document }
+        var visited = 0
+        return addressBarURL(in: window, visited: &visited)
     }
 
-    private static func addressBarURL(in element: AXUIElement) -> String? {
+    private static func addressBarURL(in element: AXUIElement, visited: inout Int) -> String? {
+        let nodeBudget = 300
         for child in AX.children(element) {
-            if AX.role(child) == "AXTextField", let value = AX.string(child, kAXValueAttribute),
+            guard visited < nodeBudget else { return nil }
+            visited += 1
+            let role = AX.role(child)
+            // The page itself can be huge and never holds the address bar.
+            if role == "AXWebArea" { continue }
+            if role == "AXTextField", let value = AX.string(child, kAXValueAttribute),
                value.hasPrefix("http://") || value.hasPrefix("https://") {
                 return value
             }
-            if let url = addressBarURL(in: child) { return url }
+            if let url = addressBarURL(in: child, visited: &visited) { return url }
         }
         return nil
     }
@@ -55,14 +60,18 @@ enum WebAreaExtractor {
         "AXCheckBox", "AXRadioButton", "AXPopUpButton",
     ]
 
-    static func extract(from webArea: AXUIElement) -> [UIElement] {
+    static func extract(from webArea: AXUIElement, deadline: Date) -> [UIElement] {
+        // The predicate query on a large page can legitimately outlast the app-wide AX timeout.
+        AXUIElementSetMessagingTimeout(webArea, 5)
         // WebKit accepts all keys in one query; Chromium needs one query per key.
         var elements = elements(in: webArea, searchKey: searchKeys as CFArray)
         if elements.isEmpty {
-            elements = searchKeys.flatMap { self.elements(in: webArea, searchKey: $0 as CFString) }
+            for key in searchKeys where !ElementExtractor.isOutOfTime(deadline) {
+                elements += self.elements(in: webArea, searchKey: key as CFString)
+            }
         }
         var visited = 0
-        elements += pressableNodes(in: webArea, depth: 0, visited: &visited).compactMap(makeWithParentFallback)
+        elements += pressableNodes(in: webArea, depth: 0, visited: &visited, deadline: deadline).compactMap(makeWithParentFallback)
         return removingOverlaps(elements)
     }
 
@@ -87,19 +96,19 @@ enum WebAreaExtractor {
     }
 
     /// Clickable nodes the predicates miss: AXPress on a non-standard role, or a button-like DOM class.
-    private static func pressableNodes(in element: AXUIElement, depth: Int, visited: inout Int) -> [AXUIElement] {
+    private static func pressableNodes(in element: AXUIElement, depth: Int, visited: inout Int, deadline: Date) -> [AXUIElement] {
         let nodeBudget = 500
         guard depth < 15, visited < nodeBudget else { return [] }
         var result: [AXUIElement] = []
         for child in AX.children(element) {
-            guard visited < nodeBudget else { break }
+            guard visited < nodeBudget, !ElementExtractor.isOutOfTime(deadline) else { break }
             visited += 1
             let role = AX.role(child) ?? ""
             if interactiveRoles.contains(role) || role == "AXImage" || role == "AXStaticText" { continue }
             if AX.hasPressAction(child) || hasButtonClass(child) {
                 result.append(child)
             } else {
-                result += pressableNodes(in: child, depth: depth + 1, visited: &visited)
+                result += pressableNodes(in: child, depth: depth + 1, visited: &visited, deadline: deadline)
             }
         }
         return result
@@ -128,11 +137,12 @@ enum WebAreaExtractor {
                 let larger = max(area(a.frame), area(b.frame))
                 guard smaller > 0, area(overlap) / smaller > 0.8, larger <= smaller * 4 else { continue }
                 let aInteractive = interactiveRoles.contains(a.role)
-                if aInteractive != interactiveRoles.contains(b.role) {
-                    removed.insert(aInteractive ? j : i)
-                } else {
-                    removed.insert(area(a.frame) >= area(b.frame) ? j : i)
-                }
+                let loser = aInteractive != interactiveRoles.contains(b.role)
+                    ? (aInteractive ? j : i)
+                    : (area(a.frame) >= area(b.frame) ? j : i)
+                removed.insert(loser)
+                // A removed element must not remove others.
+                if loser == i { break }
             }
         }
         return elements.indices.filter { !removed.contains($0) }.map { elements[$0] }

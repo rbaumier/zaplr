@@ -12,10 +12,11 @@ const CHILD_Y_DISTANCE_MAX: f64 = 60.0;
 
 /// Ranks candidates (each with optional aliases) against `query`, best first.
 ///
-/// "parent child" (a space in the query) searches `child` among the elements near
-/// `parent_index`, the element the user selected before typing the space.
+/// "parent child" (a space in the query) searches `child` (everything after the first
+/// space) among the elements near `parent_index`, the element the user selected before
+/// typing the space.
 pub fn search(query: &str, candidates: &[&str], aliases: &[Vec<&str>], rects: &[Rect], parent_index: usize) -> Vec<usize> {
-    let Some(child_query) = query.split(' ').nth(1) else {
+    let Some(child_query) = query.split_once(' ').map(|(_, child)| child.trim()) else {
         return fuzzy_rank(query, candidates, aliases).into_iter().map(|(index, _)| index).collect();
     };
     let Some(parent) = rects.get(parent_index).filter(|_| parent_index < candidates.len()) else {
@@ -87,19 +88,20 @@ fn normalize(s: &str) -> String {
 /// `(skim × 10 + levenshtein) × length_penalty + word_bonus + concat_bonus × length_penalty`.
 /// The word bonus skips the penalty so long candidates with a whole-word hit still win; the
 /// concat bonus takes it so "rom" ≈ "from" in a long tweet loses to "Romain" (prefix).
-/// Both inputs must be normalized.
+/// Both inputs must be normalized. Lengths count chars, like `damerau_levenshtein`.
 fn hybrid_score(skim: &SkimMatcherV2, query: &str, candidate: &str) -> i64 {
     let skim_score = skim.fuzzy_match(candidate, query).unwrap_or(0);
+    let (query_len, candidate_len) = (query.chars().count(), candidate.chars().count());
+    let len_max = query_len.max(candidate_len) as f64;
 
-    let lev_score = if query.len() >= 2 {
-        let similarity = 1.0 - damerau_levenshtein(query, candidate) as f64 / query.len().max(candidate.len()) as f64;
+    let lev_score = if query_len >= 2 {
+        let similarity = 1.0 - damerau_levenshtein(query, candidate) as f64 / len_max;
         (similarity.max(0.0) * 100.0) as i64
     } else {
         0
     };
 
-    let length_diff = query.len().abs_diff(candidate.len()) as f64;
-    let length_penalty = 1.0 - length_diff / query.len().max(candidate.len()) as f64;
+    let length_penalty = 1.0 - query_len.abs_diff(candidate_len) as f64 / len_max;
 
     let base_score = (skim_score * 10 + lev_score) as f64 * length_penalty;
     let concat_score = concat_bonus(query, candidate) as f64 * length_penalty;
@@ -119,8 +121,7 @@ fn word_bonus(query: &str, candidate: &str) -> i64 {
         return 200;
     }
     match candidate.find(query) {
-        // ponytail: byte offset read as a char index, only exact on ASCII prefixes.
-        Some(pos) if !candidate.chars().nth(pos - 1).unwrap_or(' ').is_alphanumeric() => 150,
+        Some(pos) if !candidate[..pos].chars().next_back().is_some_and(char::is_alphanumeric) => 150,
         Some(_) => 100,
         None => 0,
     }
@@ -129,23 +130,24 @@ fn word_bonus(query: &str, candidate: &str) -> i64 {
 /// Typos of one word ("fgpa" -> "FPGA") and runs of 2-3 words typed as one ("z3fapi" -> "Z3 F API").
 fn concat_bonus(query: &str, candidate: &str) -> i64 {
     let words: Vec<&str> = candidate.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
-    let similarity = |distance: usize, len: usize| 1.0 - distance as f64 / len.max(query.len()) as f64;
+    let query_len = query.chars().count();
+    let similarity = |distance: usize, len: usize| 1.0 - distance as f64 / len.max(query_len) as f64;
     let mut best = 0;
 
-    if query.len() <= 6 {
+    if query_len <= 6 {
         for word in &words {
-            let distance = damerau_levenshtein(query, word);
-            if distance <= 2 && word.len() >= 3 {
-                best = best.max((similarity(distance, word.len()) * 400.0) as i64);
+            let (distance, word_len) = (damerau_levenshtein(query, word), word.chars().count());
+            if distance <= 2 && word_len >= 3 {
+                best = best.max((similarity(distance, word_len) * 400.0) as i64);
             }
         }
     }
     for window in (2..=3).flat_map(|size| words.windows(size)) {
         let joined = window.concat();
-        let distance = damerau_levenshtein(query, &joined);
-        let distance_max = (query.len().max(joined.len()) as f64 * 0.3) as usize;
-        if distance <= distance_max && joined.len() >= 3 {
-            best = best.max((similarity(distance, joined.len()) * 350.0) as i64);
+        let (distance, joined_len) = (damerau_levenshtein(query, &joined), joined.chars().count());
+        let distance_max = (query_len.max(joined_len) as f64 * 0.3) as usize;
+        if distance <= distance_max && joined_len >= 3 {
+            best = best.max((similarity(distance, joined_len) * 350.0) as i64);
         }
     }
     best
@@ -246,6 +248,19 @@ mod tests {
         let candidates = ["Helm 4.0", "94 comments", "573 comments"];
         let rects = [rect(0.0), Rect::new(280.0, 23.0, 80.0, 14.0), Rect::new(270.0, 150.0, 87.0, 14.0)];
         assert_eq!(search("Helm comment", &candidates, &[], &rects, 0), vec![1]);
+    }
+
+    #[test]
+    fn cjk_query_does_not_match_unrelated_cjk_text() {
+        assert_eq!(rank("設定", &["表示", "設定", "ヘルプ"]), vec![1]);
+    }
+
+    #[test]
+    fn contextual_query_is_everything_after_the_first_space() {
+        let candidates = ["Helm 4.0", "Open", "Open file", "Save"];
+        let rects = [rect(0.0), rect(10.0), rect(20.0), rect(30.0)];
+        assert_eq!(search("Helm open file", &candidates, &[], &rects, 0), vec![2]);
+        assert_eq!(search("Helm  save", &candidates, &[], &rects, 0), vec![3]);
     }
 
     #[test]

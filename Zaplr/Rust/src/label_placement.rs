@@ -42,8 +42,9 @@ pub fn place_labels(screen_width: f64, screen_height: f64, labels: &[LabelInput]
         .iter()
         .map(|l| LabelPosition { x: l.anchor_x - l.label_width / 2.0, y: l.anchor_y - l.label_height / 2.0, is_default_position: true })
         .collect();
+    // Placed in input order (the caller's rank order), so the first labels get the best spots.
     // Invalid labels keep their centered position and take no space.
-    let mut order: Vec<usize> = (0..labels.len())
+    let order: Vec<usize> = (0..labels.len())
         .filter(|&i| {
             let l = &labels[i];
             l.anchor_x.is_finite()
@@ -56,10 +57,6 @@ pub fn place_labels(screen_width: f64, screen_height: f64, labels: &[LabelInput]
                 && is_positive(l.label_height)
         })
         .collect();
-    order.sort_by(|&a, &b| {
-        let (a, b) = (&labels[a], &labels[b]);
-        a.anchor_x.total_cmp(&b.anchor_x).then(a.anchor_y.total_cmp(&b.anchor_y))
-    });
 
     let mut icon_grid = SpatialGrid::default();
     for &i in &order {
@@ -194,6 +191,13 @@ mod tests {
         let positions = place_labels(920.0, 1000.0, &labels);
         assert_eq!(positions[0], LabelPosition { x: 880.0, y: 17.0, is_default_position: false });
         assert_eq!(positions[1], LabelPosition { x: 0.0, y: 472.0, is_default_position: false });
+    }
+
+    #[test]
+    fn first_label_keeps_the_centered_spot_whatever_its_x() {
+        let positions = place_labels(1000.0, 1000.0, &[label(102.0, 100.0), label(100.0, 100.0)]);
+        assert!(positions[0].is_default_position);
+        assert!(!positions[1].is_default_position);
     }
 
     #[test]

@@ -1,14 +1,6 @@
-//! Spatial navigation using AABB + Angle algorithm
-//!
-//! This module implements 2D spatial navigation for UI elements.
-//! It uses axis-aligned bounding box (AABB) distance combined with
-//! directional angle to find the best next element to navigate to.
+//! Arrow-key navigation: the next element minimizes edge distance × e^(angle / 45°).
 
-use std::f64::consts::PI;
-use crate::common::aabb_distance;
-
-// Re-export Rect for API compatibility
-pub use crate::common::Rect;
+use crate::geometry::Rect;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Direction {
@@ -18,246 +10,109 @@ pub enum Direction {
     Right,
 }
 
-/// Find the closest points between two rectangles
-fn closest_points(rect1: &Rect, rect2: &Rect) -> ((f64, f64), (f64, f64)) {
-    // Clamp rect2's position to rect1's boundaries
-    let x1 = f64::max(
-        rect1.min_x(),
-        f64::min(rect2.min_x(), rect1.max_x()),
-    );
-    let y1 = f64::max(
-        rect1.min_y(),
-        f64::min(rect2.min_y(), rect1.max_y()),
-    );
+const ANGLE_MAX: f64 = 80.0;
+const TOUCH_TOLERANCE: f64 = 0.1;
 
-    // Clamp rect1's position to rect2's boundaries
-    let x2 = f64::max(
-        rect2.min_x(),
-        f64::min(rect1.min_x(), rect2.max_x()),
-    );
-    let y2 = f64::max(
-        rect2.min_y(),
-        f64::min(rect1.min_y(), rect2.max_y()),
-    );
-
-    ((x1, y1), (x2, y2))
-}
-
-/// Calculate angle between two rectangles relative to navigation direction
-/// Returns angle in degrees (0° = perfectly aligned, 90° = perpendicular)
-fn calculate_angle(source: &Rect, dest: &Rect, direction: Direction) -> f64 {
-    const TOLERANCE: f64 = 0.1;
-
-    // Check if element is in the correct direction and handle adjacent cases
-    match direction {
-        Direction::Right => {
-            let is_to_right = dest.min_x() >= source.max_x() - TOLERANCE;
-            if !is_to_right {
-                return 180.0; // Wrong direction
-            }
-            let touch_dist = (source.max_x() - dest.min_x()).abs();
-            if touch_dist < TOLERANCE {
-                return 0.0; // Adjacent
-            }
-        }
-        Direction::Left => {
-            let is_to_left = dest.max_x() <= source.min_x() + TOLERANCE;
-            if !is_to_left {
-                return 180.0;
-            }
-            let touch_dist = (dest.max_x() - source.min_x()).abs();
-            if touch_dist < TOLERANCE {
-                return 0.0;
-            }
-        }
-        Direction::Down => {
-            let is_below = dest.min_y() >= source.max_y() - TOLERANCE;
-            if !is_below {
-                return 180.0;
-            }
-            let touch_dist = (source.max_y() - dest.min_y()).abs();
-            if touch_dist < TOLERANCE {
-                return 0.0;
-            }
-        }
-        Direction::Up => {
-            let is_above = dest.max_y() <= source.min_y() + TOLERANCE;
-            if !is_above {
-                return 180.0;
-            }
-            let touch_dist = (dest.max_y() - source.min_y()).abs();
-            if touch_dist < TOLERANCE {
-                return 0.0;
-            }
-        }
-    }
-
-    let ((x1, y1), (x2, y2)) = closest_points(source, dest);
-    let dx = x2 - x1;
-    let dy = y2 - y1;
-
-    let angle_rad = dy.atan2(dx);
-    let mut angle_deg = angle_rad * 180.0 / PI;
-
-    // Normalize angle relative to direction
-    match direction {
-        Direction::Right => {
-            // Keep as is (atan2 gives 0° for right)
-        }
-        Direction::Left => {
-            angle_deg = (angle_deg - 180.0).abs();
-        }
-        Direction::Up => {
-            angle_deg = (angle_deg + 90.0).abs();
-        }
-        Direction::Down => {
-            angle_deg = (angle_deg - 90.0).abs();
-        }
-    }
-
-    // Normalize to [0, 180]
-    angle_deg = angle_deg.rem_euclid(360.0);
-    if angle_deg > 180.0 {
-        angle_deg = 360.0 - angle_deg;
-    }
-
-    angle_deg.abs()
-}
-
-/// Calculate angle penalty using exponential curve
-/// e^(abs(angle) / 45)
-fn angle_penalty(angle: f64) -> f64 {
-    (angle.abs() / 45.0).exp()
-}
-
-/// Find the next element index using AABB + Angle algorithm
-///
-/// # Arguments
-/// * `rects` - Bounding boxes of all elements
-/// * `current_index` - Index of currently selected element (or None)
-/// * `direction` - Navigation direction
-///
-/// # Returns
-/// Index of best candidate, or None if no valid candidate found
-pub fn find_next_element(
-    rects: &[Rect],
-    current_index: Option<usize>,
-    direction: Direction,
-) -> Option<usize> {
-    if rects.is_empty() {
-        return None;
-    }
-
-    // Handle case when nothing is selected yet
-    let current_index = match current_index {
-        Some(idx) if idx < rects.len() => idx,
-        _ => {
-            // Select starting element based on direction
-            return match direction {
-                Direction::Down | Direction::Right => {
-                    // Find top-left element (smallest Y, then smallest X)
-                    rects
-                        .iter()
-                        .enumerate()
-                        .min_by(|(_, a), (_, b)| {
-                            let y_diff = (a.y - b.y).abs();
-                            if y_diff < 1.0 {
-                                a.x.partial_cmp(&b.x).unwrap()
-                            } else {
-                                a.y.partial_cmp(&b.y).unwrap()
-                            }
-                        })
-                        .map(|(idx, _)| idx)
-                }
-                Direction::Up | Direction::Left => {
-                    // Find bottom-right element (largest Y, then largest X)
-                    rects
-                        .iter()
-                        .enumerate()
-                        .max_by(|(_, a), (_, b)| {
-                            let y_diff = (a.y - b.y).abs();
-                            if y_diff < 1.0 {
-                                a.x.partial_cmp(&b.x).unwrap()
-                            } else {
-                                a.y.partial_cmp(&b.y).unwrap()
-                            }
-                        })
-                        .map(|(idx, _)| idx)
-                }
-            };
-        }
+/// Without a valid `current`, starts from the top-left (Down/Right) or bottom-right (Up/Left) element.
+pub fn find_next_element(rects: &[Rect], current: Option<usize>, direction: Direction) -> Option<usize> {
+    let Some(source) = current.and_then(|i| rects.get(i)) else {
+        // Same row within 1px: order by x.
+        let reading_order = |a: &&Rect, b: &&Rect| {
+            if (a.y - b.y).abs() < 1.0 { a.x.partial_cmp(&b.x).unwrap() } else { a.y.partial_cmp(&b.y).unwrap() }
+        };
+        let start = match direction {
+            Direction::Down | Direction::Right => rects.iter().enumerate().min_by(|a, b| reading_order(&a.1, &b.1)),
+            Direction::Up | Direction::Left => rects.iter().enumerate().max_by(|a, b| reading_order(&a.1, &b.1)),
+        };
+        return start.map(|(i, _)| i);
     };
 
-    let source_rect = &rects[current_index];
-    let mut best_score = f64::INFINITY;
-    let mut best_index: Option<usize> = None;
-
-    const ANGLE_THRESHOLD: f64 = 80.0;
-
-    for (index, candidate_rect) in rects.iter().enumerate() {
-        if index == current_index {
+    let mut best: Option<(usize, f64)> = None;
+    for (index, candidate) in rects.iter().enumerate() {
+        if Some(index) == current {
             continue;
         }
-
-        let distance = aabb_distance(source_rect, candidate_rect);
-        let angle = calculate_angle(source_rect, candidate_rect, direction);
-
-        // Reject if angle > 80°
-        if angle > ANGLE_THRESHOLD {
+        let angle = angle(source, candidate, direction);
+        if angle > ANGLE_MAX {
             continue;
         }
-
-        let penalty = angle_penalty(angle);
-        let score = distance * penalty;
-
-        if score < best_score {
-            best_score = score;
-            best_index = Some(index);
+        let score = source.distance(candidate) * (angle / 45.0).exp();
+        if score < best.map_or(f64::INFINITY, |(_, best_score)| best_score) {
+            best = Some((index, score));
         }
     }
+    best.map(|(index, _)| index)
+}
 
-    best_index
+/// Degrees between `direction` and the line joining the closest points of both rects:
+/// 0 = straight ahead or touching, 180 = behind.
+fn angle(source: &Rect, dest: &Rect, direction: Direction) -> f64 {
+    let gap = match direction {
+        Direction::Right => dest.x - source.max_x(),
+        Direction::Left => source.x - dest.max_x(),
+        Direction::Down => dest.y - source.max_y(),
+        Direction::Up => source.y - dest.max_y(),
+    };
+    if gap < -TOUCH_TOLERANCE {
+        return 180.0;
+    }
+    if gap.abs() < TOUCH_TOLERANCE {
+        return 0.0;
+    }
+
+    // Closest points: each rect's origin clamped into the other rect.
+    let (x1, y1) = (dest.x.min(source.max_x()).max(source.x), dest.y.min(source.max_y()).max(source.y));
+    let (x2, y2) = (source.x.min(dest.max_x()).max(dest.x), source.y.min(dest.max_y()).max(dest.y));
+    // Keep these exact float steps: symmetric neighbors tie, and rounding picks the winner.
+    let degrees = (y2 - y1).atan2(x2 - x1) * 180.0 / std::f64::consts::PI;
+    let mut deviation = match direction {
+        Direction::Right => degrees,
+        Direction::Left => (degrees - 180.0).abs(),
+        Direction::Down => (degrees - 90.0).abs(),
+        Direction::Up => (degrees + 90.0).abs(),
+    };
+    deviation = deviation.rem_euclid(360.0);
+    if deviation > 180.0 {
+        deviation = 360.0 - deviation;
+    }
+    deviation
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
-    fn test_aabb_distance() {
-        let rect1 = Rect {
-            x: 0.0,
-            y: 0.0,
-            width: 10.0,
-            height: 10.0,
-        };
-        let rect2 = Rect {
-            x: 20.0,
-            y: 0.0,
-            width: 10.0,
-            height: 10.0,
-        };
-
-        assert_eq!(aabb_distance(&rect1, &rect2), 10.0);
+    fn square(x: f64, y: f64) -> Rect {
+        Rect::new(x, y, 50.0, 50.0)
     }
 
     #[test]
-    fn test_adjacent_elements() {
-        let rect1 = Rect {
-            x: 0.0,
-            y: 0.0,
-            width: 10.0,
-            height: 10.0,
-        };
-        let rect2 = Rect {
-            x: 10.0,
-            y: 0.0,
-            width: 10.0,
-            height: 10.0,
-        };
+    fn moves_to_the_neighbor_in_each_direction() {
+        let column = [square(0.0, 0.0), square(0.0, 100.0)];
+        let row = [square(0.0, 0.0), square(100.0, 0.0)];
+        assert_eq!(find_next_element(&column, Some(1), Direction::Up), Some(0));
+        assert_eq!(find_next_element(&column, Some(0), Direction::Down), Some(1));
+        assert_eq!(find_next_element(&row, Some(1), Direction::Left), Some(0));
+        assert_eq!(find_next_element(&row, Some(0), Direction::Right), Some(1));
+        assert_eq!(find_next_element(&row, Some(1), Direction::Right), None);
+    }
 
-        // Adjacent elements should have angle = 0 when navigating right
-        let angle = calculate_angle(&rect1, &rect2, Direction::Right);
-        assert_eq!(angle, 0.0);
+    #[test]
+    fn prefers_aligned_over_closer_diagonal() {
+        let rects = [square(0.0, 0.0), square(60.0, 100.0), square(200.0, 0.0)];
+        assert_eq!(find_next_element(&rects, Some(0), Direction::Right), Some(2));
+    }
+
+    #[test]
+    fn touching_neighbor_has_zero_angle() {
+        assert_eq!(angle(&square(0.0, 0.0), &square(50.0, 0.0), Direction::Right), 0.0);
+    }
+
+    #[test]
+    fn without_selection_starts_from_a_corner() {
+        let rects = [square(100.0, 0.0), square(0.0, 0.5), square(0.0, 100.0), square(100.0, 100.0)];
+        assert_eq!(find_next_element(&rects, None, Direction::Right), Some(1));
+        assert_eq!(find_next_element(&rects, None, Direction::Up), Some(3));
+        assert_eq!(find_next_element(&[], None, Direction::Up), None);
     }
 }

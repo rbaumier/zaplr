@@ -26,14 +26,11 @@ DerivedData/
 .DS_Store
 
 # Rust
-rust-extractor/target/
 *.profraw
 
 # Build artifacts
-Zaplr/Frameworks/*.dylib
-rust-extractor/target
 .worktrees/
-zaplr-core/target
-zaplr-core/zaplr-core
 Zaplr/Rust/target
 .sparkle-keys/
+Zaplr/Frameworks/
+.claude/worktrees/

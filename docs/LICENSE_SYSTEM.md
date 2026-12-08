@@ -1,47 +1,12 @@
-# License System Architecture
+# License System
 
-## Overview
+Zaplr runs as a 15-day trial, then needs a Polar.sh license key. Code: `Zaplr/Core/LicenseManager.swift`.
 
-Zaplr uses a 15-day trial system backed by Polar.sh for license management.
+- **Trial start**: creation date of `~/Library/Application Support/Zaplr/` (created on first launch). Deleting the folder resets the trial; this is accepted.
+- **Key format**: `ZAPLR-` followed by an uppercase UUID, e.g. `ZAPLR-1234ABCD-5678-9ABC-DEF0-0123456789AB`.
+- **Key storage**: Keychain, service `app.zaplr.license`, account `license-key`. Keys stored in UserDefaults (`license_key`) by older versions move to the Keychain on launch.
+- **Validation**: on launch, `POST https://api.polar.sh/v1/customer-portal/license-keys/validate` with `{key, organization_id: "rbaumier"}`. 200 = valid; 401/403 = invalid.
+- **Offline**: on network errors, 429 or 5xx, the app stays licensed if a validation ever succeeded. The last success is the modification date of `~/Library/Application Support/Zaplr/.do_not_remove`.
+- **Blocking**: an expired trial or an invalid key blocks the show hotkeys and opens the "Trial Expired" window.
 
-## How It Works
-
-### Trial Period
-- Trial starts on first app launch
-- Trial duration is determined by the creation date of `~/Library/Application Support/Zaplr/`
-- No server communication during trial
-- After 15 days, the app enters locked mode
-
-### License Validation
-- Licenses are purchased through Polar.sh
-- Users receive license keys via email (format: `Zaplr_xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`)
-- License validation happens on app launch via Polar.sh API
-- Offline grace period: unlimited (app works offline if previously validated)
-
-### Data Storage
-- **Trial start date**: Filesystem metadata (`~/Library/Application Support/Zaplr/` creation date)
-- **Last validation**: Filesystem metadata (`~/Library/Application Support/Zaplr/.do_not_remove` modification date)
-- **License key**: UserDefaults (`license_key`)
-
-### Security Approach
-- Filesystem metadata is harder to manipulate than UserDefaults
-- Permissive error handling (network errors allow offline usage)
-- Clock manipulation detection disabled (permissive approach)
-- Accepts edge cases (e.g., folder deletion resets trial)
-
-## Polar.sh Configuration
-
-- Organization ID: `rbaumier`
-- Checkout URL: `https://polar.sh/rbaumier/products/zaplr-license`
-- API Validation: `POST https://api.polar.sh/v1/customer-portal/license-keys/validate`
-
-## Device Management
-
-Users can manage their license activations through Polar.sh customer portal:
-- View active devices
-- Deactivate devices
-- See license expiration (if applicable)
-
-## Edge Cases
-
-See `docs/plans/2025-10-21-licensing-system.md` for complete edge case documentation.
+Users manage device activations in the Polar.sh customer portal.

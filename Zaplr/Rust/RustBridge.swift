@@ -1,141 +1,43 @@
-import Foundation
+import CoreGraphics
 
-// ============================================================================
-// Label Placement FFI
-// ============================================================================
-
-struct LabelInputC {
-    let anchorX: Double
-    let anchorY: Double
-    let iconWidth: Double
-    let iconHeight: Double
-    let labelWidth: Double
-    let labelHeight: Double
-    let textPtr: UnsafePointer<UInt8>
-    let textLen: Int
-}
-
-struct LabelPositionC {
-    let x: Double
-    let y: Double
-    let is_default_position: Bool
-}
-
-struct LabelPosition {
-    let point: CGPoint
-    let isDefaultPosition: Bool
-}
-
-@_silgen_name("zaplr_label_placer_create")
-func zaplr_label_placer_create(_ screenWidth: Double, _ screenHeight: Double) -> OpaquePointer?
-
-@_silgen_name("zaplr_label_placer_add")
-func zaplr_label_placer_add(_ placer: OpaquePointer, _ label: LabelInputC)
-
-@_silgen_name("zaplr_label_placer_compute")
-func zaplr_label_placer_compute(_ placer: OpaquePointer, _ outCount: UnsafeMutablePointer<Int>) -> UnsafeMutablePointer<LabelPositionC>?
-
-@_silgen_name("zaplr_label_placer_free")
-func zaplr_label_placer_free(_ placer: OpaquePointer)
-
-@_silgen_name("zaplr_label_positions_free")
-func zaplr_label_positions_free(_ positions: UnsafeMutablePointer<LabelPositionC>, _ count: Int)
-
-class RustLabelPlacer {
-    private var placer: OpaquePointer?
-    private var labelTexts: [String] = []
-    private let screenWidth: CGFloat
-    private let screenHeight: CGFloat
-
-    // Store label data for debugging
-    private struct LabelData {
-        let anchor: CGPoint
-        let iconSize: CGSize
-        let labelSize: CGSize
-        let text: String
-    }
-    private var labelDataList: [LabelData] = []
-
-    init(screenWidth: CGFloat, screenHeight: CGFloat) {
-        self.screenWidth = screenWidth
-        self.screenHeight = screenHeight
-        self.placer = zaplr_label_placer_create(Double(screenWidth), Double(screenHeight))
+/// Swift entry points for the Rust library. swift-bridge 0.1 cannot pass vectors of structs,
+/// so frames and label geometry travel as one vector per field.
+enum Rust {
+    /// Elements matching `query` (titles and aliases), best first. A query with a space searches around `focusedIndex`.
+    static func search(_ query: String, in elements: [UIElement], focusedIndex: Int) -> [UIElement] {
+        guard !query.isEmpty else { return elements }
+        let titles = RustVec<RustString>()
+        let aliases = RustVec<RustString>()
+        for element in elements {
+            titles.push(value: RustString(element.title))
+            aliases.push(value: RustString(element.searchAliases.joined(separator: "|")))
+        }
+        let frames = columns(elements.map { [$0.frame.minX, $0.frame.minY, $0.frame.width, $0.frame.height] }, count: 4)
+        let indices = search_with_context_bridge(RustString(query), titles, aliases, frames[0], frames[1], frames[2], frames[3], UInt(focusedIndex))
+        return indices.map(Int.init).filter(elements.indices.contains).map { elements[$0] }
     }
 
-    deinit {
-        if let placer = placer {
-            zaplr_label_placer_free(placer)
-        }
+    /// Index of the nearest frame from `current` in `direction`, or nil when there is none.
+    static func neighbor(of current: Int, in frames: [CGRect], direction: NavigationDirection) -> Int? {
+        let rects = columns(frames.map { [$0.minX, $0.minY, $0.width, $0.height] }, count: 4)
+        let next = spatial_navigation_bridge(rects[0], rects[1], rects[2], rects[3], Int32(current), direction.rawValue)
+        return next >= 0 ? Int(next) : nil
     }
 
-    func addLabel(anchor: CGPoint, iconSize: CGSize, labelSize: CGSize, text: String) {
-        guard let placer = placer else { return }
-
-        // Store for debugging
-        labelDataList.append(LabelData(anchor: anchor, iconSize: iconSize, labelSize: labelSize, text: text))
-
-        // Keep text alive
-        labelTexts.append(text)
-        let textIndex = labelTexts.count - 1
-
-        labelTexts[textIndex].withCString { cString in
-            let bytes = UnsafeRawPointer(cString).assumingMemoryBound(to: UInt8.self)
-            let label = LabelInputC(
-                anchorX: Double(anchor.x),
-                anchorY: Double(anchor.y),
-                iconWidth: Double(iconSize.width),
-                iconHeight: Double(iconSize.height),
-                labelWidth: Double(labelSize.width),
-                labelHeight: Double(labelSize.height),
-                textPtr: bytes,
-                textLen: text.utf8.count
-            )
-            zaplr_label_placer_add(placer, label)
-        }
+    /// Places each label near its icon (`anchor` = icon center) without overlapping the others.
+    /// One position per label, in input order; `isDefaultPosition` means centered on the icon.
+    /// Empty when the screen size is not positive and finite.
+    static func placeLabels(screenSize: CGSize, labels: [(anchor: CGPoint, iconSize: CGSize, labelSize: CGSize)]) -> [(point: CGPoint, isDefaultPosition: Bool)] {
+        let fields = columns(labels.map { [$0.anchor.x, $0.anchor.y, $0.iconSize.width, $0.iconSize.height, $0.labelSize.width, $0.labelSize.height] }, count: 6)
+        let positions = place_labels_bridge(screenSize.width, screenSize.height, fields[0], fields[1], fields[2], fields[3], fields[4], fields[5])
+        return positions.map { (point: CGPoint(x: $0.x(), y: $0.y()), isDefaultPosition: $0.is_default_position()) }
     }
 
-    func computePositions() -> [LabelPosition] {
-        guard let placer = placer else { return [] }
-
-        #if DEBUG
-        // LOG ALL INPUT DATA for debugging
-        let inputData: [String: Any] = [
-            "screen_width": Double(screenWidth),
-            "screen_height": Double(screenHeight),
-            "label_count": labelDataList.count,
-            "labels": labelDataList.map { label in
-                [
-                    "text": label.text,
-                    "anchor_x": Double(label.anchor.x),
-                    "anchor_y": Double(label.anchor.y),
-                    "icon_width": Double(label.iconSize.width),
-                    "icon_height": Double(label.iconSize.height),
-                    "label_width": Double(label.labelSize.width),
-                    "label_height": Double(label.labelSize.height)
-                ]
-            }
-        ]
-        if let jsonData = try? JSONSerialization.data(withJSONObject: inputData, options: .prettyPrinted),
-           let jsonString = String(data: jsonData, encoding: .utf8) {
-            try? jsonString.write(toFile: "/tmp/zaplr-rust-input.json", atomically: true, encoding: .utf8)
+    private static func columns(_ rows: [[CGFloat]], count: Int) -> [RustVec<Double>] {
+        let columns = (0..<count).map { _ in RustVec<Double>() }
+        for row in rows {
+            for (column, value) in zip(columns, row) { column.push(value: Double(value)) }
         }
-        #endif
-
-        var count: Int = 0
-        guard let positions = zaplr_label_placer_compute(placer, &count) else {
-            return []
-        }
-
-        var result: [LabelPosition] = []
-        for i in 0..<count {
-            let pos = positions[i]
-            result.append(LabelPosition(
-                point: CGPoint(x: pos.x, y: pos.y),
-                isDefaultPosition: pos.is_default_position
-            ))
-        }
-
-        zaplr_label_positions_free(positions, count)
-        return result
+        return columns
     }
 }

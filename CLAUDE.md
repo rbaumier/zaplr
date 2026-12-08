@@ -14,7 +14,7 @@ macOS menu bar app for keyboard-driven element selection via Accessibility APIs.
 HotkeyManager (Carbon hotkeys) → AppDelegate
   → OverlayController (search panel, results, selection, key handling)
       → ElementExtractor (stateless AX tree walk) → ElementFactory / WebAreaExtractor / GoogleSearchFilter
-      → Rust.search / Rust.neighbor (fuzzy search, spatial navigation)
+      → Rust.SearchIndex (built once per element list) / Rust.neighbor (fuzzy search, spatial navigation)
       → HighlightOverlay (CAShapeLayer boxes, labels placed by Rust)
       → ClickHandler (AXPress / CGEvent clicks, AX focus)
 ```
@@ -27,7 +27,7 @@ HotkeyManager (Carbon hotkeys) → AppDelegate
 
 ### Rust (Zaplr/Rust/)
 Bridge via `swift-bridge` → `libzaplr.dylib`; generated Swift in `Zaplr/Generated/`; the only Swift callers go through `enum Rust` in `RustBridge.swift`.
-- `search.rs` — SkimV2 + Damerau-Levenshtein fuzzy matching, contextual search
+- `search.rs` — SkimV2 + Damerau-Levenshtein fuzzy matching; "a b" searches "b" near the best match for "a", else the whole query (no remembered context)
 - `label_placement.rs` — greedy placement with spatial grid collision detection
 - `spatial_navigation.rs` — AABB + angle-based arrow key navigation
 - `bridge.rs` — the only FFI surface
@@ -47,7 +47,7 @@ Bridge via `swift-bridge` → `libzaplr.dylib`; generated Swift in `Zaplr/Genera
 - Swift: PascalCase files matching main type. Rust: snake_case modules
 - AX roles/attributes are plain strings (`"AXButton"`) or the SDK's `kAX…Attribute` constants
 - Skips `AXSecureTextField` (password fields)
-- Max AX tree recursion depth: 20. Extraction deadline: 5 s. AX messaging timeout: 1.5 s global, 5 s on web areas
+- Max AX tree recursion depth: 20. Extraction deadline: 5 s. AX messaging timeout: 1.5 s global, up to 5 s on web areas but never past the extraction deadline. Element kinds come from one classifier, `ElementKind` (UIElement.swift)
 - AX frames are global (top-left of `NSScreen.screens[0]`); convert only through `AX.flipped` / `HighlightOverlay.screenLocal`
 - Xcode syncs `Zaplr/{Core,Services,UI,Rendering,Generated}` and `ZaplrTests` with the file system (no `project.pbxproj` edit for files there); `Zaplr/*.swift` and `Zaplr/Rust/RustBridge.swift` are listed explicitly (a synced `Zaplr/` would bundle the Rust sources and `target/`)
 

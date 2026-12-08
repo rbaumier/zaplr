@@ -25,14 +25,14 @@ final class OverlayControllerTests: XCTestCase {
     private let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock")[0]
 
     /// Covers every screen, so the overlay's screen filter keeps it.
-    private func onScreen(_ title: String, isEditable: Bool = true) -> UIElement {
-        element(title, x: -50_000, y: -50_000, width: 100_000, height: 100_000, isEditable: isEditable)
+    private func onScreen(_ title: String, role: String = "AXTextField") -> UIElement {
+        element(title, role: role, x: -50_000, y: -50_000, width: 100_000, height: 100_000)
     }
 
     func testStaleScanIsDropped() async {
         let scans = PendingScans()
         var requests = scans.requests.makeAsyncIterator()
-        let overlay = OverlayController(extract: scans.extract)
+        let overlay = OverlayController(extract: { await scans.extract($0) })
         overlay.show(targetApp: dock)
         let stale = await requests.next()!
         let staleScan = overlay.scan
@@ -50,7 +50,7 @@ final class OverlayControllerTests: XCTestCase {
     func testRescanDropsThePreviousElementsBeforeTheScanLands() async {
         let scans = PendingScans()
         var requests = scans.requests.makeAsyncIterator()
-        let overlay = OverlayController(extract: scans.extract)
+        let overlay = OverlayController(extract: { await scans.extract($0) })
         overlay.show(targetApp: dock)
         await requests.next()!.land.resume(returning: .success([onScreen("Old")]))
         await overlay.scan?.value
@@ -67,7 +67,7 @@ final class OverlayControllerTests: XCTestCase {
     func testFailedRescanLeavesNoBoxesBehindTheError() async {
         let scans = PendingScans()
         var requests = scans.requests.makeAsyncIterator()
-        let overlay = OverlayController(extract: scans.extract)
+        let overlay = OverlayController(extract: { await scans.extract($0) })
         overlay.show(targetApp: dock)
         await requests.next()!.land.resume(returning: .success([onScreen("Old")]))
         await overlay.scan?.value
@@ -84,9 +84,9 @@ final class OverlayControllerTests: XCTestCase {
     func testFilterSwitchRefiltersWithoutRescanning() async {
         let scans = PendingScans()
         var requests = scans.requests.makeAsyncIterator()
-        let overlay = OverlayController(extract: scans.extract)
+        let overlay = OverlayController(extract: { await scans.extract($0) })
         overlay.show(targetApp: dock)
-        await requests.next()!.land.resume(returning: .success([onScreen("Field"), onScreen("Button", isEditable: false)]))
+        await requests.next()!.land.resume(returning: .success([onScreen("Field"), onScreen("Button", role: "AXButton")]))
         await overlay.scan?.value
 
         overlay.setFilterMode(.input)
@@ -99,7 +99,7 @@ final class OverlayControllerTests: XCTestCase {
     func testEmptyQueryShowsEveryElementUncapped() async {
         let scans = PendingScans()
         var requests = scans.requests.makeAsyncIterator()
-        let overlay = OverlayController(extract: scans.extract)
+        let overlay = OverlayController(extract: { await scans.extract($0) })
         overlay.show(targetApp: dock)
         await requests.next()!.land.resume(returning: .success((1...60).map { onScreen("Item\($0)") }))
         await overlay.scan?.value
@@ -114,7 +114,7 @@ final class OverlayControllerTests: XCTestCase {
     func testElementsOffTheOverlayScreenAreDropped() async {
         let scans = PendingScans()
         var requests = scans.requests.makeAsyncIterator()
-        let overlay = OverlayController(extract: scans.extract)
+        let overlay = OverlayController(extract: { await scans.extract($0) })
         overlay.show(targetApp: dock)
         let farAway = element("Elsewhere", x: 1_000_000, y: 1_000_000, width: 50, height: 20)
         await requests.next()!.land.resume(returning: .success([onScreen("Here"), farAway]))
@@ -126,7 +126,7 @@ final class OverlayControllerTests: XCTestCase {
     func testHotkeyFromZaplrTargetsTheLastExternalApp() async {
         let scans = PendingScans()
         var requests = scans.requests.makeAsyncIterator()
-        let overlay = OverlayController(extract: scans.extract)
+        let overlay = OverlayController(extract: { await scans.extract($0) })
         NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.didActivateApplicationNotification, object: NSWorkspace.shared,
                                                    userInfo: [NSWorkspace.applicationUserInfoKey: dock])
         overlay.show(targetApp: .current)

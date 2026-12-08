@@ -29,11 +29,6 @@ enum Rust {
         }
     }
 
-    // TODO: delete at merge; OverlayController switches to SearchIndex in the same round.
-    static func search(_ query: String, in elements: [UIElement], focusedIndex _: Int?) -> [Int] {
-        SearchIndex(elements).search(query)
-    }
-
     /// Index of the nearest element from `current` in `direction`, or nil when there is none.
     /// Without `current`, starts from a corner.
     static func neighbor(of current: Int?, in elements: [UIElement], direction: NavigationDirection) -> Int? {

@@ -3,7 +3,7 @@
 
 use crate::geometry::Rect;
 use crate::label_placement::{place_labels, LabelInput, LabelPosition};
-use crate::search::{search, Candidate};
+use crate::search::{Candidate, SearchIndex};
 use crate::spatial_navigation::find_next_element;
 
 pub use ffi::NavigationDirection;
@@ -19,19 +19,23 @@ mod ffi {
     }
 
     extern "Rust" {
+        type RustSearchIndex;
         // Candidate i owns the next `alias_counts[i]` entries of `aliases`.
-        // `focused_index`: parent of a contextual query, None for no context.
-        fn search_with_context_bridge(
-            query: String,
-            candidates: Vec<String>,
+        // Mismatched columns give an empty index.
+        #[swift_bridge(init)]
+        fn new(
+            titles: Vec<String>,
             aliases: Vec<String>,
             alias_counts: Vec<usize>,
             rects_x: Vec<f64>,
             rects_y: Vec<f64>,
             rects_width: Vec<f64>,
             rects_height: Vec<f64>,
-            focused_index: Option<usize>,
-        ) -> Vec<usize>;
+        ) -> RustSearchIndex;
+        fn search(&self, query: &str) -> Vec<usize>;
+    }
+
+    extern "Rust" {
 
         fn spatial_navigation_bridge(
             rects_x: Vec<f64>,
@@ -72,35 +76,39 @@ fn rects(x: &[f64], y: &[f64], width: &[f64], height: &[f64]) -> Option<Vec<Rect
     same_len(&[x, y, width, height]).then(|| (0..x.len()).map(|i| Rect::new(x[i], y[i], width[i], height[i])).collect())
 }
 
-#[expect(clippy::too_many_arguments, reason = "swift-bridge passes structs as one Vec per field")]
-#[expect(clippy::needless_pass_by_value, reason = "swift-bridge passes owned values")]
-fn search_with_context_bridge(
-    query: String,
-    candidates: Vec<String>,
-    aliases: Vec<String>,
-    alias_counts: Vec<usize>,
-    rects_x: Vec<f64>,
-    rects_y: Vec<f64>,
-    rects_width: Vec<f64>,
-    rects_height: Vec<f64>,
-    focused_index: Option<usize>,
-) -> Vec<usize> {
-    let Some(rects) = rects(&rects_x, &rects_y, &rects_width, &rects_height) else {
-        return Vec::new();
-    };
-    let alias_total = alias_counts.iter().try_fold(0_usize, |sum, &count| sum.checked_add(count));
-    let columns_match = rects.len() == candidates.len() && alias_counts.len() == candidates.len();
-    if !columns_match || alias_total != Some(aliases.len()) {
-        return Vec::new();
+/// A `SearchIndex` built from Swift's columns.
+pub struct RustSearchIndex(SearchIndex);
+
+impl RustSearchIndex {
+    #[expect(clippy::needless_pass_by_value, reason = "swift-bridge passes owned values")]
+    fn new(
+        titles: Vec<String>,
+        aliases: Vec<String>,
+        alias_counts: Vec<usize>,
+        rects_x: Vec<f64>,
+        rects_y: Vec<f64>,
+        rects_width: Vec<f64>,
+        rects_height: Vec<f64>,
+    ) -> Self {
+        let rects = rects(&rects_x, &rects_y, &rects_width, &rects_height).unwrap_or_default();
+        let alias_total = alias_counts.iter().try_fold(0_usize, |sum, &count| sum.checked_add(count));
+        let columns_match = rects.len() == titles.len() && alias_counts.len() == titles.len();
+        if !columns_match || alias_total != Some(aliases.len()) {
+            return Self(SearchIndex::new(&[]));
+        }
+        let mut remaining_aliases = aliases.iter().map(String::as_str);
+        let candidates: Vec<Candidate> = titles
+            .iter()
+            .zip(alias_counts)
+            .zip(rects)
+            .map(|((text, count), rect)| Candidate { text, aliases: remaining_aliases.by_ref().take(count).collect(), rect })
+            .collect();
+        Self(SearchIndex::new(&candidates))
     }
-    let mut remaining_aliases = aliases.iter().map(String::as_str);
-    let candidates: Vec<Candidate> = candidates
-        .iter()
-        .zip(alias_counts)
-        .zip(rects)
-        .map(|((text, count), rect)| Candidate { text, aliases: remaining_aliases.by_ref().take(count).collect(), rect })
-        .collect();
-    search(&query, &candidates, focused_index)
+
+    fn search(&self, query: &str) -> Vec<usize> {
+        self.0.search(query)
+    }
 }
 
 #[expect(clippy::needless_pass_by_value, reason = "swift-bridge passes owned values")]
@@ -152,28 +160,27 @@ mod tests {
     }
 
     #[test]
-    fn search_keeps_aliases_whole_and_rejects_mismatched_columns() {
+    fn search_index_keeps_aliases_whole_and_rejects_mismatched_columns() {
         let coords = || vec![0.0, 0.0];
-        let search = |query: &str, aliases: &[&str], counts: Vec<usize>, x: Vec<f64>| {
-            search_with_context_bridge(query.into(), strings(&["Full name", "Email"]), strings(aliases), counts, x, coords(), coords(), coords(), None)
+        let index = |aliases: &[&str], counts: Vec<usize>, x: Vec<f64>| {
+            RustSearchIndex::new(strings(&["Full name", "Email"]), strings(aliases), counts, x, coords(), coords(), coords())
         };
         let aliases = ["Home|Acme", "John"];
-        assert_eq!(search("home|acme", &aliases, vec![1, 1], coords()), vec![0]);
-        assert_eq!(search("john", &aliases, vec![1, 1], coords()), vec![1]);
-        assert!(search("john", &aliases, vec![1, 0], coords()).is_empty());
-        assert!(search("john", &aliases, vec![2], coords()).is_empty());
-        assert!(search("john", &aliases, vec![1, 1], vec![0.0]).is_empty());
-        assert!(search("john", &aliases, vec![usize::MAX, 3], coords()).is_empty());
+        assert_eq!(index(&aliases, vec![1, 1], coords()).search("home|acme"), vec![0]);
+        assert_eq!(index(&aliases, vec![1, 1], coords()).search("john"), vec![1]);
+        assert_eq!(index(&aliases, vec![1, 1], coords()).search(""), vec![0, 1]);
+        assert!(index(&aliases, vec![1, 0], coords()).search("").is_empty());
+        assert!(index(&aliases, vec![2], coords()).search("").is_empty());
+        assert!(index(&aliases, vec![1, 1], vec![0.0]).search("").is_empty());
+        assert!(index(&aliases, vec![usize::MAX, 3], coords()).search("").is_empty());
     }
 
     #[test]
-    fn search_without_focus_has_no_contextual_results() {
-        let coords = || vec![0.0, 0.0];
-        let search = |focused_index| {
-            search_with_context_bridge("helm comment".into(), strings(&["Helm", "2 comments"]), Vec::new(), vec![0, 0], coords(), coords(), coords(), coords(), focused_index)
-        };
-        assert_eq!(search(Some(0)), vec![1]);
-        assert!(search(None).is_empty());
+    fn search_index_reads_frames_from_their_columns() {
+        // Only "50 comments" shares Helm's row.
+        // Swapped x and y would put both there.
+        let index = RustSearchIndex::new(strings(&["Helm", "2 comments", "50 comments"]), Vec::new(), vec![0, 0, 0], vec![0.0, 0.0, 0.0], vec![0.0, 300.0, 20.0], vec![50.0; 3], vec![20.0; 3]);
+        assert_eq!(index.search("helm comment"), vec![2]);
     }
 
     #[test]
@@ -185,10 +192,25 @@ mod tests {
     }
 
     #[test]
-    fn place_labels_keeps_column_order_and_rejects_mismatched_columns() {
+    fn place_labels_keeps_column_order() {
+        // The second label collides and moves above the first icon.
+        // Columns: anchor x/y, icon width/height, label width/height.
+        let columns = [vec![100.0, 104.0], vec![200.0, 207.0], vec![30.0, 26.0], vec![24.0, 22.0], vec![40.0, 44.0], vec![16.0, 18.0]];
+        let place = |c: &[Vec<f64>; 6]| place_labels_bridge(1000.0, 1000.0, c[0].clone(), c[1].clone(), c[2].clone(), c[3].clone(), c[4].clone(), c[5].clone());
+        let expected = place(&columns);
+        assert_eq!(expected, vec![LabelPosition { x: 80.0, y: 192.0, is_default_position: true }, LabelPosition { x: 82.0, y: 168.0, is_default_position: false }]);
+        for i in 0..columns.len() {
+            for j in i + 1..columns.len() {
+                let mut swapped = columns.clone();
+                swapped.swap(i, j);
+                assert_ne!(place(&swapped), expected, "swapping columns {i} and {j} goes unnoticed");
+            }
+        }
+    }
+
+    #[test]
+    fn place_labels_rejects_mismatched_columns() {
         let column = |value: f64| vec![value];
-        let positions = place_labels_bridge(1000.0, 1000.0, column(100.0), column(200.0), column(20.0), column(10.0), column(40.0), column(16.0));
-        assert_eq!(positions, vec![LabelPosition { x: 80.0, y: 192.0, is_default_position: true }]);
         assert!(place_labels_bridge(1000.0, 1000.0, column(100.0), column(200.0), column(20.0), column(10.0), column(40.0), Vec::new()).is_empty());
     }
 }

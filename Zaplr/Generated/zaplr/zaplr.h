@@ -14,6 +14,18 @@ __swift_bridge__$Option$NavigationDirection __swift_bridge__$Vec_NavigationDirec
 uintptr_t __swift_bridge__$Vec_NavigationDirection$len(void* vec_ptr);
 void* __swift_bridge__$Vec_NavigationDirection$as_ptr(void* vec_ptr);
 
+typedef struct RustSearchIndex RustSearchIndex;
+void __swift_bridge__$RustSearchIndex$_free(void* self);
+
+void* __swift_bridge__$Vec_RustSearchIndex$new(void);
+void __swift_bridge__$Vec_RustSearchIndex$drop(void* vec_ptr);
+void __swift_bridge__$Vec_RustSearchIndex$push(void* vec_ptr, void* item_ptr);
+void* __swift_bridge__$Vec_RustSearchIndex$pop(void* vec_ptr);
+void* __swift_bridge__$Vec_RustSearchIndex$get(void* vec_ptr, uintptr_t index);
+void* __swift_bridge__$Vec_RustSearchIndex$get_mut(void* vec_ptr, uintptr_t index);
+uintptr_t __swift_bridge__$Vec_RustSearchIndex$len(void* vec_ptr);
+void* __swift_bridge__$Vec_RustSearchIndex$as_ptr(void* vec_ptr);
+
 typedef struct LabelPosition LabelPosition;
 void __swift_bridge__$LabelPosition$_free(void* self);
 
@@ -26,7 +38,8 @@ void* __swift_bridge__$Vec_LabelPosition$get_mut(void* vec_ptr, uintptr_t index)
 uintptr_t __swift_bridge__$Vec_LabelPosition$len(void* vec_ptr);
 void* __swift_bridge__$Vec_LabelPosition$as_ptr(void* vec_ptr);
 
-void* __swift_bridge__$search_with_context_bridge(void* query, void* candidates, void* aliases, void* alias_counts, void* rects_x, void* rects_y, void* rects_width, void* rects_height, struct __private__OptionUsize focused_index);
+void* __swift_bridge__$RustSearchIndex$new(void* titles, void* aliases, void* alias_counts, void* rects_x, void* rects_y, void* rects_width, void* rects_height);
+void* __swift_bridge__$RustSearchIndex$search(void* self, struct RustStr query);
 struct __private__OptionUsize __swift_bridge__$spatial_navigation_bridge(void* rects_x, void* rects_y, void* rects_width, void* rects_height, struct __private__OptionUsize current_index, struct __swift_bridge__$NavigationDirection direction);
 double __swift_bridge__$LabelPosition$x(void* self);
 double __swift_bridge__$LabelPosition$y(void* self);

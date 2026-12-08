@@ -11,6 +11,13 @@ const SCORE_MIN: i64 = 100;
 /// Farther children sit on another row.
 const CHILD_Y_DISTANCE_MAX: f64 = 60.0;
 
+/// Longer texts skip the concatenation bonus.
+/// Its word windows on long aliases dominated search time.
+const CONCAT_WORDS_MAX: usize = 8;
+/// Smaller lists score on one thread.
+/// Spawning would cost more than it saves.
+const SCORE_CHUNK_LEN_MIN: usize = 250;
+
 /// A searchable element: text, aliases and frame.
 pub struct Candidate<'a> {
     pub text: &'a str,
@@ -18,37 +25,129 @@ pub struct Candidate<'a> {
     pub rect: Rect,
 }
 
-/// Ranks candidates (and their aliases) against `query`, best first.
-///
-/// Contextual: "parent child" searches `child` near `parent_index`.
-/// `child` is everything after the first space.
-/// Empty without parent or child.
-pub fn search(query: &str, candidates: &[Candidate], parent_index: Option<usize>) -> Vec<usize> {
-    let Some(child_query) = query.split_once(' ').map(|(_, child)| child.trim()) else {
-        return fuzzy_rank(query, candidates).into_iter().map(|(index, _)| index).collect();
-    };
-    let Some((parent_index, parent)) = parent_index.and_then(|index| Some((index, candidates.get(index)?.rect))) else {
-        return Vec::new();
-    };
-    if child_query.is_empty() {
-        return Vec::new();
+/// Candidates normalized once per element list, searched on every keystroke.
+pub struct SearchIndex {
+    elements: Vec<Element>,
+}
+
+struct Element {
+    title: Text,
+    aliases: Vec<Text>,
+    rect: Rect,
+}
+
+/// A normalized text and the parts of it scoring reads.
+struct Text {
+    normalized: String,
+    char_count: usize,
+    words: Vec<String>,
+    /// 2- and 3-word runs joined: "z3 f api" gives "z3fapi".
+    /// Empty past `CONCAT_WORDS_MAX` words.
+    joined_words: Vec<String>,
+}
+
+impl Text {
+    fn new(text: &str) -> Self {
+        let normalized = normalize(text);
+        let words: Vec<String> = words(&normalized).map(str::to_owned).collect();
+        let joined_words = if words.len() <= CONCAT_WORDS_MAX {
+            (2..=3).flat_map(|size| words.windows(size)).map(<[String]>::concat).collect()
+        } else {
+            Vec::new()
+        };
+        Self { char_count: normalized.chars().count(), normalized, words, joined_words }
+    }
+}
+
+impl SearchIndex {
+    pub fn new(candidates: &[Candidate]) -> Self {
+        let elements = candidates
+            .iter()
+            .map(|candidate| Element {
+                title: Text::new(candidate.text),
+                aliases: candidate.aliases.iter().map(|alias| Text::new(alias)).collect(),
+                rect: candidate.rect,
+            })
+            .collect();
+        Self { elements }
     }
 
-    let mut children: Vec<(usize, f64)> = fuzzy_rank(child_query, candidates)
-        .into_iter()
-        .filter_map(|(child_index, text_score)| {
-            let child = &candidates[child_index].rect;
-            if (child.y - parent.y).abs() > CHILD_Y_DISTANCE_MAX {
-                return None;
+    /// Ranks candidates and aliases against the trimmed `query`, best first.
+    /// Blank: every index in order.
+    /// "parent child": `child` near the best `parent` match.
+    /// Otherwise the whole query ("new york").
+    pub fn search(&self, query: &str) -> Vec<usize> {
+        let query = query.trim();
+        if query.is_empty() {
+            return (0..self.elements.len()).collect();
+        }
+        if let Some((parent_query, child_query)) = query.split_once(' ') {
+            let children = self.children_near_parent(parent_query, child_query.trim_start());
+            if !children.is_empty() {
+                return children;
             }
-            // Index gap approximates DOM distance. Children before the parent rarely match.
-            let index_gap = child_index.abs_diff(parent_index);
-            let tree_distance = if child_index > parent_index { index_gap } else { index_gap.saturating_mul(10) };
-            Some((child_index, 0.4 * text_score + 0.6 * proximity_score(child, &parent, tree_distance)))
+        }
+        self.fuzzy_rank(query).into_iter().map(|(index, _)| index).collect()
+    }
+
+    fn children_near_parent(&self, parent_query: &str, child_query: &str) -> Vec<usize> {
+        let Some(&(parent_index, _)) = self.fuzzy_rank(parent_query).first() else {
+            return Vec::new();
+        };
+        let parent = self.elements[parent_index].rect;
+        let mut children: Vec<(usize, f64)> = self
+            .fuzzy_rank(child_query)
+            .into_iter()
+            .filter_map(|(child_index, text_score)| {
+                let child = &self.elements[child_index].rect;
+                if (child.y - parent.y).abs() > CHILD_Y_DISTANCE_MAX {
+                    return None;
+                }
+                // Index gap approximates DOM distance. Children before the parent rarely match.
+                let index_gap = child_index.abs_diff(parent_index);
+                let tree_distance = if child_index > parent_index { index_gap } else { index_gap.saturating_mul(10) };
+                Some((child_index, 0.4 * text_score + 0.6 * proximity_score(child, &parent, tree_distance)))
+            })
+            .collect();
+        children.sort_by(|a, b| b.1.total_cmp(&a.1));
+        children.into_iter().map(|(index, _)| index).collect()
+    }
+
+    /// Matches with scores scaled to 0..1, best first.
+    /// At equal score, a title match beats an alias-only match.
+    /// Any web page can hide any text in an alias.
+    fn fuzzy_rank(&self, query: &str) -> Vec<(usize, f64)> {
+        let mut ranked: Vec<(usize, (i64, bool))> =
+            self.scores(&Text::new(query)).into_iter().enumerate().filter(|&(_, (score, _))| score >= SCORE_MIN).collect();
+        // Sort raw scores: the capped 0..1 scale loses ranking.
+        // Stable: the earlier element wins a full tie.
+        ranked.sort_by_key(|&(_, (score, is_alias_only))| (std::cmp::Reverse(score), is_alias_only));
+        ranked.into_iter().map(|(index, (score, _))| (index, (score as f64 / 1000.0).min(1.0))).collect()
+    }
+
+    /// Per element: best score, and whether it is alias-only.
+    /// One core takes about 30 ms for 5,000 elements.
+    /// So scoring spreads over all cores.
+    fn scores(&self, query: &Text) -> Vec<(i64, bool)> {
+        let score_all = |elements: &[Element]| {
+            let matcher = SkimMatcherV2::default();
+            let score = |text: &Text| hybrid_score(&matcher, query, text);
+            elements
+                .iter()
+                .map(|element| {
+                    let title_score = score(&element.title);
+                    let alias_score = element.aliases.iter().map(score).max().unwrap_or(0);
+                    (title_score.max(alias_score), alias_score > title_score)
+                })
+                .collect::<Vec<_>>()
+        };
+        let threads = std::thread::available_parallelism().map_or(1, usize::from);
+        let chunk_len = self.elements.len().div_ceil(threads).max(SCORE_CHUNK_LEN_MIN);
+        std::thread::scope(|scope| {
+            let workers: Vec<_> = self.elements.chunks(chunk_len).map(|chunk| scope.spawn(move || score_all(chunk))).collect();
+            workers.into_iter().flat_map(|worker| worker.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic))).collect()
         })
-        .collect();
-    children.sort_by(|a, b| b.1.total_cmp(&a.1));
-    children.into_iter().map(|(index, _)| index).collect()
+    }
 }
 
 /// 0..1, favoring DOM proximity over pixel proximity.
@@ -58,26 +157,6 @@ fn proximity_score(child: &Rect, parent: &Rect, tree_distance: usize) -> f64 {
     let tree_score = 1.0 / (1.0 + tree_distance as f64);
     let container_score = if pixel_distance < 200.0 { 0.2 } else { 0.0 };
     0.4 * pixel_score + 0.5 * tree_score + 0.1 * container_score
-}
-
-/// Matches with scores scaled to 0..1, sorted by raw score.
-fn fuzzy_rank(query: &str, candidates: &[Candidate]) -> Vec<(usize, f64)> {
-    let matcher = SkimMatcherV2::default();
-    let query = normalize(query);
-    let score = |text: &str| hybrid_score(&matcher, &query, &normalize(text));
-
-    let mut ranked: Vec<(usize, i64)> = candidates
-        .iter()
-        .enumerate()
-        .map(|(index, candidate)| {
-            let alias_score = candidate.aliases.iter().map(|alias| score(alias)).max().unwrap_or(0);
-            (index, score(candidate.text).max(alias_score))
-        })
-        .filter(|(_, score)| *score >= SCORE_MIN)
-        .collect();
-    // Sort raw scores: the capped 0..1 scale loses ranking.
-    ranked.sort_by_key(|&(_, score)| std::cmp::Reverse(score));
-    ranked.into_iter().map(|(index, score)| (index, (score as f64 / 1000.0).min(1.0))).collect()
 }
 
 /// Lowercase, strip diacritics, fold dash variants to '-': "Café –" -> "cafe -".
@@ -93,15 +172,14 @@ fn normalize(s: &str) -> String {
 }
 
 /// Ranks, never rejects: every candidate scores at least 1.
-/// Both inputs must be normalized.
-fn hybrid_score(skim: &SkimMatcherV2, query: &str, candidate: &str) -> i64 {
-    let skim_score = skim.fuzzy_match(candidate, query).unwrap_or(0);
+fn hybrid_score(skim: &SkimMatcherV2, query: &Text, candidate: &Text) -> i64 {
+    let skim_score = skim.fuzzy_match(&candidate.normalized, &query.normalized).unwrap_or(0);
     // Char counts, like `damerau_levenshtein`.
-    let (query_len, candidate_len) = (query.chars().count(), candidate.chars().count());
+    let (query_len, candidate_len) = (query.char_count, candidate.char_count);
     let len_max = query_len.max(candidate_len) as f64;
 
     let lev_score = if query_len >= 2 {
-        let similarity = 1.0 - damerau_levenshtein(query, candidate) as f64 / len_max;
+        let similarity = 1.0 - damerau_levenshtein(&query.normalized, &candidate.normalized) as f64 / len_max;
         (similarity.max(0.0) * 100.0) as i64
     } else {
         0
@@ -114,23 +192,24 @@ fn hybrid_score(skim: &SkimMatcherV2, query: &str, candidate: &str) -> i64 {
     let concat_score = concat_bonus(query, candidate) as f64 * length_penalty;
     // Unpenalized: a whole-word hit in long text still wins.
     // comply-ignore: rust-no-as-numeric-cast — float to int truncation has no From/TryFrom
-    (base_score + word_bonus(query, candidate) as f64 + concat_score).max(1.0) as i64
+    (base_score + word_bonus(&query.normalized, candidate) as f64 + concat_score).max(1.0) as i64
 }
 
 /// Whole word ("track the activity") beats mid-word ("uncracked").
 /// Mid-word ("Microslop") still beats no hit.
-fn word_bonus(query: &str, candidate: &str) -> i64 {
-    if candidate == query {
+fn word_bonus(query: &str, candidate: &Text) -> i64 {
+    let text = &candidate.normalized;
+    if text == query {
         return 500;
     }
-    if words(candidate).any(|word| word == query) {
+    if candidate.words.iter().any(|word| word == query) {
         return 300;
     }
-    if candidate.starts_with(query) {
+    if text.starts_with(query) {
         return 200;
     }
-    match candidate.find(query) {
-        Some(pos) if !candidate[..pos].chars().next_back().is_some_and(char::is_alphanumeric) => 150,
+    match text.find(query) {
+        Some(pos) if !text[..pos].chars().next_back().is_some_and(char::is_alphanumeric) => 150,
         Some(_) => 100,
         None => 0,
     }
@@ -138,25 +217,30 @@ fn word_bonus(query: &str, candidate: &str) -> i64 {
 
 /// Bonus for one-word typos ("fgpa" for "FPGA").
 /// Also for 2-3 words typed together ("z3fapi" for "Z3 F API").
-fn concat_bonus(query: &str, candidate: &str) -> i64 {
-    let words: Vec<&str> = words(candidate).collect();
-    let query_len = query.chars().count();
+fn concat_bonus(query: &Text, candidate: &Text) -> i64 {
+    let query_len = query.char_count;
     let similarity = |distance: usize, len: usize| 1.0 - distance as f64 / len.max(query_len) as f64;
+    // Skips texts that can't qualify before computing the distance.
+    // The distance is at least the length gap.
+    let distance_within = |text: &str, len: usize, distance_max: usize| {
+        (len >= 3 && len.abs_diff(query_len) <= distance_max)
+            .then(|| damerau_levenshtein(&query.normalized, text))
+            .filter(|&distance| distance <= distance_max)
+    };
     let mut best = 0;
 
     if query_len <= 6 {
-        for word in &words {
-            let (distance, word_len) = (damerau_levenshtein(query, word), word.chars().count());
-            if distance <= 2 && word_len >= 3 {
+        for word in &candidate.words {
+            let word_len = word.chars().count();
+            if let Some(distance) = distance_within(word, word_len, 2) {
                 best = best.max((similarity(distance, word_len) * 400.0) as i64);
             }
         }
     }
-    for window in (2..=3).flat_map(|size| words.windows(size)) {
-        let joined = window.concat();
-        let (distance, joined_len) = (damerau_levenshtein(query, &joined), joined.chars().count());
+    for joined in &candidate.joined_words {
+        let joined_len = joined.chars().count();
         let distance_max = (query_len.max(joined_len) as f64 * 0.3) as usize;
-        if distance <= distance_max && joined_len >= 3 {
+        if let Some(distance) = distance_within(joined, joined_len, distance_max) {
             best = best.max((similarity(distance, joined_len) * 350.0) as i64);
         }
     }
@@ -176,8 +260,12 @@ mod tests {
         texts.iter().zip(rects).map(|(&text, &rect)| Candidate { text, aliases: Vec::new(), rect }).collect()
     }
 
+    fn search(query: &str, candidates: &[Candidate]) -> Vec<usize> {
+        SearchIndex::new(candidates).search(query)
+    }
+
     fn rank(query: &str, texts: &[&str]) -> Vec<usize> {
-        search(query, &placed(texts, &vec![Rect::new(0.0, 0.0, 10.0, 10.0); texts.len()]), None)
+        search(query, &placed(texts, &vec![Rect::new(0.0, 0.0, 10.0, 10.0); texts.len()]))
     }
 
     fn rect(y: f64) -> Rect {
@@ -197,6 +285,13 @@ mod tests {
     #[test]
     fn unrelated_query_matches_nothing() {
         assert!(rank("xyz123", &["Download", "Upload", "Settings"]).is_empty());
+    }
+
+    #[test]
+    fn blank_query_gives_every_index_in_order() {
+        assert_eq!(rank("", &["b", "a", "c"]), vec![0, 1, 2]);
+        assert_eq!(rank("  ", &["b", "a"]), vec![0, 1]);
+        assert!(rank("", &[]).is_empty());
     }
 
     #[test]
@@ -244,7 +339,16 @@ mod tests {
         let mut candidates = placed(&["Full name", "Company name", "Email"], &[rect(0.0); 3]);
         candidates[0].aliases = vec!["John Doe"];
         candidates[1].aliases = vec!["Acme Inc"];
-        assert_eq!(search("john", &candidates, None)[0], 0);
+        assert_eq!(search("john", &candidates)[0], 0);
+    }
+
+    #[test]
+    fn title_match_beats_earlier_alias_match_at_equal_score() {
+        // An earlier ad hides "Download" in screen-reader text.
+        // The page's own button must stay first.
+        let mut candidates = placed(&["ad", "Download"], &[rect(0.0), rect(300.0)]);
+        candidates[0].aliases = vec!["Download"];
+        assert_eq!(search("download", &candidates), vec![1, 0]);
     }
 
     #[test]
@@ -256,7 +360,7 @@ mod tests {
     fn contextual_search_keeps_children_on_the_parent_row() {
         // HN regression: "Helm comment" picked another article's comments link.
         let candidates = placed(&["Other Article", "50 comments", "Helm 4.0", "2 comments"], &[rect(0.0), rect(200.0), rect(50.0), rect(85.0)]);
-        assert_eq!(search("Helm comment", &candidates, Some(2)), vec![3]);
+        assert_eq!(search("Helm comment", &candidates), vec![3]);
     }
 
     #[test]
@@ -265,7 +369,44 @@ mod tests {
         // The 150px link was horizontally closer.
         let rects = [rect(0.0), Rect::new(280.0, 23.0, 80.0, 14.0), Rect::new(270.0, 150.0, 87.0, 14.0)];
         let candidates = placed(&["Helm 4.0", "94 comments", "573 comments"], &rects);
-        assert_eq!(search("Helm comment", &candidates, Some(0)), vec![1]);
+        assert_eq!(search("Helm comment", &candidates), vec![1]);
+    }
+
+    #[test]
+    fn contextual_parent_is_the_best_match_for_the_first_word() {
+        // The typed text alone picks the parent.
+        let candidates = placed(&["Helm 4.0", "2 comments", "Other", "50 comments"], &[rect(0.0), rect(25.0), rect(300.0), rect(325.0)]);
+        assert_eq!(search("helm comment", &candidates), vec![1]);
+        assert_eq!(search("other comment", &candidates), vec![3]);
+        // Equal parents: the earlier one wins.
+        let twins = placed(&["Helm", "2 comments", "Helm", "50 comments"], &[rect(0.0), rect(25.0), rect(300.0), rect(325.0)]);
+        assert_eq!(search("helm comment", &twins), vec![1]);
+    }
+
+    #[test]
+    fn multi_word_title_far_from_the_first_word_match_is_found() {
+        // Header links "new" and "Sign in" match first words.
+        // Both sit far from the titles.
+        let candidates = placed(
+            &["new", "past", "New York Times sues over AI training", "Sign in", "Sign up for the newsletter"],
+            &[rect(10.0), rect(10.0), rect(400.0), rect(10.0), rect(600.0)],
+        );
+        assert_eq!(search("new york", &candidates)[0], 2);
+        assert_eq!(search("sign up", &candidates)[0], 4);
+    }
+
+    #[test]
+    fn surrounding_spaces_search_the_trimmed_query() {
+        let candidates = placed(&["Helm 4.0", "Download"], &[rect(0.0), rect(10.0)]);
+        assert_eq!(search("download ", &candidates), vec![1]);
+        assert_eq!(search(" helm ", &candidates), vec![0]);
+    }
+
+    #[test]
+    fn contextual_query_is_everything_after_the_first_space() {
+        let candidates = placed(&["Helm 4.0", "Open", "Open file", "Save"], &[rect(0.0), rect(10.0), rect(20.0), rect(30.0)]);
+        assert_eq!(search("Helm open file", &candidates), vec![2]);
+        assert_eq!(search("Helm  save", &candidates), vec![3]);
     }
 
     #[test]
@@ -274,23 +415,8 @@ mod tests {
     }
 
     #[test]
-    fn contextual_query_is_everything_after_the_first_space() {
-        let candidates = placed(&["Helm 4.0", "Open", "Open file", "Save"], &[rect(0.0), rect(10.0), rect(20.0), rect(30.0)]);
-        assert_eq!(search("Helm open file", &candidates, Some(0)), vec![2]);
-        assert_eq!(search("Helm  save", &candidates, Some(0)), vec![3]);
-    }
-
-    #[test]
-    fn contextual_search_without_parent_or_child_is_empty() {
-        let candidates = placed(&["foo", "File -> Save"], &[rect(0.0), rect(30.0)]);
-        assert!(search("foo save", &candidates, Some(5)).is_empty());
-        assert!(search("foo save", &candidates, None).is_empty());
-        assert!(search("parent child", &[], Some(0)).is_empty());
-        assert!(search("foo ", &candidates, Some(0)).is_empty());
-    }
-
-    #[test]
     fn words_skip_empty_fragments() {
         assert!(words("File -> Save").eq(["File", "Save"]));
     }
 }
+

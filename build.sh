@@ -62,23 +62,33 @@ if [ "$RELEASE" = 1 ]; then
     codesign --verify --deep --strict "$APP"
 
     echo "💿 Creating DMG..."
-    mkdir -p "$DOWNLOAD_DIR"
+    # Built and notarized in build/: the download folder only ever receives a notarized DMG.
+    STAGED_DMG="build/Zaplr-$VERSION.dmg"
     STAGING=$(mktemp -d)
     trap 'rm -rf "$STAGING"' EXIT
-    cp -R "$APP" "$STAGING/"
-    ln -s /Applications "$STAGING/Applications"
-    hdiutil create -volname Zaplr -srcfolder "$STAGING" -ov -format UDZO "$DMG"
+    mkdir "$STAGING/volume"
+    cp -R "$APP" "$STAGING/volume/"
+    ln -s /Applications "$STAGING/volume/Applications"
+    hdiutil create -volname Zaplr -srcfolder "$STAGING/volume" -ov -format UDZO "$STAGED_DMG"
 
     echo "📋 Notarizing..."
-    xcrun notarytool submit "$DMG" --keychain-profile Zaplr --wait
-    xcrun stapler staple "$DMG"
+    xcrun notarytool submit "$STAGED_DMG" --keychain-profile Zaplr --wait
+    xcrun stapler staple "$STAGED_DMG"
 
     echo "📝 Generating appcast.xml..."
-    # generate_appcast reads every archive in the directory: only the versioned DMGs may be there.
-    rm -f "$DOWNLOAD_DIR/Zaplr.dmg"
-    "$SPARKLE_BIN/generate_appcast" --ed-key-file "$PRIVATE_KEY" \
-        --download-url-prefix https://zaplr.app/download/ -o "$APPCAST" "$DOWNLOAD_DIR"
-    cp "$DMG" "$DOWNLOAD_DIR/Zaplr.dmg"
+    mkdir -p "$DOWNLOAD_DIR"
+    mv "$STAGED_DMG" "$DMG"
+    # generate_appcast reads every archive in the directory: the latest-version copy steps aside meanwhile.
+    LATEST="$DOWNLOAD_DIR/Zaplr.dmg"
+    [ ! -e "$LATEST" ] || mv "$LATEST" "$STAGING/Zaplr.dmg"
+    if ! "$SPARKLE_BIN/generate_appcast" --ed-key-file "$PRIVATE_KEY" \
+        --download-url-prefix https://zaplr.app/download/ -o "$APPCAST" "$DOWNLOAD_DIR"; then
+        # Put the download folder back as it was, so a re-run starts over.
+        rm -f "$DMG"
+        [ ! -e "$STAGING/Zaplr.dmg" ] || mv "$STAGING/Zaplr.dmg" "$LATEST"
+        fail "generate_appcast failed: $DOWNLOAD_DIR is restored, $APPCAST may need reverting"
+    fi
+    cp "$DMG" "$LATEST"
     echo "✅ Release $VERSION ($BUILD_NUMBER): $DMG, appcast updated"
 fi
 

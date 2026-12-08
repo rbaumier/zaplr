@@ -109,8 +109,14 @@ final class HotkeyTests: XCTestCase {
         }
     }
 
-    func testBindingIgnoresAStoredSystemShortcut() {
-        // ⌃↑ is Mission Control's default shortcut.
+    /// ⌃↑ is Mission Control's default shortcut; a Mac can disable it.
+    private func skipUnlessMissionControlShortcutIsEnabled() throws {
+        let controlUp = KeyBinding(keyCode: UInt32(kVK_UpArrow), modifiers: UInt32(controlKey))
+        try XCTSkipUnless(Hotkey.systemShortcuts().contains(controlUp), "⌃↑ (Mission Control) is not an enabled system shortcut")
+    }
+
+    func testBindingIgnoresAStoredSystemShortcut() throws {
+        try skipUnlessMissionControlShortcutIsEnabled()
         defaults.set(kVK_UpArrow, forKey: Hotkey.inputFilter.keyCodeDefaultsKey)
         defaults.set(controlKey, forKey: Hotkey.inputFilter.modifiersDefaultsKey)
         XCTAssertNil(Hotkey.inputFilter.storedBinding(in: defaults))
@@ -186,7 +192,8 @@ final class HotkeyTests: XCTestCase {
         XCTAssertNil(Hotkey.inputFilter.storedBinding(in: defaults))
     }
 
-    func testRebindRejectsEnabledSystemShortcuts() {
+    func testRebindRejectsEnabledSystemShortcuts() throws {
+        try skipUnlessMissionControlShortcutIsEnabled()
         // What the recorder builds from ⌃↑, Mission Control's default shortcut: arrow keys also carry .function and .numericPad.
         let flags: NSEvent.ModifierFlags = [.control, .function, .numericPad]
         let missionControl = KeyBinding(keyCode: UInt32(kVK_UpArrow), modifiers: flags.carbonModifiers)

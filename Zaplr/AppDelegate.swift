@@ -20,6 +20,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         AX.configureMessagingTimeout()
+        // The prompt adds Zaplr to System Settings › Accessibility, so the user only has to switch it on.
+        // The unit tests run inside this app: they must not raise it.
+        let isTestHost = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+        if !isTestHost, !AXIsProcessTrusted() {
+            AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue(): true] as CFDictionary)
+        }
         UserDefaults.standard.register(defaults: [MenuBarManager.visibilityDefaultsKey: true])
         menuBar.setVisible(UserDefaults.standard.bool(forKey: MenuBarManager.visibilityDefaultsKey))
         hotkeys.registerAll()

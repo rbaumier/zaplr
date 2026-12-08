@@ -86,6 +86,30 @@ final class ElementTests: XCTestCase {
         XCTAssertFalse(budget.spend())
     }
 
+    /// A stopped process: AX reports `.cannotComplete` for it, as for a hung app's messaging timeout.
+    private func unansweringApp() throws -> AXUIElement {
+        try XCTSkipUnless(AXIsProcessTrusted(), "AX reads need the Accessibility permission")
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/sleep")
+        process.arguments = ["60"]
+        try process.run()
+        let pid = process.processIdentifier
+        kill(pid, SIGSTOP)
+        addTeardownBlock { kill(pid, SIGKILL) }
+        return AXUIElementCreateApplication(pid)
+    }
+
+    func testUnansweredBatchReadThrowsInsteadOfReadingAsEmpty() throws {
+        let app = try unansweringApp()
+        XCTAssertThrowsError(try AX.respondingAttributes(app, ElementFactory.batchedAttributes))
+        XCTAssertEqual(AX.attributes(app, ElementFactory.batchedAttributes).count, 0)
+    }
+
+    func testUnansweredWebAreaIsNotRespondingRatherThanEmpty() throws {
+        let app = try unansweringApp()
+        XCTAssertThrowsError(try WebAreaExtractor.extract(from: app, visibleFrame: nil, deadline: Date().addingTimeInterval(2)))
+    }
+
     func testOverlapRemovalMatchesThePairwiseRuleOnRandomLayouts() {
         var generator = SplitMix64(seed: 42)
         for _ in 0..<50 {

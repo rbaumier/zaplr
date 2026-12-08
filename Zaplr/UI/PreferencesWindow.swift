@@ -1,14 +1,16 @@
 import ServiceManagement
+import Sparkle
 import SwiftUI
 
 /// Expects a `HotkeyManager` in the environment.
 struct PreferencesWindow: View {
+    let updater: SPUUpdater
     var onMenuBarVisibilityChanged: (Bool) -> Void
 
     var body: some View {
         // The window lives for the whole session, so the selected tab persists without storage.
         TabView {
-            GeneralPreferencesView(onMenuBarVisibilityChanged: onMenuBarVisibilityChanged)
+            GeneralPreferencesView(updater: updater, onMenuBarVisibilityChanged: onMenuBarVisibilityChanged)
                 .tabItem { Label("General", systemImage: "gearshape.fill") }
             ShortcutsPreferencesView()
                 .tabItem { Label("Shortcuts", systemImage: "keyboard.fill") }
@@ -37,29 +39,38 @@ private struct PreferencesPane<Content: View>: View {
 }
 
 private struct GeneralPreferencesView: View {
+    let updater: SPUUpdater
     var onMenuBarVisibilityChanged: (Bool) -> Void
 
     @State private var loginItemStatus = SMAppService.mainApp.status
     @State private var loginItemError: String?
     @AppStorage(MenuBarManager.visibilityDefaultsKey) private var showsMenuBarIcon = true
-    // Sparkle reads this user default.
-    @AppStorage("SUEnableAutomaticChecks") private var checksForUpdates = true
+    /// Mirrors `updater.automaticallyChecksForUpdates`, which SwiftUI can't observe.
+    @State private var checksForUpdates = false
 
     var body: some View {
         PreferencesPane(title: "General") {
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Toggle("Start at login", isOn: Binding(get: { loginItemStatus == .enabled }, set: setStartsAtLogin))
+                    // A login item waiting for approval reads as on, so it can be withdrawn here.
+                    Toggle("Start at login", isOn: Binding(get: { [.enabled, .requiresApproval].contains(loginItemStatus) }, set: setStartsAtLogin))
                     loginItemNotice
                 }
                 Toggle("Show menu bar icon", isOn: $showsMenuBarIcon)
                     .onChange(of: showsMenuBarIcon) { _, visible in onMenuBarVisibilityChanged(visible) }
-                Toggle("Automatically check for updates", isOn: $checksForUpdates)
+                // Only the updater's setter reschedules Sparkle's timer; writing its user default does not.
+                Toggle("Automatically check for updates", isOn: Binding(get: { checksForUpdates }, set: { checks in
+                    updater.automaticallyChecksForUpdates = checks
+                    checksForUpdates = checks
+                }))
             }
         }
-        // The user can change the login item in System Settings while this window stays open.
+        .onAppear { checksForUpdates = updater.automaticallyChecksForUpdates }
+        // The user can change the login item in System Settings, and Sparkle the update setting (its permission
+        // prompt), while this window stays open.
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
             loginItemStatus = SMAppService.mainApp.status
+            checksForUpdates = updater.automaticallyChecksForUpdates
         }
     }
 
@@ -106,7 +117,8 @@ private struct ShortcutsPreferencesView: View {
 }
 
 private struct AboutPreferencesView: View {
-    private static let supportEmail = "support@zaplr.app"
+    private static let issuesURL = URL(string: "https://github.com/rbaumier/zaplr/issues")!
+    private static func info(_ key: String) -> String { Bundle.main.object(forInfoDictionaryKey: key) as? String ?? "?" }
 
     var body: some View {
         VStack(spacing: 24) {
@@ -119,14 +131,15 @@ private struct AboutPreferencesView: View {
                 Text("Zaplr")
                     .font(.title)
                     .fontWeight(.bold)
-                Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
+                // Two builds can share a marketing version; the build number tells them apart.
+                Text("Version \(Self.info("CFBundleShortVersionString")) (\(Self.info("CFBundleVersion")))")
                     .foregroundStyle(.secondary)
             }
             Divider().padding(.horizontal, 60)
             VStack(spacing: 12) {
                 Text("Support").font(.headline)
-                Link(destination: URL(string: "mailto:\(Self.supportEmail)")!) {
-                    Label(Self.supportEmail, systemImage: "envelope.fill")
+                Link(destination: Self.issuesURL) {
+                    Label("Report an issue on GitHub", systemImage: "exclamationmark.bubble.fill")
                 }
             }
             Spacer()

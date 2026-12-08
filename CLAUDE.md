@@ -2,8 +2,9 @@
 
 macOS menu bar app for keyboard-driven element selection via Accessibility APIs. Swift + Rust hybrid.
 
-- Build: `bash build.sh [BUILD_SETTING=value …]` (dev: builds Rust → Swift incrementally → installs to /Applications; `RELEASE=1` adds clean build, version-bump check → sign → DMG → notarize → `generate_appcast`)
-- Tests: `xcodebuild test -scheme Zaplr -destination 'platform=macOS'` (needs `Zaplr/Frameworks/libzaplr.dylib`: `(cd Zaplr/Rust && cargo build --release) && mkdir -p Zaplr/Frameworks && cp Zaplr/Rust/target/release/libzaplr.dylib Zaplr/Frameworks/`)
+- Build: `bash build.sh [BUILD_SETTING=value …]` (dev: incremental build → installs to /Applications; `RELEASE=1` adds clean build, version-bump checks (build number, existing DMG) → sign → DMG → notarize → `generate_appcast`)
+- Xcode builds the Rust dylib itself: the "Build Rust Library" phase runs `cargo build --release` every build and copies `libzaplr.dylib` to `Zaplr/Frameworks/`
+- Tests: `xcodebuild test -scheme Zaplr -destination 'platform=macOS'`
 - Rust tests: `cd Zaplr/Rust && cargo test`
 - NEVER commit unless explicitly asked
 
@@ -48,7 +49,7 @@ Bridge via `swift-bridge` → `libzaplr.dylib`; generated Swift in `Zaplr/Genera
 - Skips `AXSecureTextField` (password fields)
 - Max AX tree recursion depth: 20. Extraction deadline: 5 s. AX messaging timeout: 1.5 s global, 5 s on web areas
 - AX frames are global (top-left of `NSScreen.screens[0]`); convert only through `AX.flipped` / `HighlightOverlay.screenLocal`
-- Xcode project lists files explicitly: adding/removing a `.swift` file needs a `project.pbxproj` update
+- Xcode syncs `Zaplr/{Core,Services,UI,Rendering,Generated}` and `ZaplrTests` with the file system (no `project.pbxproj` edit for files there); `Zaplr/*.swift` and `Zaplr/Rust/RustBridge.swift` are listed explicitly (a synced `Zaplr/` would bundle the Rust sources and `target/`)
 
 ## Deploy
 

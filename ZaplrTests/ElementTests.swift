@@ -61,22 +61,32 @@ final class ElementTests: XCTestCase {
 
     func testSearchThroughRust() {
         let elements = [element("Hacker News", role: "AXLink", x: 0, y: 0, width: 100, height: 20), element("Submit", x: 0, y: 30, width: 60, height: 20), element("Search", role: "AXTextField", x: 0, y: 60, width: 200, height: 20, aliases: ["query"])]
-        XCTAssertEqual(Rust.search("", in: elements, focusedIndex: nil), [0, 1, 2])
-        XCTAssertEqual(Rust.search("submit", in: elements, focusedIndex: nil), [1])
-        XCTAssertEqual(Rust.search("query", in: elements, focusedIndex: nil), [2], "aliases are searchable")
+        let index = Rust.SearchIndex(elements)
+        XCTAssertEqual(index.search(""), [0, 1, 2])
+        XCTAssertEqual(index.search("submit"), [1])
+        XCTAssertEqual(index.search("query"), [2], "aliases are searchable")
+        XCTAssertEqual(Rust.SearchIndex([]).search(""), [])
     }
 
     func testAliasContainingSeparatorStaysWhole() {
         let elements = [element("Link", role: "AXLink", x: 0, y: 0, width: 100, height: 20, aliases: ["Home|Acme", "Docs"]), element("Pricing", role: "AXLink", x: 0, y: 30, width: 100, height: 20, aliases: ["Plans"])]
-        XCTAssertEqual(Rust.search("home|acme", in: elements, focusedIndex: nil), [0])
-        XCTAssertEqual(Rust.search("plans", in: elements, focusedIndex: nil), [1], "aliases stay with their element")
+        let index = Rust.SearchIndex(elements)
+        XCTAssertEqual(index.search("home|acme"), [0])
+        XCTAssertEqual(index.search("plans"), [1], "aliases stay with their element")
     }
 
     func testContextualSearchThroughRust() {
         let elements = [element("Helm 4.0", role: "AXLink", x: 0, y: 0, width: 100, height: 20), element("94 comments", role: "AXLink", x: 280, y: 23, width: 80, height: 14), element("Other", role: "AXLink", x: 0, y: 300, width: 100, height: 20), element("573 comments", role: "AXLink", x: 270, y: 300, width: 87, height: 14)]
-        XCTAssertEqual(Rust.search("helm comment", in: elements, focusedIndex: 0), [1])
-        XCTAssertEqual(Rust.search("other comment", in: elements, focusedIndex: 2), [3])
-        XCTAssertEqual(Rust.search("helm comment", in: elements, focusedIndex: nil), [], "no context, no contextual results")
+        let index = Rust.SearchIndex(elements)
+        XCTAssertEqual(index.search("helm comment"), [1])
+        XCTAssertEqual(index.search("other comment"), [3])
+    }
+
+    func testMultiWordTitleFarFromTheFirstWordMatchIsFound() {
+        let elements = [element("new", role: "AXLink", x: 0, y: 10, width: 30, height: 14), element("New York Times sues over AI training", role: "AXLink", x: 0, y: 400, width: 300, height: 14)]
+        let index = Rust.SearchIndex(elements)
+        XCTAssertEqual(index.search("new york").first, 1)
+        XCTAssertEqual(index.search("new "), index.search("new"), "a trailing space searches the trimmed query")
     }
 
     func testSpatialNavigationThroughRust() {
@@ -87,10 +97,14 @@ final class ElementTests: XCTestCase {
     }
 
     func testPlaceLabelsKeepsColumnOrder() {
-        // Every field distinct, so a swapped column moves the result.
-        let label = (anchor: CGPoint(x: 100, y: 200), iconSize: CGSize(width: 30, height: 10), labelSize: CGSize(width: 40, height: 16))
-        let positions = Rust.placeLabels(screenSize: CGSize(width: 1000, height: 800), labels: [label])
-        XCTAssertEqual(positions.map(\.point), [CGPoint(x: 80, y: 192)])
-        XCTAssertEqual(positions.map(\.isDefaultPosition), [true])
+        // The second label collides with the first and moves above its icon, so its position reads every column.
+        // bridge.rs `place_labels_keeps_column_order` checks that any two swapped columns change it.
+        let labels = [
+            (anchor: CGPoint(x: 100, y: 200), iconSize: CGSize(width: 30, height: 24), labelSize: CGSize(width: 40, height: 16)),
+            (anchor: CGPoint(x: 104, y: 207), iconSize: CGSize(width: 26, height: 22), labelSize: CGSize(width: 44, height: 18)),
+        ]
+        let positions = Rust.placeLabels(screenSize: CGSize(width: 1000, height: 1000), labels: labels)
+        XCTAssertEqual(positions.map(\.point), [CGPoint(x: 80, y: 192), CGPoint(x: 82, y: 168)])
+        XCTAssertEqual(positions.map(\.isDefaultPosition), [true, false])
     }
 }

@@ -1,6 +1,3 @@
-public func search_with_context_bridge<GenericIntoRustString: IntoRustString>(_ query: GenericIntoRustString, _ candidates: RustVec<GenericIntoRustString>, _ aliases: RustVec<GenericIntoRustString>, _ alias_counts: RustVec<UInt>, _ rects_x: RustVec<Double>, _ rects_y: RustVec<Double>, _ rects_width: RustVec<Double>, _ rects_height: RustVec<Double>, _ focused_index: Optional<UInt>) -> RustVec<UInt> {
-    RustVec(ptr: __swift_bridge__$search_with_context_bridge({ let rustString = query.intoRustString(); rustString.isOwned = false; return rustString.ptr }(), { let val = candidates; val.isOwned = false; return val.ptr }(), { let val = aliases; val.isOwned = false; return val.ptr }(), { let val = alias_counts; val.isOwned = false; return val.ptr }(), { let val = rects_x; val.isOwned = false; return val.ptr }(), { let val = rects_y; val.isOwned = false; return val.ptr }(), { let val = rects_width; val.isOwned = false; return val.ptr }(), { let val = rects_height; val.isOwned = false; return val.ptr }(), focused_index.intoFfiRepr()))
-}
 public func spatial_navigation_bridge(_ rects_x: RustVec<Double>, _ rects_y: RustVec<Double>, _ rects_width: RustVec<Double>, _ rects_height: RustVec<Double>, _ current_index: Optional<UInt>, _ direction: NavigationDirection) -> Optional<UInt> {
     __swift_bridge__$spatial_navigation_bridge({ let val = rects_x; val.isOwned = false; return val.ptr }(), { let val = rects_y; val.isOwned = false; return val.ptr }(), { let val = rects_width; val.isOwned = false; return val.ptr }(), { let val = rects_height; val.isOwned = false; return val.ptr }(), current_index.intoFfiRepr(), direction.intoFfiRepr()).intoSwiftRepr()
 }
@@ -97,6 +94,93 @@ extension NavigationDirection: Vectorizable {
         __swift_bridge__$Vec_NavigationDirection$len(vecPtr)
     }
 }
+
+public class RustSearchIndex: RustSearchIndexRefMut {
+    var isOwned: Bool = true
+
+    public override init(ptr: UnsafeMutableRawPointer) {
+        super.init(ptr: ptr)
+    }
+
+    deinit {
+        if isOwned {
+            __swift_bridge__$RustSearchIndex$_free(ptr)
+        }
+    }
+}
+extension RustSearchIndex {
+    public convenience init<GenericIntoRustString: IntoRustString>(_ titles: RustVec<GenericIntoRustString>, _ aliases: RustVec<GenericIntoRustString>, _ alias_counts: RustVec<UInt>, _ rects_x: RustVec<Double>, _ rects_y: RustVec<Double>, _ rects_width: RustVec<Double>, _ rects_height: RustVec<Double>) {
+        self.init(ptr: __swift_bridge__$RustSearchIndex$new({ let val = titles; val.isOwned = false; return val.ptr }(), { let val = aliases; val.isOwned = false; return val.ptr }(), { let val = alias_counts; val.isOwned = false; return val.ptr }(), { let val = rects_x; val.isOwned = false; return val.ptr }(), { let val = rects_y; val.isOwned = false; return val.ptr }(), { let val = rects_width; val.isOwned = false; return val.ptr }(), { let val = rects_height; val.isOwned = false; return val.ptr }()))
+    }
+}
+public class RustSearchIndexRefMut: RustSearchIndexRef {
+    public override init(ptr: UnsafeMutableRawPointer) {
+        super.init(ptr: ptr)
+    }
+}
+public class RustSearchIndexRef {
+    var ptr: UnsafeMutableRawPointer
+
+    public init(ptr: UnsafeMutableRawPointer) {
+        self.ptr = ptr
+    }
+}
+extension RustSearchIndexRef {
+    public func search<GenericToRustStr: ToRustStr>(_ query: GenericToRustStr) -> RustVec<UInt> {
+        return query.toRustStr({ queryAsRustStr in
+            RustVec(ptr: __swift_bridge__$RustSearchIndex$search(ptr, queryAsRustStr))
+        })
+    }
+}
+extension RustSearchIndex: Vectorizable {
+    public static func vecOfSelfNew() -> UnsafeMutableRawPointer {
+        __swift_bridge__$Vec_RustSearchIndex$new()
+    }
+
+    public static func vecOfSelfFree(vecPtr: UnsafeMutableRawPointer) {
+        __swift_bridge__$Vec_RustSearchIndex$drop(vecPtr)
+    }
+
+    public static func vecOfSelfPush(vecPtr: UnsafeMutableRawPointer, value: RustSearchIndex) {
+        __swift_bridge__$Vec_RustSearchIndex$push(vecPtr, {value.isOwned = false; return value.ptr;}())
+    }
+
+    public static func vecOfSelfPop(vecPtr: UnsafeMutableRawPointer) -> Optional<Self> {
+        let pointer = __swift_bridge__$Vec_RustSearchIndex$pop(vecPtr)
+        if pointer == nil {
+            return nil
+        } else {
+            return (RustSearchIndex(ptr: pointer!) as! Self)
+        }
+    }
+
+    public static func vecOfSelfGet(vecPtr: UnsafeMutableRawPointer, index: UInt) -> Optional<RustSearchIndexRef> {
+        let pointer = __swift_bridge__$Vec_RustSearchIndex$get(vecPtr, index)
+        if pointer == nil {
+            return nil
+        } else {
+            return RustSearchIndexRef(ptr: pointer!)
+        }
+    }
+
+    public static func vecOfSelfGetMut(vecPtr: UnsafeMutableRawPointer, index: UInt) -> Optional<RustSearchIndexRefMut> {
+        let pointer = __swift_bridge__$Vec_RustSearchIndex$get_mut(vecPtr, index)
+        if pointer == nil {
+            return nil
+        } else {
+            return RustSearchIndexRefMut(ptr: pointer!)
+        }
+    }
+
+    public static func vecOfSelfAsPtr(vecPtr: UnsafeMutableRawPointer) -> UnsafePointer<RustSearchIndexRef> {
+        UnsafePointer<RustSearchIndexRef>(OpaquePointer(__swift_bridge__$Vec_RustSearchIndex$as_ptr(vecPtr)))
+    }
+
+    public static func vecOfSelfLen(vecPtr: UnsafeMutableRawPointer) -> UInt {
+        __swift_bridge__$Vec_RustSearchIndex$len(vecPtr)
+    }
+}
+
 
 public class LabelPosition: LabelPositionRefMut {
     var isOwned: Bool = true

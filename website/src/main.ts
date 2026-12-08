@@ -33,7 +33,6 @@ const updateActiveNav = () => {
   const navItems = {
     top: document.getElementById("nav-top"),
     features: document.getElementById("nav-features"),
-    pricing: document.getElementById("nav-pricing"),
     faq: document.getElementById("nav-faq"),
   };
 
@@ -72,7 +71,7 @@ const observer = new IntersectionObserver(
       }
     });
 
-    const sectionOrder = ["top", "features", "pricing", "faq"];
+    const sectionOrder = ["top", "features", "faq"];
     const topSection = sectionOrder.find((id) => visibleSections.has(id));
 
     if (topSection && topSection !== activeSection) {
@@ -84,7 +83,7 @@ const observer = new IntersectionObserver(
 );
 
 // Observe sections
-["top", "features", "pricing", "faq"].forEach((id) => {
+["top", "features", "faq"].forEach((id) => {
   const element = document.getElementById(id);
   if (element) observer.observe(element);
 });

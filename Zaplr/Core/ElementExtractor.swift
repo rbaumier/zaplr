@@ -30,21 +30,18 @@ enum ElementExtractor {
         "AXButton", "AXLink", "AXMenuItem", "AXPopUpButton", "AXCheckBox", "AXRadioButton", "AXTextField",
         "AXTextArea", "AXComboBox", "AXSearchField", "AXRow", "AXTab", "AXRadioGroup", "AXCell",
     ]
-    private static let batchedAttributes = [
-        kAXRoleAttribute, kAXChildrenAttribute, kAXTitleAttribute, kAXValueAttribute,
-        kAXPositionAttribute, kAXSizeAttribute, kAXHiddenAttribute,
-    ]
 
-    static func extract(from targetApp: NSRunningApplication?) -> Result<[UIElement], AccessibilityError> {
+    static func extract(from app: NSRunningApplication) -> Result<[UIElement], AccessibilityError> {
         guard AXIsProcessTrusted() else { return .failure(.permissionDenied) }
-        guard let app = targetApp ?? NSWorkspace.shared.frontmostApplication else { return .failure(.noFocusedApp) }
 
         let appElement = AXUIElementCreateApplication(app.processIdentifier)
         let bundleID = app.bundleIdentifier
         // Only the focused window: extracting the whole app would include every browser window and tab.
         let window = AX.element(appElement, kAXFocusedWindowAttribute) ?? (AX.attribute(appElement, kAXWindowsAttribute) as? [AXUIElement])?.first
         let deadline = Date().addingTimeInterval(timeout)
-        var elements = deduplicated(traverse(window ?? appElement, windowFrame: window.map { AX.frame($0) }, bundleID: bundleID, depth: 0, deadline: deadline))
+        // A window without a readable frame prunes nothing (an empty rect intersects no frame).
+        let windowFrame = window.map { AX.frame($0) }.flatMap { $0.isEmpty ? nil : $0 }
+        var elements = deduplicated(traverse(window ?? appElement, windowFrame: windowFrame, bundleID: bundleID, depth: 0, deadline: deadline))
         if Browsers.contains(bundleID), GoogleSearchFilter.applies(to: window.flatMap(Browsers.currentURL)) {
             elements = GoogleSearchFilter.apply(elements)
         }
@@ -59,12 +56,12 @@ enum ElementExtractor {
 
     private static func traverse(_ element: AXUIElement, windowFrame: CGRect?, bundleID: String?, depth: Int, deadline: Date) -> [UIElement] {
         guard depth <= maxDepth else { return [] }
-        let attributes = AX.attributes(element, batchedAttributes)
+        let attributes = AX.attributes(element, ElementFactory.batchedAttributes)
         guard let role = attributes[kAXRoleAttribute] as? String, !prunedRoles.contains(role) else { return [] }
 
         // Skip subtrees entirely outside the window (zero frames are unknown, not off-screen).
-        let frame = AX.frame(element, preloaded: attributes)
-        if let windowFrame, role != "AXApplication", attributes[kAXPositionAttribute] != nil, attributes[kAXSizeAttribute] != nil,
+        let frame = AX.frame(preloaded: attributes)
+        if let windowFrame, attributes[kAXPositionAttribute] != nil, attributes[kAXSizeAttribute] != nil,
            frame != .zero, !windowFrame.intersects(frame) {
             return []
         }
@@ -76,7 +73,7 @@ enum ElementExtractor {
 
         let children = attributes[kAXChildrenAttribute] as? [AXUIElement] ?? []
         // Finder rows are containers: only their first cell (the file name) is a target.
-        if bundleID == Browsers.finder, role == "AXRow" {
+        if bundleID == Finder.bundleIdentifier, role == "AXRow" {
             let nameCell = children.first { AX.role($0) == "AXCell" }
             return nameCell.map { traverse($0, windowFrame: windowFrame, bundleID: bundleID, depth: depth + 1, deadline: deadline) } ?? []
         }
@@ -84,7 +81,7 @@ enum ElementExtractor {
         var elements: [UIElement] = []
         // Pressable leaves outside the whitelist count too (e.g. Messages conversations are AXStaticText with AXPress).
         if clickableRoles.contains(role) || (children.isEmpty && AX.hasPressAction(element)),
-           let uiElement = ElementFactory.make(from: element, isFromMainContent: false, preloaded: attributes) {
+           case .success(let uiElement) = ElementFactory.make(from: element, attributes: attributes, isWebContent: false) {
             elements.append(uiElement)
         }
         for child in children {

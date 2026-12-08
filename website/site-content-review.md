@@ -4,10 +4,8 @@
 
 **URL**: zaplr.com
 **Produit**: Zaplr - Outil de navigation clavier pour macOS
-**Prix**: $29.99 (paiement unique, pas d'abonnement)
-**Essai gratuit**: 15 jours
-**Garantie**: 30 jours satisfait ou remboursé
-**Plateforme**: macOS 13.0+
+**Prix**: gratuit
+**Plateforme**: macOS 14.0+ (Apple silicon)
 
 ---
 
@@ -19,10 +17,9 @@ La page est une landing page one-page avec navigation smooth scroll comprenant l
 2. **Hero Section** (section principale)
 3. **Features** (fonctionnalités)
 4. **How It Works** (comment ça marche)
-5. **Pricing** (tarification)
-6. **FAQ** (questions fréquentes)
-7. **Final CTA** (appel à l'action final)
-8. **Footer**
+5. **FAQ** (questions fréquentes)
+6. **Final CTA** (appel à l'action final)
+7. **Footer**
 
 ---
 
@@ -52,12 +49,12 @@ La page est une landing page one-page avec navigation smooth scroll comprenant l
 
 ### Contenu
 ```
-[Logo Zaplr] | Features | Pricing | FAQ
+[Logo Zaplr] | Features | FAQ
 ```
 
 ### Éléments
 - **Logo**: Icône géométrique blanche (formes en Z)
-- **Navigation**: 3 liens (Features, Pricing, FAQ)
+- **Navigation**: 2 liens (Features, FAQ)
 - **Style**: Fond semi-transparent avec backdrop blur, bordure subtile
 - **Interaction**: Hover change la couleur de fond, scroll active le lien correspondant
 
@@ -88,11 +85,11 @@ Stop reaching for your mouse. Navigate any macOS app instantly with keyboard sup
 - **Icône**: Logo Apple
 - **Style**: Blanc sur fond noir, effet 3D avec border-bottom
 - **États**: Hover (gris clair), Active (pressé)
-- **Lien**: https://buy.polar.sh/polar_cl_FGpXAKU9cWL9suVKwA4Tvl3VnpiZY76RfWegY4Ru7mW
+- **Lien**: /Download/Zaplr.dmg
 
 ### Information complémentaire
 ```
-macOS 13.0+ • 15-day free trial
+macOS 14.0+ (Apple silicon) • Free
 ```
 - **Style**: Petit texte gris, en dessous du CTA
 
@@ -183,40 +180,7 @@ Keyboard mastery in minutes
 
 ---
 
-## 5. PRICING SECTION
-
-### Titre de section
-```
-Simple Pricing
-One price. Lifetime access. No subscription.
-```
-
-### Prix affiché
-```
-$29.99
-```
-- **Style**: Grande typo (text-5xl), prix avec exposant pour les centimes
-
-### Features incluses (avec checkmarks indigo)
-1. ✓ Lifetime license with all updates
-2. ✓ Works on all your Macs
-3. ✓ 15-day free trial
-4. ✓ 30-day money-back guarantee
-5. ✓ Priority email support
-
-### CTA
-**Bouton**: "Download for Mac" (même style que hero)
-- **Icône**: Logo Apple
-- **Lien**: https://buy.polar.sh/polar_cl_FGpXAKU9cWL9suVKwA4Tvl3VnpiZY76RfWegY4Ru7mW
-
-### Style de la card
-- Card unique, centrée, max-width md
-- Fond semi-transparent avec bordure
-- Checkmarks indigo pour chaque feature
-
----
-
-## 6. FAQ SECTION
+## 5. FAQ SECTION
 
 ### Titre de section
 ```
@@ -232,10 +196,7 @@ Everything you need to know
 #### Q2: "Is there a learning curve?"
 **Réponse**: "Most users become productive within 5 minutes. Press your hotkey, type what you want, hit Enter. The fuzzy search is very forgiving."
 
-#### Q3: "What's your refund policy?"
-**Réponse**: "30-day money-back guarantee, no questions asked. If Zaplr doesn't work for you, we'll refund you immediately."
-
-#### Q4: "Does it slow down my Mac?"
+#### Q3: "Does it slow down my Mac?"
 **Réponse**: "No! Written in Rust for maximum performance. Under 50MB memory, near-zero CPU when idle, sub-10ms response time."
 
 ### Style
@@ -253,7 +214,7 @@ Still have questions? Email us
 
 ---
 
-## 7. FINAL CTA SECTION
+## 6. FINAL CTA SECTION
 
 ### Titre
 ```
@@ -262,17 +223,17 @@ Ready to Navigate at the Speed of Thought?
 
 ### Sous-titre
 ```
-Download Zaplr today. 15-day free trial, no credit card required.
+Download Zaplr today. Free, no account required.
 ```
 
 ### CTA
 **Bouton**: "Download for Mac" (même style)
 - **Icône**: Logo Apple
-- **Lien**: https://buy.polar.sh/polar_cl_FGpXAKU9cWL9suVKwA4Tvl3VnpiZY76RfWegY4Ru7mW
+- **Lien**: /Download/Zaplr.dmg
 
 ---
 
-## 8. FOOTER
+## 7. FOOTER
 
 ### Logo et copyright
 ```
@@ -293,24 +254,20 @@ Download Zaplr today. 15-day free trial, no credit card required.
 
 ## Éléments de conversion
 
-### CTAs principaux (3 occurrences)
-1. **Hero**: "Download for Mac" + texte "15-day free trial"
-2. **Pricing**: "Download for Mac" + features list détaillée
-3. **Final CTA**: "Download for Mac" + texte "no credit card required"
+### CTAs principaux (2 occurrences)
+1. **Hero**: "Download for Mac" + texte "Free"
+2. **Final CTA**: "Download for Mac" + texte "no account required"
 
 ### Arguments de vente
 - **Simplicité**: "Three Simple Steps", "5 minutes to productivity"
 - **Performance**: "Sub-10ms", "Rust engine", "50MB memory"
-- **Garanties**: "15-day free trial", "30-day money-back guarantee"
-- **Prix**: "$29.99", "One-time payment", "No subscription"
-- **Support**: "Priority email support"
-- **Compatibilité**: "macOS 13.0+", "All your Macs", "All native apps"
+- **Prix**: gratuit
+- **Compatibilité**: "macOS 14.0+ (Apple silicon)", "All your Macs", "All native apps"
 
 ### Objections traitées
 1. "Quelles apps supportées?" → Toutes les apps natives macOS
 2. "Courbe d'apprentissage?" → 5 minutes pour être productif
-3. "Politique de remboursement?" → 30 jours, no questions asked
-4. "Ralentit le Mac?" → Non, ultra-optimisé en Rust
+3. "Ralentit le Mac?" → Non, ultra-optimisé en Rust
 
 ---
 
@@ -374,7 +331,7 @@ Zaplr - Keyboard Navigation for macOS | Browse at the Speed of Thought
 
 ### Description
 ```
-Navigate macOS with your keyboard. Fuzzy search, spatial navigation, zero cognitive load. 15-day free trial for macOS 13.0+. No mouse required.
+Navigate macOS with your keyboard. Fuzzy search, spatial navigation, zero cognitive load. Free for macOS 14.0+ (Apple silicon). No mouse required.
 ```
 
 ### Keywords
@@ -390,8 +347,8 @@ macOS keyboard navigation, productivity app, accessibility tool, fuzzy search, v
 ### Structured Data
 - Type: SoftwareApplication
 - Category: ProductivityApplication
-- Operating System: macOS 13.0+
-- Offers: $29.99, one-time payment
+- Operating System: macOS 14.0+ (Apple silicon)
+- Offers: free
 
 ---
 
@@ -407,21 +364,10 @@ macOS keyboard navigation, productivity app, accessibility tool, fuzzy search, v
 - "Written in Rust" = sérieux technique
 - Performance chiffrée (10ms, 50MB)
 
-### ✅ Réduction du risque
-- Essai gratuit 15 jours
-- Garantie 30 jours
-- "No credit card required"
-- "No questions asked" refund
-
 ### ✅ Simplicité d'utilisation
 - 3 étapes claires
 - "5 minutes to productivity"
 - Fuzzy search forgiving
-
-### ✅ Prix et modèle
-- $29.99 (prix psychologique sous $30)
-- "Lifetime license" (pas d'abonnement)
-- "All updates included"
 
 ### ⚠️ Points d'amélioration potentiels
 
@@ -438,7 +384,6 @@ macOS keyboard navigation, productivity app, accessibility tool, fuzzy search, v
 
 3. **CTA répétitifs**
    - Même texte "Download for Mac" x3
-   - Pourrait varier (ex: "Start Free Trial", "Try Free for 15 Days")
 
 4. **Manque de comparaison**
    - Pas de comparaison avec alternatives
@@ -462,7 +407,7 @@ macOS keyboard navigation, productivity app, accessibility tool, fuzzy search, v
 ### Priorité HAUTE
 1. **Ajouter une vraie vidéo démo** (30-60 secondes)
 2. **Ajouter 2-3 testimonials** avec photos/noms/titres
-3. **Varier les CTAs** (Start Free Trial, Try 15 Days Free)
+3. **Varier les CTAs**
 4. **Ajouter un compteur d'utilisateurs** ("Join 10,000+ users")
 
 ### Priorité MOYENNE
@@ -473,8 +418,7 @@ macOS keyboard navigation, productivity app, accessibility tool, fuzzy search, v
 
 ### Priorité BASSE
 9. **Trust badges** (Product Hunt, awards)
-10. **Exit-intent popup** (dernière chance d'essai)
-11. **Chatbot support** (répondre aux questions en temps réel)
+10. **Chatbot support** (répondre aux questions en temps réel)
 
 ---
 
@@ -483,8 +427,7 @@ macOS keyboard navigation, productivity app, accessibility tool, fuzzy search, v
 **Forces**:
 - Design moderne et professionnel
 - Proposition de valeur claire
-- Prix attractif sans abonnement
-- Bonnes garanties (essai + remboursement)
+- Gratuit
 - Performance technique mise en avant
 - FAQ complète
 
@@ -518,9 +461,6 @@ Avec l'ajout de testimonials, une vraie vidéo démo, et la variation des CTAs, 
 
 #### Priorité Moyenne
 3. ✅ **Varied CTAs** - Aligned button text with visitor mindset at each section
-   - Hero (Discovery): "Start Free Trial"
-   - Pricing (Consideration): "Get Lifetime Access - $29.99"
-   - Final (Decision): "Try Zaplr Free"
 
 4. ✅ **Use Cases Section** - Added role-specific workflows
    - For Developers: Terminal, VS Code, browser workflow

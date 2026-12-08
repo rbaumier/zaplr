@@ -23,6 +23,13 @@ impl Rect {
         self.x < other.max_x() && self.max_x() > other.x && self.y < other.max_y() && self.max_y() > other.y
     }
 
+    /// Overlap of both rects; None when it has no area.
+    pub fn intersection(&self, other: &Rect) -> Option<Rect> {
+        let (x, y) = (self.x.max(other.x), self.y.max(other.y));
+        let (width, height) = (self.max_x().min(other.max_x()) - x, self.max_y().min(other.max_y()) - y);
+        (width > 0.0 && height > 0.0).then(|| Rect::new(x, y, width, height))
+    }
+
     /// Edge-to-edge distance; 0 when the rects touch or overlap.
     pub fn distance(&self, other: &Rect) -> f64 {
         let dx = (self.x - other.max_x()).max(other.x - self.max_x()).max(0.0);
@@ -34,6 +41,13 @@ impl Rect {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn intersection_is_the_overlap_or_none() {
+        let a = Rect::new(0.0, 0.0, 10.0, 10.0);
+        assert_eq!(a.intersection(&Rect::new(5.0, -5.0, 100.0, 10.0)), Some(Rect::new(5.0, 0.0, 5.0, 5.0)));
+        assert_eq!(a.intersection(&Rect::new(10.0, 0.0, 10.0, 10.0)), None);
+    }
 
     #[test]
     fn distance_is_zero_when_overlapping_and_edge_gap_otherwise() {

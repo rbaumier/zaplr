@@ -1,10 +1,5 @@
 import ApplicationServices
 
-enum NavigationDirection: UInt8 {
-    // Raw values are the Rust spatial navigation encoding.
-    case up = 0, down, left, right
-}
-
 enum FilterMode {
     case all
     case input
@@ -23,9 +18,8 @@ struct UIElement {
     let role: String
     /// AX global space: origin at the top-left of the primary screen, y down.
     let frame: CGRect
-    var searchAliases: [String] = []
+    let searchAliases: [String]
     let axElement: AXUIElement?
-    let isFromMainContent: Bool
     /// Settable value on a text-like role (radio buttons, checkboxes, tabs… also have settable values).
     let isEditable: Bool
     /// Shows readable text of its own on screen, so its box needs no title label.

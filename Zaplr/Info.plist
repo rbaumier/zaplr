@@ -32,7 +32,5 @@
 	<string>71LKNeyEnY9ZziNqle5CvEEGm8s1Dhf1v1GcAkyQkjU=</string>
 	<key>SUEnableAutomaticChecks</key>
 	<true/>
-	<key>SUScheduledCheckInterval</key>
-	<integer>86400</integer>
 </dict>
 </plist>

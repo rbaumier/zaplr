@@ -14,42 +14,54 @@ enum ElementFactory {
     /// Leaves that render their own text: native controls, and web inputs showing their value.
     private static let selfLabelledRoles: Set<String> = ["AXTextField", "AXTextArea", "AXSearchField", "AXComboBox", "AXPopUpButton", "AXCheckBox", "AXRadioButton"]
 
-    static func make(from axElement: AXUIElement, isFromMainContent: Bool = true, preloaded: [String: AnyObject] = [:]) -> UIElement? {
-        guard let role = AX.role(axElement) else { return nil }
-        let subrole = AX.string(axElement, kAXSubroleAttribute)
+    enum Rejection: Error {
+        /// Smaller than `minimumSide`: an sr-only node whose visible parent may stand in for it.
+        case tooSmall
+        case excluded
+    }
+
+    /// Every caller of `make` reads these in one IPC (`AX.attributes`).
+    static let batchedAttributes = [
+        kAXRoleAttribute, kAXSubroleAttribute, kAXChildrenAttribute, kAXPositionAttribute, kAXSizeAttribute, kAXHiddenAttribute,
+    ]
+
+    /// `attributes` holds the `batchedAttributes` of `axElement`; `isWebContent` means inside an AXWebArea.
+    static func make(from axElement: AXUIElement, attributes: [String: AnyObject], isWebContent: Bool) -> Result<UIElement, Rejection> {
+        guard let role = attributes[kAXRoleAttribute] as? String else { return .failure(.excluded) }
+        let subrole = attributes[kAXSubroleAttribute] as? String
 
         // SECURITY: never expose password fields.
-        if subrole == "AXSecureTextField" { return nil }
-        if let subrole, windowControlSubroles.contains(subrole) { return nil }
-        if role == "AXListMarker" { return nil }
-        if preloaded[kAXHiddenAttribute] as? Bool == true { return nil }
+        if subrole == "AXSecureTextField" { return .failure(.excluded) }
+        if let subrole, windowControlSubroles.contains(subrole) { return .failure(.excluded) }
+        if role == "AXListMarker" { return .failure(.excluded) }
+        if attributes[kAXHiddenAttribute] as? Bool == true { return .failure(.excluded) }
 
         let isInput = UIElement.textInputRoles.contains(role)
-        let children = preloaded[kAXChildrenAttribute] as? [AXUIElement] ?? AX.children(axElement)
+        let children = attributes[kAXChildrenAttribute] as? [AXUIElement] ?? []
         var (title, aliases) = isInput ? inputTitle(axElement) : contentTitle(axElement, children: children)
 
         if role == "AXStaticText", title.count == 1, let character = title.first, listMarkerCharacters.contains(character) {
-            return nil
+            return .failure(.excluded)
         }
 
         if title.isEmpty {
-            if rolesSkippedWithoutText.contains(role) || subrole.map(rolesSkippedWithoutText.contains) == true { return nil }
-            guard rolesKeptWithoutText.contains(role) else { return nil }
+            if rolesSkippedWithoutText.contains(role) || subrole.map(rolesSkippedWithoutText.contains) == true { return .failure(.excluded) }
+            guard rolesKeptWithoutText.contains(role) else { return .failure(.excluded) }
             // An input's placeholder is already its title fallback (`inputTitle`), so only the role is left.
             title = (isInput ? role : subrole ?? role).replacingOccurrences(of: "AX", with: "")
         }
 
-        let frame = AX.frame(axElement, preloaded: preloaded)
-        guard frame.width >= minimumSide, frame.height >= minimumSide else { return nil }
+        let frame = AX.frame(preloaded: attributes)
+        guard frame.width >= minimumSide, frame.height >= minimumSide else { return .failure(.tooSmall) }
 
-        return element(axElement, title: title, role: role, frame: frame, aliases: aliases, isFromMainContent: isFromMainContent, children: children)
+        return .success(element(axElement, title: title, role: role, frame: frame, aliases: aliases, isWebContent: isWebContent, children: children))
     }
 
     /// Builds a `UIElement` and reads the AX facts it carries, so rendering and filtering never call AX.
-    static func element(_ axElement: AXUIElement, title: String, role: String, frame: CGRect, aliases: [String] = [], isFromMainContent: Bool, children: [AXUIElement]) -> UIElement {
+    static func element(_ axElement: AXUIElement, title: String, role: String, frame: CGRect, aliases: [String] = [], isWebContent: Bool, children: [AXUIElement]) -> UIElement {
         let hasVisibleText = children.isEmpty
             // Web buttons/links without AX children are icon-only.
-            ? !isFromMainContent || selfLabelledRoles.contains(role)
+            ? !isWebContent || selfLabelledRoles.contains(role)
             : containsVisibleText(children, depth: 3)
         return UIElement(
             title: String(title.prefix(textLengthMax)),
@@ -57,7 +69,6 @@ enum ElementFactory {
             frame: frame,
             searchAliases: aliases.map { String($0.prefix(textLengthMax)) },
             axElement: axElement,
-            isFromMainContent: isFromMainContent,
             isEditable: !nonTextRoles.contains(role) && AX.isSettable(axElement, kAXValueAttribute),
             hasVisibleText: hasVisibleText
         )

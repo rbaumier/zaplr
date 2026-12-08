@@ -1,0 +1,4 @@
+# The marketing site is linted separately (it needs typescript >= 7 for type-aware rules).
+website/
+# Vendored agent skills.
+.agents/

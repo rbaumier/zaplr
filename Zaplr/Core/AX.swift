@@ -2,21 +2,31 @@ import ApplicationServices
 
 /// Thin, typed access to the Accessibility C API. Every AX read in the app goes through here.
 enum AX {
+    /// A hung target app would otherwise block each AX call for the ~6 s default. Call once at launch.
+    static func configureMessagingTimeout() {
+        AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 1.5)
+    }
+
     static func attribute(_ element: AXUIElement, _ name: String) -> AnyObject? {
         var value: AnyObject?
         return AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success ? value : nil
     }
 
-    /// Single IPC round-trip for several attributes; missing attributes are absent from the result.
+    /// Single IPC round-trip for several attributes; missing or failed attributes are absent from the result.
     static func attributes(_ element: AXUIElement, _ names: [String]) -> [String: AnyObject] {
         var values: CFArray?
         guard AXUIElementCopyMultipleAttributeValues(element, names as CFArray, AXCopyMultipleAttributeOptions(rawValue: 0), &values) == .success,
               let values = values as? [AnyObject] else { return [:] }
         var result: [String: AnyObject] = [:]
-        for (name, value) in zip(names, values) where CFGetTypeID(value) != CFNullGetTypeID() {
+        for (name, value) in zip(names, values) where !isMissing(value) {
             result[name] = value
         }
         return result
+    }
+
+    /// Without options, an unsupported or failed attribute comes back as CFNull or an `.axError` AXValue.
+    private static func isMissing(_ value: AnyObject) -> Bool {
+        CFGetTypeID(value) == CFNullGetTypeID() || axValue(value).map { AXValueGetType($0) == .axError } == true
     }
 
     static func string(_ element: AXUIElement, _ name: String) -> String? {
@@ -46,24 +56,20 @@ enum AX {
         self.element(element, kAXParentAttribute)
     }
 
-    /// Frame from (possibly preloaded) position and size attributes; zero components when absent.
-    static func frame(_ element: AXUIElement, preloaded: [String: AnyObject] = [:]) -> CGRect {
-        let position = preloaded[kAXPositionAttribute] ?? attribute(element, kAXPositionAttribute)
-        let size = preloaded[kAXSizeAttribute] ?? attribute(element, kAXSizeAttribute)
-        return CGRect(origin: value(position, .cgPoint) ?? .zero, size: value(size, .cgSize) ?? .zero)
+    /// Frame from position and size, read in one IPC; zero components when absent.
+    static func frame(_ element: AXUIElement) -> CGRect {
+        frame(preloaded: attributes(element, [kAXPositionAttribute, kAXSizeAttribute]))
+    }
+
+    /// Frame from attributes already fetched by `attributes`; zero components when absent.
+    static func frame(preloaded attributes: [String: AnyObject]) -> CGRect {
+        CGRect(origin: point(attributes[kAXPositionAttribute]) ?? .zero, size: size(attributes[kAXSizeAttribute]) ?? .zero)
     }
 
     /// AX global space (origin at the top-left of the primary screen, y down) ↔ AppKit global space
     /// (bottom-left of the primary screen, y up). Self-inverse; the primary screen is `NSScreen.screens[0]`.
     static func flipped(_ rect: CGRect, primaryScreenHeight: CGFloat) -> CGRect {
         CGRect(x: rect.minX, y: primaryScreenHeight - rect.maxY, width: rect.width, height: rect.height)
-    }
-
-    static func value<T>(_ object: AnyObject?, _ type: AXValueType) -> T? {
-        guard let object, CFGetTypeID(object) == AXValueGetTypeID() else { return nil }
-        let pointer = UnsafeMutablePointer<T>.allocate(capacity: 1)
-        defer { pointer.deallocate() }
-        return AXValueGetValue(object as! AXValue, type, pointer) ? pointer.pointee : nil
     }
 
     static func hasPressAction(_ element: AXUIElement) -> Bool {
@@ -74,5 +80,22 @@ enum AX {
     static func isSettable(_ element: AXUIElement, _ name: String) -> Bool {
         var settable: DarwinBoolean = false
         return AXUIElementIsAttributeSettable(element, name as CFString, &settable) == .success && settable.boolValue
+    }
+
+    private static func axValue(_ object: AnyObject?) -> AXValue? {
+        guard let object, CFGetTypeID(object) == AXValueGetTypeID() else { return nil }
+        return (object as! AXValue)
+    }
+
+    private static func point(_ object: AnyObject?) -> CGPoint? {
+        guard let value = axValue(object) else { return nil }
+        var point = CGPoint.zero
+        return AXValueGetValue(value, .cgPoint, &point) ? point : nil
+    }
+
+    private static func size(_ object: AnyObject?) -> CGSize? {
+        guard let value = axValue(object) else { return nil }
+        var size = CGSize.zero
+        return AXValueGetValue(value, .cgSize, &size) ? size : nil
     }
 }

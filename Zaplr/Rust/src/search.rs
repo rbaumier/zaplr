@@ -7,40 +7,48 @@ use unicode_normalization::UnicodeNormalization;
 
 /// Below this hybrid score a candidate is noise.
 const SCORE_MIN: i64 = 100;
-/// Contextual search: a child farther than this from the parent, vertically, belongs to another row.
+/// Contextual search: max vertical child-parent distance.
+/// Farther children sit on another row.
 const CHILD_Y_DISTANCE_MAX: f64 = 60.0;
 
-/// Ranks candidates (each with optional aliases) against `query`, best first.
+/// A searchable element: text, aliases and frame.
+pub struct Candidate<'a> {
+    pub text: &'a str,
+    pub aliases: Vec<&'a str>,
+    pub rect: Rect,
+}
+
+/// Ranks candidates (and their aliases) against `query`, best first.
 ///
-/// "parent child" (a space in the query) searches `child` (everything after the first
-/// space) among the elements near `parent_index`, the element the user selected before
-/// typing the space.
-pub fn search(query: &str, candidates: &[&str], aliases: &[Vec<&str>], rects: &[Rect], parent_index: usize) -> Vec<usize> {
+/// Contextual: "parent child" searches `child` near `parent_index`.
+/// `child` is everything after the first space.
+/// Empty without parent or child.
+pub fn search(query: &str, candidates: &[Candidate], parent_index: Option<usize>) -> Vec<usize> {
     let Some(child_query) = query.split_once(' ').map(|(_, child)| child.trim()) else {
-        return fuzzy_rank(query, candidates, aliases).into_iter().map(|(index, _)| index).collect();
+        return fuzzy_rank(query, candidates).into_iter().map(|(index, _)| index).collect();
     };
-    let Some(parent) = rects.get(parent_index).filter(|_| parent_index < candidates.len()) else {
+    let Some((parent_index, parent)) = parent_index.and_then(|index| Some((index, candidates.get(index)?.rect))) else {
         return Vec::new();
     };
+    if child_query.is_empty() {
+        return Vec::new();
+    }
 
-    let mut results: Vec<(usize, f64)> = fuzzy_rank(child_query, candidates, aliases)
+    let mut children: Vec<(usize, f64)> = fuzzy_rank(child_query, candidates)
         .into_iter()
         .filter_map(|(child_index, text_score)| {
-            let child = rects.get(child_index)?;
+            let child = &candidates[child_index].rect;
             if (child.y - parent.y).abs() > CHILD_Y_DISTANCE_MAX {
                 return None;
             }
-            // Index gap stands in for DOM distance; children before the parent are rarely the target.
-            let tree_distance = if child_index > parent_index {
-                child_index - parent_index
-            } else {
-                (parent_index - child_index) * 10
-            };
-            Some((child_index, 0.4 * text_score + 0.6 * proximity_score(child, parent, tree_distance)))
+            // Index gap approximates DOM distance. Children before the parent rarely match.
+            let index_gap = child_index.abs_diff(parent_index);
+            let tree_distance = if child_index > parent_index { index_gap } else { index_gap.saturating_mul(10) };
+            Some((child_index, 0.4 * text_score + 0.6 * proximity_score(child, &parent, tree_distance)))
         })
         .collect();
-    results.sort_by(|a, b| b.1.total_cmp(&a.1));
-    results.into_iter().map(|(index, _)| index).collect()
+    children.sort_by(|a, b| b.1.total_cmp(&a.1));
+    children.into_iter().map(|(index, _)| index).collect()
 }
 
 /// 0..1, favoring DOM proximity over pixel proximity.
@@ -52,24 +60,24 @@ fn proximity_score(child: &Rect, parent: &Rect, tree_distance: usize) -> f64 {
     0.4 * pixel_score + 0.5 * tree_score + 0.1 * container_score
 }
 
-/// Matching candidates with their score scaled to 0..1, sorted by raw score.
-fn fuzzy_rank(query: &str, candidates: &[&str], aliases: &[Vec<&str>]) -> Vec<(usize, f64)> {
+/// Matches with scores scaled to 0..1, sorted by raw score.
+fn fuzzy_rank(query: &str, candidates: &[Candidate]) -> Vec<(usize, f64)> {
     let matcher = SkimMatcherV2::default();
     let query = normalize(query);
     let score = |text: &str| hybrid_score(&matcher, &query, &normalize(text));
 
-    let mut results: Vec<(usize, i64)> = candidates
+    let mut ranked: Vec<(usize, i64)> = candidates
         .iter()
         .enumerate()
         .map(|(index, candidate)| {
-            let alias_score = aliases.get(index).into_iter().flatten().map(|alias| score(alias)).max().unwrap_or(0);
-            (index, score(candidate).max(alias_score))
+            let alias_score = candidate.aliases.iter().map(|alias| score(alias)).max().unwrap_or(0);
+            (index, score(candidate.text).max(alias_score))
         })
         .filter(|(_, score)| *score >= SCORE_MIN)
         .collect();
-    // Raw scores: the 0..1 scale caps at 1.0 and would lose the ranking.
-    results.sort_by_key(|&(_, score)| std::cmp::Reverse(score));
-    results.into_iter().map(|(index, score)| (index, (score as f64 / 1000.0).min(1.0))).collect()
+    // Sort raw scores: the capped 0..1 scale loses ranking.
+    ranked.sort_by_key(|&(_, score)| std::cmp::Reverse(score));
+    ranked.into_iter().map(|(index, score)| (index, (score as f64 / 1000.0).min(1.0))).collect()
 }
 
 /// Lowercase, strip diacritics, fold dash variants to '-': "Café –" -> "cafe -".
@@ -85,12 +93,10 @@ fn normalize(s: &str) -> String {
 }
 
 /// Ranks, never rejects: every candidate scores at least 1.
-/// `(skim × 10 + levenshtein) × length_penalty + word_bonus + concat_bonus × length_penalty`.
-/// The word bonus skips the penalty so long candidates with a whole-word hit still win; the
-/// concat bonus takes it so "rom" ≈ "from" in a long tweet loses to "Romain" (prefix).
-/// Both inputs must be normalized. Lengths count chars, like `damerau_levenshtein`.
+/// Both inputs must be normalized.
 fn hybrid_score(skim: &SkimMatcherV2, query: &str, candidate: &str) -> i64 {
     let skim_score = skim.fuzzy_match(candidate, query).unwrap_or(0);
+    // Char counts, like `damerau_levenshtein`.
     let (query_len, candidate_len) = (query.chars().count(), candidate.chars().count());
     let len_max = query_len.max(candidate_len) as f64;
 
@@ -103,18 +109,21 @@ fn hybrid_score(skim: &SkimMatcherV2, query: &str, candidate: &str) -> i64 {
 
     let length_penalty = 1.0 - query_len.abs_diff(candidate_len) as f64 / len_max;
 
-    let base_score = (skim_score * 10 + lev_score) as f64 * length_penalty;
+    let base_score = skim_score.saturating_mul(10).saturating_add(lev_score) as f64 * length_penalty;
+    // Penalized: "rom" in a long tweet loses to "Romain".
     let concat_score = concat_bonus(query, candidate) as f64 * length_penalty;
+    // Unpenalized: a whole-word hit in long text still wins.
+    // comply-ignore: rust-no-as-numeric-cast — float to int truncation has no From/TryFrom
     (base_score + word_bonus(query, candidate) as f64 + concat_score).max(1.0) as i64
 }
 
-/// Favors `query` as a whole word ("track" in "track the activity") over a mid-word hit ("uncracked"),
-/// which still beats no hit ("slop" in "Microslop").
+/// Whole word ("track the activity") beats mid-word ("uncracked").
+/// Mid-word ("Microslop") still beats no hit.
 fn word_bonus(query: &str, candidate: &str) -> i64 {
     if candidate == query {
         return 500;
     }
-    if candidate.split(|c: char| !c.is_alphanumeric()).any(|word| word == query) {
+    if words(candidate).any(|word| word == query) {
         return 300;
     }
     if candidate.starts_with(query) {
@@ -127,9 +136,10 @@ fn word_bonus(query: &str, candidate: &str) -> i64 {
     }
 }
 
-/// Typos of one word ("fgpa" -> "FPGA") and runs of 2-3 words typed as one ("z3fapi" -> "Z3 F API").
+/// Bonus for one-word typos ("fgpa" for "FPGA").
+/// Also for 2-3 words typed together ("z3fapi" for "Z3 F API").
 fn concat_bonus(query: &str, candidate: &str) -> i64 {
-    let words: Vec<&str> = candidate.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
+    let words: Vec<&str> = words(candidate).collect();
     let query_len = query.chars().count();
     let similarity = |distance: usize, len: usize| 1.0 - distance as f64 / len.max(query_len) as f64;
     let mut best = 0;
@@ -153,13 +163,21 @@ fn concat_bonus(query: &str, candidate: &str) -> i64 {
     best
 }
 
+/// Alphanumeric runs: "File -> Save" gives "File", "Save".
+fn words(text: &str) -> impl Iterator<Item = &str> {
+    text.split(|c: char| !c.is_alphanumeric()).filter(|word| !word.is_empty())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn rank(query: &str, candidates: &[&str]) -> Vec<usize> {
-        let rects = vec![Rect::new(0.0, 0.0, 10.0, 10.0); candidates.len()];
-        search(query, candidates, &[], &rects, 0)
+    fn placed<'a>(texts: &[&'a str], rects: &[Rect]) -> Vec<Candidate<'a>> {
+        texts.iter().zip(rects).map(|(&text, &rect)| Candidate { text, aliases: Vec::new(), rect }).collect()
+    }
+
+    fn rank(query: &str, texts: &[&str]) -> Vec<usize> {
+        search(query, &placed(texts, &vec![Rect::new(0.0, 0.0, 10.0, 10.0); texts.len()]), None)
     }
 
     fn rect(y: f64) -> Rect {
@@ -190,9 +208,9 @@ mod tests {
     #[test]
     fn typo_filters_out_short_noise() {
         let candidates = ["hide", "runit Linux: Guide to Unix Init Scheme", "Linux mode setting, from OCaml", "104 comments"];
-        let results = rank("linx", &candidates);
-        assert!(!results.contains(&0));
-        assert!(matches!(results[0], 1 | 2));
+        let ranked = rank("linx", &candidates);
+        assert!(!ranked.contains(&0));
+        assert!(matches!(ranked[0], 1 | 2));
     }
 
     #[test]
@@ -217,16 +235,16 @@ mod tests {
 
     #[test]
     fn exact_match_ranks_in_top_two() {
-        let results = rank("Download", &["File Download Manager", "Downloader Settings", "Download"]);
-        assert!(results.iter().position(|&i| i == 2).unwrap() <= 1);
+        let ranked = rank("Download", &["File Download Manager", "Downloader Settings", "Download"]);
+        assert!(ranked.iter().position(|&i| i == 2).unwrap() <= 1);
     }
 
     #[test]
     fn alias_matches_when_title_does_not() {
-        let candidates = ["Full name", "Company name", "Email"];
-        let aliases = vec![vec!["John Doe"], vec!["Acme Inc"], vec![]];
-        let rects = vec![rect(0.0); 3];
-        assert_eq!(search("john", &candidates, &aliases, &rects, 0)[0], 0);
+        let mut candidates = placed(&["Full name", "Company name", "Email"], &[rect(0.0); 3]);
+        candidates[0].aliases = vec!["John Doe"];
+        candidates[1].aliases = vec!["Acme Inc"];
+        assert_eq!(search("john", &candidates, None)[0], 0);
     }
 
     #[test]
@@ -236,18 +254,18 @@ mod tests {
 
     #[test]
     fn contextual_search_keeps_children_on_the_parent_row() {
-        // HN regression: "Helm comment" picked the comments link of another article.
-        let candidates = ["Other Article", "50 comments", "Helm 4.0", "2 comments"];
-        let rects = [rect(0.0), rect(200.0), rect(50.0), rect(85.0)];
-        assert_eq!(search("Helm comment", &candidates, &[], &rects, 2), vec![3]);
+        // HN regression: "Helm comment" picked another article's comments link.
+        let candidates = placed(&["Other Article", "50 comments", "Helm 4.0", "2 comments"], &[rect(0.0), rect(200.0), rect(50.0), rect(85.0)]);
+        assert_eq!(search("Helm comment", &candidates, Some(2)), vec![3]);
     }
 
     #[test]
     fn contextual_search_prefers_vertical_proximity() {
-        // HN regression: a horizontally closer link 150px below won over the one 23px below.
-        let candidates = ["Helm 4.0", "94 comments", "573 comments"];
+        // HN regression: a link 150px below beat one 23px below.
+        // The 150px link was horizontally closer.
         let rects = [rect(0.0), Rect::new(280.0, 23.0, 80.0, 14.0), Rect::new(270.0, 150.0, 87.0, 14.0)];
-        assert_eq!(search("Helm comment", &candidates, &[], &rects, 0), vec![1]);
+        let candidates = placed(&["Helm 4.0", "94 comments", "573 comments"], &rects);
+        assert_eq!(search("Helm comment", &candidates, Some(0)), vec![1]);
     }
 
     #[test]
@@ -257,16 +275,22 @@ mod tests {
 
     #[test]
     fn contextual_query_is_everything_after_the_first_space() {
-        let candidates = ["Helm 4.0", "Open", "Open file", "Save"];
-        let rects = [rect(0.0), rect(10.0), rect(20.0), rect(30.0)];
-        assert_eq!(search("Helm open file", &candidates, &[], &rects, 0), vec![2]);
-        assert_eq!(search("Helm  save", &candidates, &[], &rects, 0), vec![3]);
+        let candidates = placed(&["Helm 4.0", "Open", "Open file", "Save"], &[rect(0.0), rect(10.0), rect(20.0), rect(30.0)]);
+        assert_eq!(search("Helm open file", &candidates, Some(0)), vec![2]);
+        assert_eq!(search("Helm  save", &candidates, Some(0)), vec![3]);
     }
 
     #[test]
-    fn contextual_search_with_invalid_parent_is_empty() {
-        let rects = [rect(0.0), rect(30.0)];
-        assert!(search("foo bar", &["foo", "bar"], &[], &rects, 5).is_empty());
-        assert!(search("parent child", &[], &[], &[], 0).is_empty());
+    fn contextual_search_without_parent_or_child_is_empty() {
+        let candidates = placed(&["foo", "File -> Save"], &[rect(0.0), rect(30.0)]);
+        assert!(search("foo save", &candidates, Some(5)).is_empty());
+        assert!(search("foo save", &candidates, None).is_empty());
+        assert!(search("parent child", &[], Some(0)).is_empty());
+        assert!(search("foo ", &candidates, Some(0)).is_empty());
+    }
+
+    #[test]
+    fn words_skip_empty_fragments() {
+        assert!(words("File -> Save").eq(["File", "Save"]));
     }
 }

@@ -12,7 +12,6 @@ Obtain 2-3 authentic testimonials from real users before launch
 - From personal/professional network
 
 ### Offer
-- Lifetime license (free) in exchange for honest feedback
 - Early access to all features
 - Direct communication channel for feedback
 
@@ -21,7 +20,7 @@ Obtain 2-3 authentic testimonials from real users before launch
 ### Phase 1: Recruitment (Week 1)
 1. Identify 20 target individuals from network
 2. Send personalized invitations
-3. Set up private beta distribution (Polar.sh beta group)
+3. Set up private beta distribution
 
 ### Phase 2: Beta Testing (Weeks 2-3)
 1. Onboard testers with welcome email + quick start guide
@@ -66,7 +65,7 @@ I'm launching Zaplr, a keyboard navigation tool for macOS that lets you control 
 
 Given your work with [specific context], I thought you'd find it valuable.
 
-Would you be interested in early access (lifetime free license) in exchange for honest feedback?
+Would you be interested in early access in exchange for honest feedback?
 
 [Demo GIF/Screenshot]
 

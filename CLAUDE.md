@@ -19,10 +19,10 @@ HotkeyManager (Carbon hotkeys) → AppDelegate
 ```
 
 ### Swift (Zaplr/)
-- `Core/` — `AX` (all AX reads), `UIElement`, extraction (`ElementExtractor`, `ElementFactory`, `WebAreaExtractor`, `GoogleSearchFilter`), `HotkeyManager`, `Logger`
+- `Core/` — `AX` (all AX reads), `UIElement`, extraction (`ElementExtractor`, `ElementFactory`, `WebAreaExtractor`, `GoogleSearchFilter`, `Browsers`), `HotkeyManager`, `Logger`
 - `Services/` — `ClickHandler`
 - `Rendering/` — `HighlightOverlay`, `HighlightLabels` (which label each box gets)
-- `UI/` — `OverlayController`, `SearchView`, preferences, menu bar
+- `UI/` — `OverlayController`, `OverlayContentView` (panel UI), preferences, menu bar
 
 ### Rust (Zaplr/Rust/)
 Bridge via `swift-bridge` → `libzaplr.dylib`; generated Swift in `Zaplr/Generated/`; the only Swift callers go through `enum Rust` in `RustBridge.swift`.

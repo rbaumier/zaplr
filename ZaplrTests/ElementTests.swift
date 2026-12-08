@@ -3,48 +3,48 @@ import XCTest
 
 final class ElementTests: XCTestCase {
     func testInputModeShowsOnlyEditableElements() {
-        let field = element("Name", role: "AXTextField", 0, 0, 50, 20, isEditable: true)
-        let button = element("OK", 0, 0, 50, 20, isEditable: false)
+        let field = element("Name", role: "AXTextField", x: 0, y: 0, width: 50, height: 20, isEditable: true)
+        let button = element("OK", x: 0, y: 0, width: 50, height: 20, isEditable: false)
         XCTAssertTrue(button.isVisible(in: .all))
         XCTAssertFalse(button.isVisible(in: .input))
         XCTAssertTrue(field.isVisible(in: .input))
     }
 
     func testIdentityWithoutAXNodeIsTitleAndFrame() {
-        XCTAssertTrue(element("A", 0, 0, 10, 10).isSame(as: element("A", 0, 0, 10, 10)))
-        XCTAssertFalse(element("A", 0, 0, 10, 10).isSame(as: element("B", 0, 0, 10, 10)))
-        XCTAssertFalse(element("A", 0, 0, 10, 10).isSame(as: element("A", 1, 0, 10, 10)))
+        XCTAssertTrue(element("A", x: 0, y: 0, width: 10, height: 10).isSame(as: element("A", x: 0, y: 0, width: 10, height: 10)))
+        XCTAssertFalse(element("A", x: 0, y: 0, width: 10, height: 10).isSame(as: element("B", x: 0, y: 0, width: 10, height: 10)))
+        XCTAssertFalse(element("A", x: 0, y: 0, width: 10, height: 10).isSame(as: element("A", x: 1, y: 0, width: 10, height: 10)))
     }
 
     func testOverlapKeepsTheInteractiveElement() {
-        let container = element("Card", role: "AXGroup", 0, 0, 100, 40)
-        let button = element("Buy", 0, 0, 90, 40)
+        let container = element("Card", role: "AXGroup", x: 0, y: 0, width: 100, height: 40)
+        let button = element("Buy", x: 0, y: 0, width: 90, height: 40)
         XCTAssertEqual(WebAreaExtractor.removingOverlaps([container, button]).map(\.title), ["Buy"])
     }
 
     func testOverlapBetweenPeersKeepsTheLarger() {
-        let small = element("Small", 0, 0, 90, 40)
-        let large = element("Large", 0, 0, 100, 40)
+        let small = element("Small", x: 0, y: 0, width: 90, height: 40)
+        let large = element("Large", x: 0, y: 0, width: 100, height: 40)
         XCTAssertEqual(WebAreaExtractor.removingOverlaps([small, large]).map(\.title), ["Large"])
     }
 
     func testSmallElementInsideLargeOneIsKept() {
-        let banner = element("Banner", role: "AXGroup", 0, 0, 1000, 100)
-        let link = element("Home", role: "AXLink", 10, 10, 60, 20)
+        let banner = element("Banner", role: "AXGroup", x: 0, y: 0, width: 1000, height: 100)
+        let link = element("Home", role: "AXLink", x: 10, y: 10, width: 60, height: 20)
         XCTAssertEqual(WebAreaExtractor.removingOverlaps([banner, link]).count, 2)
     }
 
     func testLightOverlapKeepsBoth() {
-        let a = element("A", 0, 0, 100, 40)
-        let b = element("B", 70, 0, 100, 40)
+        let a = element("A", x: 0, y: 0, width: 100, height: 40)
+        let b = element("B", x: 70, y: 0, width: 100, height: 40)
         XCTAssertEqual(WebAreaExtractor.removingOverlaps([a, b]).count, 2)
     }
 
     func testRemovedElementNoLongerRemovesOthers() {
-        let card = element("Card", role: "AXGroup", 0, 0, 100, 40)
-        let button = element("Buy", 0, 0, 85, 40)
+        let card = element("Card", role: "AXGroup", x: 0, y: 0, width: 100, height: 40)
+        let button = element("Buy", x: 0, y: 0, width: 85, height: 40)
         // Covered by the card, but only 79% by the button that stays.
-        let badge = element("Badge", role: "AXGroup", 30, 0, 70, 40)
+        let badge = element("Badge", role: "AXGroup", x: 30, y: 0, width: 70, height: 40)
         XCTAssertEqual(WebAreaExtractor.removingOverlaps([card, button, badge]).map(\.title), ["Buy", "Badge"])
     }
 
@@ -60,27 +60,27 @@ final class ElementTests: XCTestCase {
     }
 
     func testSearchThroughRust() {
-        let elements = [element("Hacker News", role: "AXLink", 0, 0, 100, 20), element("Submit", 0, 30, 60, 20), element("Search", role: "AXTextField", 0, 60, 200, 20, aliases: ["query"])]
+        let elements = [element("Hacker News", role: "AXLink", x: 0, y: 0, width: 100, height: 20), element("Submit", x: 0, y: 30, width: 60, height: 20), element("Search", role: "AXTextField", x: 0, y: 60, width: 200, height: 20, aliases: ["query"])]
         XCTAssertEqual(Rust.search("", in: elements, focusedIndex: nil), [0, 1, 2])
         XCTAssertEqual(Rust.search("submit", in: elements, focusedIndex: nil), [1])
         XCTAssertEqual(Rust.search("query", in: elements, focusedIndex: nil), [2], "aliases are searchable")
     }
 
     func testAliasContainingSeparatorStaysWhole() {
-        let elements = [element("Link", role: "AXLink", 0, 0, 100, 20, aliases: ["Home|Acme", "Docs"]), element("Pricing", role: "AXLink", 0, 30, 100, 20, aliases: ["Plans"])]
+        let elements = [element("Link", role: "AXLink", x: 0, y: 0, width: 100, height: 20, aliases: ["Home|Acme", "Docs"]), element("Pricing", role: "AXLink", x: 0, y: 30, width: 100, height: 20, aliases: ["Plans"])]
         XCTAssertEqual(Rust.search("home|acme", in: elements, focusedIndex: nil), [0])
         XCTAssertEqual(Rust.search("plans", in: elements, focusedIndex: nil), [1], "aliases stay with their element")
     }
 
     func testContextualSearchThroughRust() {
-        let elements = [element("Helm 4.0", role: "AXLink", 0, 0, 100, 20), element("94 comments", role: "AXLink", 280, 23, 80, 14), element("Other", role: "AXLink", 0, 300, 100, 20), element("573 comments", role: "AXLink", 270, 300, 87, 14)]
+        let elements = [element("Helm 4.0", role: "AXLink", x: 0, y: 0, width: 100, height: 20), element("94 comments", role: "AXLink", x: 280, y: 23, width: 80, height: 14), element("Other", role: "AXLink", x: 0, y: 300, width: 100, height: 20), element("573 comments", role: "AXLink", x: 270, y: 300, width: 87, height: 14)]
         XCTAssertEqual(Rust.search("helm comment", in: elements, focusedIndex: 0), [1])
         XCTAssertEqual(Rust.search("other comment", in: elements, focusedIndex: 2), [3])
         XCTAssertEqual(Rust.search("helm comment", in: elements, focusedIndex: nil), [], "no context, no contextual results")
     }
 
     func testSpatialNavigationThroughRust() {
-        let elements = [element("Top", 0, 0, 50, 20), element("Bottom", 0, 100, 50, 20)]
+        let elements = [element("Top", x: 0, y: 0, width: 50, height: 20), element("Bottom", x: 0, y: 100, width: 50, height: 20)]
         XCTAssertEqual(Rust.neighbor(of: 0, in: elements, direction: .down), 1)
         XCTAssertNil(Rust.neighbor(of: 0, in: elements, direction: .up))
         XCTAssertEqual(Rust.neighbor(of: nil, in: elements, direction: .up), 1, "without a selection, starts from a corner")

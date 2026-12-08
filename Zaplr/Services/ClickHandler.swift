@@ -1,39 +1,44 @@
 import AppKit
 import ApplicationServices
 
-/// Clicks or focuses a target element in another app.
+/// Clicks or focuses a target element in another app. The target app must already be active.
 enum ClickHandler {
     private static let edgePadding: CGFloat = 5
     /// AXPress is only reliable on menu items (e.g. web menus in Electron apps); other web elements report success without clicking.
     private static let reliablePressRoles: Set<String> = ["AXMenuItem"]
 
-    static func click(_ element: UIElement, type: ClickType, targetApp: NSRunningApplication?, allElements: [UIElement]) {
-        targetApp?.activate()
+    /// Returns false when no click could be posted (the mouse event cannot be created without the Accessibility permission).
+    static func click(_ element: UIElement, type: ClickType, bundleIdentifier: String?, allElements: [UIElement]) -> Bool {
         // AXPress on text fields does not reliably focus them.
         if type == .normal, element.isTextInput {
             focus(element)
-            return
+            return true
         }
-        let isBrowser = Browsers.contains(targetApp?.bundleIdentifier)
+        let isBrowser = Browsers.contains(bundleIdentifier)
         if type == .normal, !isBrowser, reliablePressRoles.contains(element.role), let axElement = element.axElement,
            AXUIElementPerformAction(axElement, kAXPressAction as CFString) == .success {
-            return
+            return true
         }
 
-        let point: CGPoint
-        if isBrowser, element.role == "AXLink", element.frame.height > 25 {
-            // Wrapped links report a bounding box whose center may be plain text; the top-right corner is on the link's first line.
-            let inset = max(edgePadding, element.frame.height * 0.25)
-            point = CGPoint(x: element.frame.maxX - inset, y: element.frame.minY + inset)
-        } else {
-            point = safeClickPoint(for: element, among: allElements)
-        }
-
+        let point = clickPoint(for: element, among: allElements, isBrowser: isBrowser)
+        let clickCount = bundleIdentifier == Finder.bundleIdentifier && !isFinderSidebarItem(element) ? 2 : 1
         switch type {
-        case .normal: postClick(at: point, button: .left, count: targetApp?.bundleIdentifier == Browsers.finder && !isFinderSidebarItem(element) ? 2 : 1)
-        case .cmdClick: postClick(at: point, button: .left, flags: .maskCommand)
-        case .rightClick: postClick(at: point, button: .right)
+        case .normal: return postClick(at: point, button: .left, count: clickCount)
+        case .cmdClick: return postClick(at: point, button: .left, flags: .maskCommand)
+        case .rightClick: return postClick(at: point, button: .right)
         }
+    }
+
+    /// `safeClickPoint`, except for wrapped browser links: their bounding box's center may be plain text, so the
+    /// top-right corner (on the link's first line) wins unless another element covers it.
+    static func clickPoint(for target: UIElement, among elements: [UIElement], isBrowser: Bool) -> CGPoint {
+        let frame = target.frame
+        if isBrowser, target.role == "AXLink", frame.height > 25 {
+            let inset = max(edgePadding, frame.height * 0.25)
+            let corner = CGPoint(x: frame.maxX - inset, y: frame.minY + inset)
+            if !elements.contains(where: { !$0.isSame(as: target) && $0.frame.contains(corner) }) { return corner }
+        }
+        return safeClickPoint(for: target, among: elements)
     }
 
     /// Finder opens items on double-click (list, icon, column views). Its sidebar is an outline without
@@ -50,8 +55,7 @@ enum ClickHandler {
     }
 
     /// Gives keyboard focus to the element, or to its nearest focusable ancestor.
-    static func focus(_ element: UIElement, targetApp: NSRunningApplication? = nil) {
-        targetApp?.activate()
+    static func focus(_ element: UIElement) {
         guard let axElement = element.axElement else { return }
         if !setFocus(axElement), let ancestor = ancestorWithSettableFocus(of: axElement) {
             _ = setFocus(ancestor)
@@ -74,7 +78,7 @@ enum ClickHandler {
     }
 
     /// Center, unless another element covers it: then the first edge point not covered by any overlapping element.
-    static func safeClickPoint(for target: UIElement, among elements: [UIElement]) -> CGPoint {
+    private static func safeClickPoint(for target: UIElement, among elements: [UIElement]) -> CGPoint {
         let frame = target.frame
         let center = CGPoint(x: frame.midX, y: frame.midY)
         let overlaps = elements.filter { !$0.isSame(as: target) && frame.intersects($0.frame) }
@@ -92,11 +96,11 @@ enum ClickHandler {
         return candidates.first { point in frame.contains(point) && !overlaps.contains { $0.frame.contains(point) } } ?? center
     }
 
-    private static func postClick(at point: CGPoint, button: CGMouseButton, flags: CGEventFlags = [], count: Int = 1) {
+    private static func postClick(at point: CGPoint, button: CGMouseButton, flags: CGEventFlags = [], count: Int = 1) -> Bool {
         let (down, up): (CGEventType, CGEventType) = button == .right ? (.rightMouseDown, .rightMouseUp) : (.leftMouseDown, .leftMouseUp)
         guard let event = CGEvent(mouseEventSource: nil, mouseType: down, mouseCursorPosition: point, mouseButton: button) else {
             debugLog("Failed to create mouse event; check Accessibility permission")
-            return
+            return false
         }
         event.flags = flags
         for clickState in 1...count {
@@ -106,5 +110,6 @@ enum ClickHandler {
             event.type = up
             event.post(tap: .cgSessionEventTap)
         }
+        return true
     }
 }

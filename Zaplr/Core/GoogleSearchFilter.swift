@@ -28,10 +28,10 @@ enum GoogleSearchFilter {
               let heading = AX.children(axElement).first(where: { AX.role($0) == "AXHeading" }) else { return nil }
         return ElementFactory.element(
             heading,
-            title: AX.string(heading, kAXTitleAttribute) ?? "",
+            title: AX.text(heading, kAXTitleAttribute) ?? link.title,
             role: "AXHeading",
             frame: AX.frame(heading),
-            isFromMainContent: link.isFromMainContent,
+            isWebContent: true,
             children: AX.children(heading)
         )
     }

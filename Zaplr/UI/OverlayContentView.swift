@@ -2,12 +2,15 @@ import AppKit
 import SwiftUI
 
 struct OverlayContentView: View {
-    @Bindable var controller: OverlayController
+    /// Fits both the search row (298 pt wide) and `ErrorView`, so centering the panel centers its content.
+    static let panelSize = CGSize(width: 400, height: 500)
+
+    let controller: OverlayController
     @FocusState private var isSearchFocused: Bool
 
     var body: some View {
         if let error = controller.error {
-            ErrorView(error: error) { controller.show(targetApp: nil) }
+            ErrorView(error: error, onRetry: controller.rescan)
         } else {
             VStack(spacing: 0) {
                 HStack(spacing: 0) {
@@ -29,7 +32,7 @@ struct OverlayContentView: View {
                             .accessibilityLabel("Filter: Inputs")
                             .padding(.leading, 8)
                     }
-                    SearchField(text: $controller.searchQuery, onChange: controller.updateResults)
+                    SearchField(text: Binding(get: { controller.searchQuery }, set: controller.search))
                         .padding(.horizontal, 7)
                         .frame(width: controller.filterMode == .all ? 258 : 200)
                         .focused($isSearchFocused)
@@ -75,7 +78,7 @@ private struct ErrorView: View {
                     .buttonStyle(.bordered)
             }
         }
-        .frame(width: 400, height: 300)
+        .frame(width: OverlayContentView.panelSize.width, height: 300)
         .background(HUDBackground())
         .clipShape(.rect(cornerRadius: 16))
         .shadow(radius: 20)
@@ -98,7 +101,6 @@ private struct HUDBackground: NSViewRepresentable {
 /// bare arrows must not move the caret.
 private struct SearchField: NSViewRepresentable {
     @Binding var text: String
-    let onChange: () -> Void
 
     func makeNSView(context: Context) -> NSTextField {
         let field = NSTextField()
@@ -126,7 +128,6 @@ private struct SearchField: NSViewRepresentable {
         func controlTextDidChange(_ notification: Notification) {
             guard let field = notification.object as? NSTextField else { return }
             parent.text = field.stringValue
-            parent.onChange()
         }
 
         func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {

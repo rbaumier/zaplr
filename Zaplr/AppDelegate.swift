@@ -14,6 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var preferencesWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        AX.configureMessagingTimeout()
         UserDefaults.standard.register(defaults: [MenuBarManager.visibilityDefaultsKey: true])
         menuBar.setVisible(UserDefaults.standard.bool(forKey: MenuBarManager.visibilityDefaultsKey))
         hotkeys.registerAll()

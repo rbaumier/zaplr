@@ -1,53 +1,6 @@
 import ApplicationServices
 import Foundation
 
-enum Browsers {
-    static let finder = "com.apple.finder"
-
-    static let bundleIdentifiers: Set<String> = [
-        "com.apple.Safari",
-        "com.google.Chrome",
-        "com.microsoft.edgemac",
-        "org.mozilla.firefox",
-        "com.brave.Browser",
-        "com.vivaldi.Vivaldi",
-        "company.thebrowser.Browser", // Arc
-        "company.thebrowser.dia",
-        "app.zen-browser.zen",
-        "net.imput.helium",
-        "com.operasoftware.Opera",
-        "org.chromium.Chromium",
-    ]
-
-    static func contains(_ bundleIdentifier: String?) -> Bool {
-        bundleIdentifier.map(bundleIdentifiers.contains) ?? false
-    }
-
-    /// The window's AXDocument (Safari, Chrome), else its address bar: an http(s) text field outside the page.
-    static func currentURL(in window: AXUIElement) -> String? {
-        if let document = AX.text(window, kAXDocumentAttribute) { return document }
-        var visited = 0
-        return addressBarURL(in: window, visited: &visited)
-    }
-
-    private static func addressBarURL(in element: AXUIElement, visited: inout Int) -> String? {
-        let nodeBudget = 300
-        for child in AX.children(element) {
-            guard visited < nodeBudget else { return nil }
-            visited += 1
-            let role = AX.role(child)
-            // The page itself can be huge and never holds the address bar.
-            if role == "AXWebArea" { continue }
-            if role == "AXTextField", let value = AX.string(child, kAXValueAttribute),
-               value.hasPrefix("http://") || value.hasPrefix("https://") {
-                return value
-            }
-            if let url = addressBarURL(in: child, visited: &visited) { return url }
-        }
-        return nil
-    }
-}
-
 /// Web content: AX search predicates find standard controls, a bounded scan finds custom clickable divs.
 enum WebAreaExtractor {
     private static let searchKeys = [
@@ -64,18 +17,18 @@ enum WebAreaExtractor {
         // The predicate query on a large page can legitimately outlast the app-wide AX timeout.
         AXUIElementSetMessagingTimeout(webArea, 5)
         // WebKit accepts all keys in one query; Chromium needs one query per key.
-        var elements = elements(in: webArea, searchKey: searchKeys as CFArray)
+        var elements = elements(in: webArea, searchKey: searchKeys as CFArray, deadline: deadline)
         if elements.isEmpty {
             for key in searchKeys where !ElementExtractor.isOutOfTime(deadline) {
-                elements += self.elements(in: webArea, searchKey: key as CFString)
+                elements += self.elements(in: webArea, searchKey: key as CFString, deadline: deadline)
             }
         }
         var visited = 0
-        elements += pressableNodes(in: webArea, depth: 0, visited: &visited, deadline: deadline).compactMap(makeWithParentFallback)
+        elements += targets(pressableNodes(in: webArea, depth: 0, visited: &visited, deadline: deadline), deadline: deadline)
         return removingOverlaps(elements)
     }
 
-    private static func elements(in webArea: AXUIElement, searchKey: CFTypeRef) -> [UIElement] {
+    private static func elements(in webArea: AXUIElement, searchKey: CFTypeRef, deadline: Date) -> [UIElement] {
         let query: [String: Any] = [
             "AXSearchKey": searchKey,
             "AXDirection": "AXDirectionNext",
@@ -86,13 +39,35 @@ enum WebAreaExtractor {
         var value: AnyObject?
         guard AXUIElementCopyParameterizedAttributeValue(webArea, "AXUIElementsForSearchPredicate" as CFString, query as CFTypeRef, &value) == .success,
               let nodes = value as? [AXUIElement] else { return [] }
-        // Some browsers return plain text nodes; they are never targets.
-        return nodes.filter { AX.role($0) != "AXStaticText" }.compactMap(makeWithParentFallback)
+        return targets(nodes, deadline: deadline)
     }
 
-    /// sr-only inputs (e.g. `<input type="file">` in a visible `<label>`) are too small: use the parent instead.
+    /// Each node costs several AX calls and a page can return thousands: stop at the deadline.
+    private static func targets(_ nodes: [AXUIElement], deadline: Date) -> [UIElement] {
+        var targets: [UIElement] = []
+        for node in nodes {
+            guard !ElementExtractor.isOutOfTime(deadline) else { break }
+            if let target = makeWithParentFallback(node) { targets.append(target) }
+        }
+        return targets
+    }
+
+    /// sr-only inputs (e.g. `<input type="file">` in a visible `<label>`) are too small: their parent stands in.
+    /// Only for size: an excluded node (password field, hidden…) must not resurface as its parent.
     private static func makeWithParentFallback(_ node: AXUIElement) -> UIElement? {
-        ElementFactory.make(from: node) ?? AX.parent(node).flatMap { ElementFactory.make(from: $0) }
+        let attributes = AX.attributes(node, ElementFactory.batchedAttributes)
+        // Some browsers return plain text nodes; they are never targets.
+        guard attributes[kAXRoleAttribute] as? String != "AXStaticText" else { return nil }
+        switch ElementFactory.make(from: node, attributes: attributes, isWebContent: true) {
+        case .success(let element):
+            return element
+        case .failure(.excluded):
+            return nil
+        case .failure(.tooSmall):
+            return AX.parent(node).flatMap { parent in
+                try? ElementFactory.make(from: parent, attributes: AX.attributes(parent, ElementFactory.batchedAttributes), isWebContent: true).get()
+            }
+        }
     }
 
     /// Clickable nodes the predicates miss: AXPress on a non-standard role, or a button-like DOM class.

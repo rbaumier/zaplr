@@ -5,14 +5,13 @@ import SwiftUI
 /// The search panel: owns the overlay lifecycle, the extracted elements, the search results and the selection.
 @MainActor @Observable
 final class OverlayController {
-    var searchQuery = ""
-    private(set) var results: [UIElement] = []
-    private(set) var selectedIndex = 0
+    private(set) var searchQuery = ""
     private(set) var filterMode = FilterMode.all
     private(set) var error: AccessibilityError?
     private(set) var isVisible = false
-    /// Shortcuts are left to the preferences window while it is open.
 
+    @ObservationIgnored private var results: [UIElement] = []
+    @ObservationIgnored private var selectedIndex = 0
     @ObservationIgnored private let highlights = HighlightOverlay()
     @ObservationIgnored private var targetApp: NSRunningApplication?
     /// The extraction in flight; a result from any other scan is stale and dropped.
@@ -27,8 +26,6 @@ final class OverlayController {
     private static let matchesMax = 50
 
     init() {
-        // A hung target app would otherwise block each AX call for the ~6 s default.
-        AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 1.5)
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             let keyCode = event.keyCode, modifiers = event.modifierFlags
             let isConsumed = MainActor.assumeIsolated { self?.handleKeyDown(keyCode, modifiers) ?? false }
@@ -48,8 +45,7 @@ final class OverlayController {
     func show(targetApp app: NSRunningApplication?, filterMode mode: FilterMode = .all) {
         filterMode = mode
         if isVisible {
-            searchQuery = ""
-            results = []
+            clearResults()
             rescan()
             return
         }
@@ -57,8 +53,7 @@ final class OverlayController {
         targetApp = app?.bundleIdentifier == Bundle.main.bundleIdentifier ? targetApp : app
         isVisible = true
         extracted = []
-        searchQuery = ""
-        results = []
+        clearResults()
         panel.setFrame(panelFrame(), display: true)
         // Accessory apps need the forceful activation to take keyboard focus from the target app.
         NSApp.activate(ignoringOtherApps: true)
@@ -72,13 +67,10 @@ final class OverlayController {
         scan?.cancel()
         scan = nil
         panel.orderOut(nil)
-        highlights.hide()
+        clearResults()
         targetApp?.activate()
         extracted = []
         elements = []
-        results = []
-        contextElement = nil
-        searchQuery = ""
         filterMode = .all
         error = nil
     }
@@ -86,15 +78,18 @@ final class OverlayController {
     /// Escape: leave keyboard focus on the selected element.
     func hideAndFocusSelected() {
         let selected = results.indices.contains(selectedIndex) ? results[selectedIndex] : nil
-        let app = targetApp
         hide()
-        if let selected { ClickHandler.focus(selected, targetApp: app) }
+        if let selected { ClickHandler.focus(selected) }
     }
 
     func rescan() {
         guard isVisible else { return }
         scan?.cancel()
-        let app = targetApp
+        guard let app = targetApp else {
+            scan = nil
+            error = .noFocusedApp
+            return
+        }
         let current = Task.detached(priority: .userInitiated) { ElementExtractor.extract(from: app) }
         scan = current
         Task {
@@ -108,6 +103,7 @@ final class OverlayController {
                 refreshResults()
             case .failure(let failure):
                 error = failure
+                clearResults()
             }
         }
     }
@@ -121,17 +117,32 @@ final class OverlayController {
 
     // MARK: - Search and selection
 
+    func search(_ query: String) {
+        searchQuery = query
+        updateResults()
+    }
+
+    /// Drops the query, the results and their boxes from a previous scan.
+    private func clearResults() {
+        searchQuery = ""
+        results = []
+        selectedIndex = 0
+        contextElement = nil
+        highlights.hide()
+    }
+
     private func refreshResults() {
         elements = extracted.filter { $0.isVisible(in: filterMode) }
         updateResults()
     }
 
-    func updateResults() {
+    private func updateResults() {
         guard isVisible else { return }
         let isContextual = searchQuery.contains(" ")
         let contextIndex = isContextual ? contextElement.flatMap { context in elements.firstIndex { $0.isSame(as: context) } } : nil
+        let matches = Rust.search(searchQuery, in: elements, focusedIndex: contextIndex).map { elements[$0] }
         // An empty query shows every element; only matches are capped.
-        results = searchQuery.isEmpty ? elements : Array(Rust.search(searchQuery, in: elements, focusedIndex: contextIndex ?? 0).prefix(Self.matchesMax))
+        results = searchQuery.isEmpty ? matches : Array(matches.prefix(Self.matchesMax))
         highlights.show(results, on: panel.screen)
         select(0)
         if !isContextual { rememberContext() }
@@ -151,16 +162,18 @@ final class OverlayController {
     }
 
     private func moveSelection(_ direction: NavigationDirection) {
-        guard let next = Rust.neighbor(of: selectedIndex, in: results.map(\.frame), direction: direction) else { return }
+        guard let next = Rust.neighbor(of: selectedIndex, in: results, direction: direction) else { return }
         select(next)
         rememberContext()
     }
 
-    func activate(_ element: UIElement, _ type: ClickType = .normal) {
-        let app = targetApp, allElements = extracted
+    private func click(_ element: UIElement, type: ClickType = .normal) {
+        let bundleIdentifier = targetApp?.bundleIdentifier, allElements = extracted
         // The panel must be gone first, or a click under it lands in Zaplr.
         hide()
-        ClickHandler.click(element, type: type, targetApp: app, allElements: allElements)
+        if !ClickHandler.click(element, type: type, bundleIdentifier: bundleIdentifier, allElements: allElements) {
+            NSSound.beep()
+        }
     }
 
     // MARK: - Keyboard
@@ -168,7 +181,8 @@ final class OverlayController {
     private enum Key {
         static let `return`: UInt16 = 36, delete: UInt16 = 51, escape: UInt16 = 53
         static let arrows: [UInt16: NavigationDirection] = [123: .left, 124: .right, 125: .down, 126: .up]
-        static let digits: [UInt16: Int] = [18: 1, 19: 2, 20: 3, 21: 4, 23: 5, 22: 6, 26: 7, 28: 8, 25: 9]
+        /// ⌘1–⌘5: one per labelled shortcut (`HighlightLabels.shortcutCount`).
+        static let digits: [UInt16: Int] = [18: 1, 19: 2, 20: 3, 21: 4, 23: 5]
     }
 
     /// Returns whether the key was consumed.
@@ -182,30 +196,27 @@ final class OverlayController {
         guard panel.isKeyWindow else { return false }
         let modifiers = flags.intersection([.command, .option, .shift, .control])
 
-        switch keyCode {
-        case Key.return:
+        if keyCode == Key.return {
             if results.indices.contains(selectedIndex) {
                 let type: ClickType = modifiers.contains(.command) ? .cmdClick : modifiers.contains(.option) ? .rightClick : .normal
-                activate(results[selectedIndex], type)
+                click(results[selectedIndex], type: type)
             }
             return true
-        case Key.delete where modifiers.isEmpty && searchQuery.isEmpty:
+        }
+        if keyCode == Key.delete, modifiers.isEmpty, searchQuery.isEmpty {
             if filterMode == .input { setFilterMode(.all) }
             return true
-        case _ where results.isEmpty:
-            return false
-        case let code where Key.arrows[code] != nil:
-            moveSelection(Key.arrows[code]!)
-            return true
-        case let code where modifiers.contains(.command) && Key.digits[code] != nil:
-            let index = Key.digits[code]! - 1
-            // Only the labelled shortcuts are live.
-            guard index < HighlightLabels.shortcutCount else { return false }
-            if results.indices.contains(index) { activate(results[index]) }
-            return true
-        default:
-            return false
         }
+        guard !results.isEmpty else { return false }
+        if let direction = Key.arrows[keyCode] {
+            moveSelection(direction)
+            return true
+        }
+        if modifiers.contains(.command), let digit = Key.digits[keyCode] {
+            if results.indices.contains(digit - 1) { click(results[digit - 1]) }
+            return true
+        }
+        return false
     }
 
     // MARK: - Panel
@@ -223,11 +234,12 @@ final class OverlayController {
 
     /// Centered on the target's focused window, else on the main screen.
     private func panelFrame() -> CGRect {
-        let size = CGSize(width: 200, height: 500)
+        let size = OverlayContentView.panelSize
         let reference = targetWindowFrame() ?? NSScreen.main?.visibleFrame ?? .zero
         return CGRect(x: reference.midX - size.width / 2, y: reference.midY - size.height / 2, width: size.width, height: size.height)
     }
 
+    /// Runs on the main thread before the panel shows: two AX IPCs (focused window, then its batched frame).
     private func targetWindowFrame() -> CGRect? {
         guard let targetApp, let primaryScreenHeight = NSScreen.screens.first?.frame.height,
               let window = AX.element(AXUIElementCreateApplication(targetApp.processIdentifier), kAXFocusedWindowAttribute) else { return nil }

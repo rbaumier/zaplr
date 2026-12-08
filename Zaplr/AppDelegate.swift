@@ -33,7 +33,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func handle(_ hotkey: Hotkey, frontmostApp: NSRunningApplication?) {
         if hotkey != .refresh, licenseStatus.isBlocked {
-            openTrialExpiredWindow()
+            // The launch check may have run before the network was up (start at login): check again first.
+            Task {
+                licenseStatus = await License.status()
+                menuBar.update(licenseStatus: licenseStatus)
+                if licenseStatus.isBlocked { openTrialExpiredWindow() } else { handle(hotkey, frontmostApp: frontmostApp) }
+            }
             return
         }
         switch hotkey {

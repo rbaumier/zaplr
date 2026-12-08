@@ -52,13 +52,13 @@ final class LicenseTests: XCTestCase {
     }
 
     func testClientErrorsRejectTheKey() {
-        for code in [400, 401, 403, 404, 422] {
+        for code in [400, 404, 422] {
             XCTAssertEqual(verdict(code), .rejected, "\(code)")
         }
     }
 
-    func testNetworkAndServerTroubleIsUnreachable() {
-        for code in [nil, 429, 500, 502, 503] {
+    func testOtherAnswersAreNotAVerdict() {
+        for code in [nil, 401, 403, 429, 500, 502, 503] {
             guard case .unreachable = verdict(code) else { return XCTFail("\(String(describing: code))") }
         }
     }

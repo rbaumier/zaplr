@@ -128,9 +128,9 @@ enum License {
             guard let key = try? decoder.decode(ValidatedKey.self, from: body), key.status == "granted" else { return .rejected }
             if let expiry = key.expiresAt, expiry <= now { return .rejected }
             return .granted
-        case 429: return .unreachable("Too many validation attempts")
-        case let code? where code >= 500: return .unreachable("Validation service unavailable")
-        default: return .rejected
+        // Polar's documented "this key is not valid" answers; anything else (429, 5xx, a proxy or captive portal) is not a verdict.
+        case 400, 404, 422: return .rejected
+        case let code?: return .unreachable("Unexpected response from the license server (\(code))")
         }
     }
 

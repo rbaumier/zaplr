@@ -59,7 +59,8 @@ struct HotkeyRecorderView: View {
         UserDefaults.standard.removeObject(forKey: hotkey.keyCodeDefaultsKey)
         UserDefaults.standard.removeObject(forKey: hotkey.modifiersDefaultsKey)
         binding = hotkey.binding()
-        setHotkeysEnabled(true)
+        // Another row may be recording; it re-enables the hotkeys when it stops.
+        if recording == nil { setHotkeysEnabled(true) }
     }
 
     private func startRecording() {

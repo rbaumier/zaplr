@@ -178,12 +178,11 @@ final class OverlayController {
             hideAndFocusSelected()
             return true
         }
+        // Other keys belong to whichever Zaplr window has focus (e.g. Settings) unless it is the search panel.
+        guard panel.isKeyWindow else { return false }
         let modifiers = flags.intersection([.command, .option, .shift, .control])
 
         switch keyCode {
-        // Return and Delete belong to whichever window has focus unless it is the search panel.
-        case let code where (code == Key.return || code == Key.delete) && !panel.isKeyWindow:
-            return false
         case Key.return:
             if results.indices.contains(selectedIndex) {
                 let type: ClickType = modifiers.contains(.command) ? .cmdClick : modifiers.contains(.option) ? .rightClick : .normal

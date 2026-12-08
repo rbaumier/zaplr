@@ -139,7 +139,10 @@ struct LicensePreferencesView: View {
         }
         .padding()
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .task { await reload() }
+        .task {
+            await reload()
+            onLicenseChanged()
+        }
     }
 
     private func reload() async {

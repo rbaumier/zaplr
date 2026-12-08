@@ -1,10 +1,5 @@
 import ApplicationServices
 
-enum NavigationDirection: UInt8 {
-    // Raw values are the Rust spatial navigation encoding.
-    case up = 0, down, left, right
-}
-
 enum FilterMode {
     case all
     case input

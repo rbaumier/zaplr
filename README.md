@@ -40,3 +40,7 @@ The project signs with the maintainer's development team. Outside that team, sig
 4. Deploy the website.
 
 Architecture notes live in `CLAUDE.md`.
+
+## License
+
+MIT, see [LICENSE](LICENSE).

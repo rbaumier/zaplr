@@ -5,39 +5,56 @@ import SwiftUI
 /// The search panel: owns the overlay lifecycle, the extracted elements, the search results and the selection.
 @MainActor @Observable
 final class OverlayController {
+    typealias Extract = @Sendable (NSRunningApplication) async -> Result<[UIElement], AccessibilityError>
+
     private(set) var searchQuery = ""
     private(set) var filterMode = FilterMode.all
     private(set) var error: AccessibilityError?
     private(set) var isVisible = false
 
-    @ObservationIgnored private var results: [UIElement] = []
+    @ObservationIgnored private(set) var results: [UIElement] = []
     @ObservationIgnored private var selectedIndex = 0
     @ObservationIgnored private let highlights = HighlightOverlay()
+    @ObservationIgnored private let extract: Extract
+    /// The app this session targets; nil when hidden.
     @ObservationIgnored private var targetApp: NSRunningApplication?
-    /// The extraction in flight; a result from any other scan is stale and dropped.
-    @ObservationIgnored private var scan: Task<Result<[UIElement], AccessibilityError>, Never>?
-    /// Everything extracted from the target window, before the filter mode applies.
+    /// What a hotkey pressed while Zaplr is frontmost (e.g. from Settings) targets.
+    @ObservationIgnored private var lastExternalApp = NSWorkspace.shared.frontmostApplication.flatMap { isExternal($0) ? $0 : nil }
+    /// The extraction in flight; cancelling it drops its result.
+    @ObservationIgnored private(set) var scan: Task<Void, Never>?
+    /// Everything extracted from the target window on the overlay's screen, before the filter mode applies.
     @ObservationIgnored private var extracted: [UIElement] = []
     @ObservationIgnored private var elements: [UIElement] = []
-    /// Element a query with a space searches around (contextual search).
-    @ObservationIgnored private var contextElement: UIElement?
+    @ObservationIgnored private var searchIndex = Rust.SearchIndex([])
     @ObservationIgnored private lazy var panel = makePanel()
+    /// AppKit-space point the panel centers on for this session, whatever its content's size.
+    @ObservationIgnored private var panelCenter = CGPoint.zero
 
     private static let matchesMax = 50
 
-    init() {
+    init(extract: @escaping Extract = { ElementExtractor.extract(from: $0) }) {
+        self.extract = extract
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             let keyCode = event.keyCode, modifiers = event.modifierFlags
             let isConsumed = MainActor.assumeIsolated { self?.handleKeyDown(keyCode, modifiers) ?? false }
             return isConsumed ? nil : event
         }
-        NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel, .swipe]) { [weak self] _ in
+        NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel, .swipe]) { [weak self] event in
+            // Trailing momentum from a trackpad fling just before the hotkey is not the user leaving.
+            guard event.type != .scrollWheel || event.momentumPhase.isEmpty else { return }
             MainActor.assumeIsolated { if self?.isVisible == true { self?.hide() } }
         }
         NotificationCenter.default.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { if self?.isVisible == true { self?.hide() } }
         }
-        _ = panel
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] notification in
+            guard let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication, Self.isExternal(app) else { return }
+            MainActor.assumeIsolated { self?.lastExternalApp = app }
+        }
+        // The hosting view resizes the panel to its content (search row or error view), keeping the top-left corner.
+        NotificationCenter.default.addObserver(forName: NSWindow.didResizeNotification, object: panel, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.placePanel() }
+        }
     }
 
     // MARK: - Lifecycle
@@ -45,16 +62,14 @@ final class OverlayController {
     func show(targetApp app: NSRunningApplication?, filterMode mode: FilterMode = .all) {
         filterMode = mode
         if isVisible {
-            clearResults()
             rescan()
             return
         }
-        // The hotkey can fire while Zaplr is frontmost: keep the app we were targeting.
-        targetApp = app?.bundleIdentifier == Bundle.main.bundleIdentifier ? targetApp : app
+        // The hotkey can fire while Zaplr is frontmost: target the app the user was in before.
+        targetApp = [app, lastExternalApp].compactMap { $0 }.first(where: Self.isExternal)
         isVisible = true
-        extracted = []
-        clearResults()
-        panel.setFrame(panelFrame(), display: true)
+        panelCenter = targetWindowCenter() ?? NSScreen.main.map { CGPoint(x: $0.visibleFrame.midX, y: $0.visibleFrame.midY) } ?? .zero
+        placePanel()
         // Accessory apps need the forceful activation to take keyboard focus from the target app.
         NSApp.activate(ignoringOtherApps: true)
         panel.makeKeyAndOrderFront(nil)
@@ -69,8 +84,7 @@ final class OverlayController {
         panel.orderOut(nil)
         clearResults()
         targetApp?.activate()
-        extracted = []
-        elements = []
+        targetApp = nil
         filterMode = .all
         error = nil
     }
@@ -82,28 +96,27 @@ final class OverlayController {
         if let selected { ClickHandler.focus(selected) }
     }
 
+    /// Drops the previous scan, then extracts the target window again.
     func rescan() {
         guard isVisible else { return }
         scan?.cancel()
-        guard let app = targetApp else {
-            scan = nil
+        scan = nil
+        clearResults()
+        guard let app = targetApp, !app.isTerminated else {
             error = .noFocusedApp
             return
         }
-        let current = Task.detached(priority: .userInitiated) { ElementExtractor.extract(from: app) }
-        scan = current
-        Task {
-            let result = await current.value
-            guard scan == current else { return }
+        scan = Task { [extract] in
+            let result = await extract(app)
+            guard !Task.isCancelled else { return }
             scan = nil
             switch result {
             case .success(let found):
                 error = nil
-                extracted = found
+                extracted = onOverlayScreen(found)
                 refreshResults()
             case .failure(let failure):
                 error = failure
-                clearResults()
             }
         }
     }
@@ -122,30 +135,30 @@ final class OverlayController {
         updateResults()
     }
 
-    /// Drops the query, the results and their boxes from a previous scan.
+    /// Drops the query, the extraction and everything derived from it.
     private func clearResults() {
         searchQuery = ""
+        extracted = []
+        elements = []
+        searchIndex = Rust.SearchIndex([])
         results = []
         selectedIndex = 0
-        contextElement = nil
         highlights.hide()
     }
 
     private func refreshResults() {
         elements = extracted.filter { $0.isVisible(in: filterMode) }
+        searchIndex = Rust.SearchIndex(elements)
         updateResults()
     }
 
     private func updateResults() {
         guard isVisible else { return }
-        let isContextual = searchQuery.contains(" ")
-        let contextIndex = isContextual ? contextElement.flatMap { context in elements.firstIndex { $0.isSame(as: context) } } : nil
-        let matches = Rust.search(searchQuery, in: elements, focusedIndex: contextIndex).map { elements[$0] }
+        let matches = searchIndex.search(searchQuery).map { elements[$0] }
         // An empty query shows every element; only matches are capped.
         results = searchQuery.isEmpty ? matches : Array(matches.prefix(Self.matchesMax))
         highlights.show(results, on: panel.screen)
         select(0)
-        if !isContextual { rememberContext() }
     }
 
     private func select(_ index: Int) {
@@ -156,15 +169,20 @@ final class OverlayController {
         CGWarpMouseCursorPosition(CGPoint(x: frame.midX, y: frame.midY))
     }
 
-    private func rememberContext() {
-        guard results.indices.contains(selectedIndex) else { return }
-        contextElement = results[selectedIndex]
-    }
-
     private func moveSelection(_ direction: NavigationDirection) {
         guard let next = Rust.neighbor(of: selectedIndex, in: results, direction: direction) else { return }
         select(next)
-        rememberContext()
+    }
+
+    /// The highlight window covers the panel's screen only: elements elsewhere could be selected but not seen.
+    private func onOverlayScreen(_ found: [UIElement]) -> [UIElement] {
+        guard let screen = panel.screen, let primaryScreenHeight = NSScreen.screens.first?.frame.height else { return [] }
+        let screenBounds = AX.flipped(screen.frame, primaryScreenHeight: primaryScreenHeight)
+        return found.filter { $0.frame.intersects(screenBounds) }
+    }
+
+    private nonisolated static func isExternal(_ app: NSRunningApplication) -> Bool {
+        app.processIdentifier != ProcessInfo.processInfo.processIdentifier && !app.isTerminated
     }
 
     private func click(_ element: UIElement, type: ClickType = .normal) {
@@ -187,13 +205,13 @@ final class OverlayController {
 
     /// Returns whether the key was consumed.
     private func handleKeyDown(_ keyCode: UInt16, _ flags: NSEvent.ModifierFlags) -> Bool {
-        guard isVisible else { return false }
+        // Keys belong to whichever Zaplr window has focus (e.g. Settings) unless it is the search panel,
+        // and to the input method while it composes (Return commits, arrows pick a candidate).
+        guard isVisible, panel.isKeyWindow, (panel.firstResponder as? NSTextView)?.hasMarkedText() != true else { return false }
         if keyCode == Key.escape {
             hideAndFocusSelected()
             return true
         }
-        // Other keys belong to whichever Zaplr window has focus (e.g. Settings) unless it is the search panel.
-        guard panel.isKeyWindow else { return false }
         let modifiers = flags.intersection([.command, .option, .shift, .control])
 
         if keyCode == Key.return {
@@ -222,30 +240,40 @@ final class OverlayController {
     // MARK: - Panel
 
     private func makePanel() -> NSPanel {
-        let panel = KeyablePanel(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: false)
+        let content = NSHostingView(rootView: OverlayContentView(controller: self))
+        let panel = KeyablePanel(contentRect: CGRect(origin: .zero, size: content.fittingSize), styleMask: .borderless, backing: .buffered, defer: false)
         panel.level = .floating
         panel.backgroundColor = .clear
         panel.isOpaque = false
         panel.hasShadow = true
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        panel.contentView = NSHostingView(rootView: OverlayContentView(controller: self))
+        panel.contentView = content
         return panel
     }
 
-    /// Centered on the target's focused window, else on the main screen.
-    private func panelFrame() -> CGRect {
-        let size = OverlayContentView.panelSize
-        let reference = targetWindowFrame() ?? NSScreen.main?.visibleFrame ?? .zero
-        return CGRect(x: reference.midX - size.width / 2, y: reference.midY - size.height / 2, width: size.width, height: size.height)
+    /// Centers the content-sized panel on `panelCenter`, kept on that point's screen.
+    private func placePanel() {
+        let visibleFrame = (NSScreen.screens.first { $0.frame.contains(panelCenter) } ?? NSScreen.main)?.visibleFrame
+        panel.setFrame(Self.panelFrame(size: panel.frame.size, centeredOn: panelCenter, within: visibleFrame), display: true)
     }
 
+    nonisolated static func panelFrame(size: CGSize, centeredOn center: CGPoint, within visibleFrame: CGRect?) -> CGRect {
+        let centered = CGRect(x: center.x - size.width / 2, y: center.y - size.height / 2, width: size.width, height: size.height)
+        guard let visibleFrame else { return centered }
+        return CGRect(x: min(max(centered.minX, visibleFrame.minX), visibleFrame.maxX - size.width),
+                      y: min(max(centered.minY, visibleFrame.minY), visibleFrame.maxY - size.height),
+                      width: size.width, height: size.height)
+    }
+
+    /// AppKit-space center of the target's focused window.
     /// Runs on the main thread before the panel shows: two AX IPCs (focused window, then its batched frame).
-    private func targetWindowFrame() -> CGRect? {
+    private func targetWindowCenter() -> CGPoint? {
         guard let targetApp, let primaryScreenHeight = NSScreen.screens.first?.frame.height,
               let window = AX.element(AXUIElementCreateApplication(targetApp.processIdentifier), kAXFocusedWindowAttribute) else { return nil }
         let axFrame = AX.frame(window)
         guard axFrame.size != .zero else { return nil }
-        return AX.flipped(axFrame, primaryScreenHeight: primaryScreenHeight)
+        let frame = AX.flipped(axFrame, primaryScreenHeight: primaryScreenHeight)
+        return CGPoint(x: frame.midX, y: frame.midY)
     }
 }
 

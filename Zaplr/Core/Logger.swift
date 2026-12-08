@@ -1,18 +1,10 @@
 import Foundation
+import os
 
-private let logQueue = DispatchQueue(label: "com.zaplr.logger", qos: .utility)
-private let logURL = URL(fileURLWithPath: "/tmp/zaplr-debug.log")
+private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "com.rbaumier.Zaplr", category: "app")
 
-/// Appends a timestamped line to /tmp/zaplr-debug.log, off the calling thread.
+/// Logs to the unified log (Console.app, `log stream --predicate 'subsystem == "com.rbaumier.Zaplr"'`).
+/// Messages carry diagnostics only (statuses, counts, bundle ids), never user content, so they are public.
 func debugLog(_ message: String) {
-    let line = "[\(Date().formatted(date: .omitted, time: .standard))] \(message)\n"
-    logQueue.async {
-        guard let handle = try? FileHandle(forWritingTo: logURL) else {
-            try? Data(line.utf8).write(to: logURL)
-            return
-        }
-        defer { try? handle.close() }
-        _ = try? handle.seekToEnd()
-        try? handle.write(contentsOf: Data(line.utf8))
-    }
+    logger.notice("\(message, privacy: .public)")
 }

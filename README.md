@@ -16,15 +16,20 @@ macOS menu bar app to reach any on-screen element from the keyboard. Press ⌥Z,
 | ⌃⌥⇧⌘R | Rescan |
 | ⌘, | Settings |
 
-Needs the Accessibility permission (System Settings > Privacy & Security > Accessibility).
+Needs macOS 14+ on Apple silicon (arm64 only), and the Accessibility permission (System Settings > Privacy & Security > Accessibility).
 
 ## Build
 
 ```bash
-bash build.sh                       # Rust → Xcode → DMG → appcast → install in /Applications
-NOTARIZE=1 bash build.sh            # same, notarized
+bash build.sh                       # Rust → Xcode → install in /Applications and restart
 cd Zaplr/Rust && cargo test         # Rust tests
 xcodebuild test -scheme Zaplr -destination 'platform=macOS'   # Swift tests (build the Rust dylib first)
 ```
+
+## Release
+
+1. Bump `CURRENT_PROJECT_VERSION` (integer, compared by Sparkle; must exceed the installed build) and, if needed, `MARKETING_VERSION` in the Xcode project.
+2. `RELEASE=1 CODE_SIGN_IDENTITY="Developer ID Application: …" bash build.sh` re-signs with Developer ID, builds `website/public/download/Zaplr-<version>.dmg`, notarizes and staples it (notarytool keychain profile `Zaplr`), copies it to `Zaplr.dmg`, EdDSA-signs it with `.sparkle-keys/sparkle_private_key` and rewrites `website/public/appcast.xml`.
+3. Deploy the website.
 
 Architecture notes live in `CLAUDE.md`; licensing in `docs/LICENSE_SYSTEM.md`.

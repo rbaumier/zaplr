@@ -2,7 +2,7 @@ import ApplicationServices
 import Foundation
 
 /// Apps whose windows hold an AXWebArea and an address bar.
-enum Browsers {
+nonisolated enum Browsers {
     static let bundleIdentifiers: Set<String> = [
         "com.apple.Safari",
         "com.google.Chrome",

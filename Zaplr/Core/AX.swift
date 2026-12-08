@@ -1,7 +1,8 @@
 import ApplicationServices
 
 /// Thin, typed access to the Accessibility C API. Every AX read in the app goes through here.
-enum AX {
+/// Nonisolated: extraction and clicks call it off the main thread.
+nonisolated enum AX {
     /// A hung target app would otherwise block each AX call for the ~6 s default. Call once at launch.
     static func configureMessagingTimeout() {
         AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 1.5)
@@ -24,10 +25,8 @@ enum AX {
         }
     }
 
-    /// The app's focused window, else its first window.
-    static func focusedWindow(of app: AXUIElement) throws(NotResponding) -> AXUIElement? {
-        if let focused = try asElement(respondingAttribute(app, kAXFocusedWindowAttribute)) { return focused }
-        return try (respondingAttribute(app, kAXWindowsAttribute) as? [AXUIElement])?.first
+    static func respondingElement(_ element: AXUIElement, _ name: String) throws(NotResponding) -> AXUIElement? {
+        try asElement(respondingAttribute(element, name))
     }
 
     /// Single IPC round-trip for several attributes; missing or failed attributes are absent from the result.
@@ -53,7 +52,16 @@ enum AX {
 
     /// Trimmed, non-empty string attribute.
     static func text(_ element: AXUIElement, _ name: String) -> String? {
-        guard let value = string(element, name)?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else { return nil }
+        trimmedText(attribute(element, name))
+    }
+
+    /// `text` from attributes already fetched by `attributes`.
+    static func text(preloaded attributes: [String: AnyObject], _ name: String) -> String? {
+        trimmedText(attributes[name])
+    }
+
+    private static func trimmedText(_ object: AnyObject?) -> String? {
+        guard let value = (object as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else { return nil }
         return value
     }
 

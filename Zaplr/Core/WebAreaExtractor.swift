@@ -2,16 +2,18 @@ import ApplicationServices
 import Foundation
 
 /// Web content: AX search predicates find standard controls, a bounded scan finds custom clickable divs.
-enum WebAreaExtractor {
+nonisolated enum WebAreaExtractor {
     private static let searchKeys = [
         "AXButtonSearchKey", "AXCheckBoxSearchKey", "AXControlSearchKey", "AXGraphicSearchKey",
         "AXLinkSearchKey", "AXRadioGroupSearchKey", "AXTextFieldSearchKey",
     ]
     private static let pressableScanAttributes = [kAXRoleAttribute, kAXPositionAttribute, kAXSizeAttribute, kAXChildrenAttribute]
 
-    static let interactiveRoles: Set<String> = [
+    /// Roles the predicate queries already return: the pressable scan skips them (and the images and texts inside
+    /// controls). About the queries, not what a target is (that is `ElementKind`).
+    private static let predicateRoles: Set<String> = [
         "AXButton", "AXLink", "AXTextField", "AXTextArea", "AXComboBox", "AXSearchField",
-        "AXCheckBox", "AXRadioButton", "AXPopUpButton",
+        "AXCheckBox", "AXRadioButton", "AXPopUpButton", "AXImage", "AXStaticText",
     ]
 
     /// `visibleFrame`: the web area's on-screen part; elements scrolled out of it are dropped.
@@ -58,7 +60,7 @@ enum WebAreaExtractor {
         var targets: [UIElement] = []
         for node in nodes {
             guard !ElementExtractor.isOutOfTime(deadline) else { break }
-            if let target = makeWithParentFallback(node, deadline: deadline), visibleFrame?.intersects(target.frame) ?? true {
+            if let target = makeWithParentFallback(node, visibleFrame: visibleFrame, deadline: deadline) {
                 targets.append(target)
             }
         }
@@ -67,18 +69,19 @@ enum WebAreaExtractor {
 
     /// sr-only inputs (e.g. `<input type="file">` in a visible `<label>`) are too small: their parent stands in.
     /// Only for size: an excluded node (password field, hidden…) must not resurface as its parent.
-    private static func makeWithParentFallback(_ node: AXUIElement, deadline: Date) -> UIElement? {
+    private static func makeWithParentFallback(_ node: AXUIElement, visibleFrame: CGRect?, deadline: Date) -> UIElement? {
         let attributes = AX.attributes(node, ElementFactory.batchedAttributes)
         // Some browsers return plain text nodes; they are never targets.
         guard attributes[kAXRoleAttribute] as? String != "AXStaticText" else { return nil }
-        switch ElementFactory.make(from: node, attributes: attributes, isWebContent: true, deadline: deadline) {
+        switch ElementFactory.make(from: node, attributes: attributes, isWebContent: true, visibleFrame: visibleFrame, deadline: deadline) {
         case .success(let element):
             return element
-        case .failure(.excluded):
+        case .failure(.excluded), .failure(.outOfTime):
             return nil
         case .failure(.tooSmall):
             return AX.parent(node).flatMap { parent in
-                try? ElementFactory.make(from: parent, attributes: AX.attributes(parent, ElementFactory.batchedAttributes), isWebContent: true, deadline: deadline).get()
+                let attributes = AX.attributes(parent, ElementFactory.batchedAttributes)
+                return try? ElementFactory.make(from: parent, attributes: attributes, isWebContent: true, visibleFrame: visibleFrame, deadline: deadline).get()
             }
         }
     }
@@ -92,7 +95,7 @@ enum WebAreaExtractor {
             guard budget.spend() else { break }
             let attributes = AX.attributes(node, pressableScanAttributes)
             let role = attributes[kAXRoleAttribute] as? String ?? ""
-            if interactiveRoles.contains(role) || role == "AXImage" || role == "AXStaticText" { continue }
+            if predicateRoles.contains(role) { continue }
             let frame = AX.frame(preloaded: attributes)
             if let visibleFrame, !frame.isEmpty, !visibleFrame.intersects(frame) { continue }
             if AX.hasPressAction(node) || hasButtonClass(node) {
@@ -115,7 +118,7 @@ enum WebAreaExtractor {
     }
 
     /// Drops one of two elements overlapping >80% of the smaller, unless sizes differ >4× (nav link inside a banner).
-    /// Keeps the interactive one, else the larger one. Order matters: earlier elements decide first, and a
+    /// Keeps the interactive one (any kind but `.other`), else the larger one. Order matters: earlier elements decide first, and a
     /// removed element no longer removes others.
     static func removingOverlaps(_ elements: [UIElement]) -> [UIElement] {
         let frames = elements.map(\.frame)
@@ -134,8 +137,8 @@ enum WebAreaExtractor {
         var removed = Array(repeating: false, count: frames.count)
         for i in frames.indices where !removed[i] {
             for j in rivals[i].sorted() where !removed[j] {
-                let iInteractive = interactiveRoles.contains(elements[i].role)
-                let loser = iInteractive != interactiveRoles.contains(elements[j].role)
+                let iInteractive = elements[i].kind != .other
+                let loser = iInteractive != (elements[j].kind != .other)
                     ? (iInteractive ? j : i)
                     : (area(frames[i]) >= area(frames[j]) ? j : i)
                 removed[loser] = true

@@ -60,6 +60,98 @@ final class ClickHandlerTests: XCTestCase {
         XCTAssertEqual(point(for: wrappedLink, among: [other], isWebContent: true), CGPoint(x: 200, y: 140), "the corner is covered")
     }
 
+    // MARK: - Clipped frames
+
+    /// Extracted visible frame y 100...150 of a row whose full frame (y 80...150) runs under a table header.
+    func testClickPointStaysInTheVisiblePartOfAClippedFrame() {
+        let full = CGRect(x: 100, y: 80, width: 200, height: 70)
+        XCTAssertEqual(ClickHandler.clickPoint(for: target, at: full, among: [target], isWebContent: false), CGPoint(x: 200, y: 125))
+    }
+
+    func testClickPointFollowsAClippedElementThatScrolled() {
+        let scrolledDown = CGRect(x: 100, y: 120, width: 200, height: 70)
+        XCTAssertEqual(ClickHandler.clickPoint(for: target, at: scrolledDown, among: [target], isWebContent: false), CGPoint(x: 200, y: 135))
+    }
+
+    // MARK: - Hit acceptance
+    // Chains run from a node up to the application: "app" > "window" > … Node names stand for AX elements.
+
+    private func accepts(hit: [String], target: [String], others: Set<String> = [], web: Bool, containsPoint: Bool = true) -> Bool {
+        ClickHandler.acceptsHit(hitChain: hit, targetChain: target, others: others, isWebContent: web, hitContainsPoint: containsPoint)
+    }
+
+    private let tab = ["tab", "tabGroup", "toolbar", "window", "app"]
+
+    func testTargetAndItsDescendantsAreAccepted() {
+        for web in [false, true] {
+            XCTAssertTrue(accepts(hit: ["tab"], target: tab, web: web))
+            XCTAssertTrue(accepts(hit: ["label", "tab"], target: tab, web: web))
+        }
+    }
+
+    /// Helium: a tab hit-tests to the tab strip, a group outside its parent chain.
+    func testNativeTargetAcceptsAnotherNodeOfItsWindow() {
+        XCTAssertTrue(accepts(hit: ["tabStrip", "toolbar"], target: tab, web: false))
+    }
+
+    /// Finder: a column header hit-tests to a twin button with the same frame under another parent.
+    func testNativeTargetAcceptsATwinUnderAnotherParent() {
+        let header = ["sortButton", "outline", "scrollArea", "window", "app"]
+        XCTAssertTrue(accepts(hit: ["twinButton", "group", "window"], target: header, web: false))
+    }
+
+    func testNativeTargetAcceptsAnAncestorContainingThePoint() {
+        XCTAssertTrue(accepts(hit: ["tabGroup"], target: tab, web: false))
+        XCTAssertFalse(accepts(hit: ["tabGroup"], target: tab, web: false, containsPoint: false))
+    }
+
+    func testNativeHitMustContainThePoint() {
+        XCTAssertFalse(accepts(hit: ["tabStrip", "toolbar"], target: tab, web: false, containsPoint: false))
+    }
+
+    func testNativeHitInAnotherWindowIsRefused() {
+        XCTAssertFalse(accepts(hit: ["button", "otherWindow", "app"], target: tab, web: false))
+    }
+
+    func testWebContentOnlyAcceptsTheTargetOrItsDescendants() {
+        let link = ["link", "webArea", "scrollArea", "window", "app"]
+        XCTAssertFalse(accepts(hit: ["banner", "webArea"], target: link, web: true), "a cookie banner covers the link")
+        XCTAssertFalse(accepts(hit: ["webArea"], target: link, web: true), "an ancestor")
+        XCTAssertFalse(accepts(hit: ["banner", "webArea", "scrollArea", "window", "app"], target: ["link"], web: true), "the caller passes only the target")
+    }
+
+    /// K14: every free point is covered, so the center lands on a bookmark button nested in the card link.
+    func testHitInsideAnotherTargetNestedInTheTargetIsRefused() {
+        let card = ["card", "webArea", "window", "app"]
+        for web in [false, true] {
+            XCTAssertFalse(accepts(hit: ["bookmark", "card"], target: card, others: ["bookmark"], web: web))
+            XCTAssertFalse(accepts(hit: ["icon", "bookmark", "card"], target: card, others: ["bookmark"], web: web))
+        }
+    }
+
+    /// Finder extracts both header twins: the one hit is accepted although it is another target.
+    func testNativeTargetAcceptsAnExtractedTwinInItsWindow() {
+        let header = ["sortButton", "outline", "scrollArea", "window", "app"]
+        XCTAssertTrue(accepts(hit: ["twinButton", "group", "window"], target: header, others: ["twinButton"], web: false))
+    }
+
+    func testWebHitInsideASiblingTargetIsRefused() {
+        let link = ["link", "webArea", "window", "app"]
+        XCTAssertFalse(accepts(hit: ["label", "otherLink", "webArea"], target: link, others: ["otherLink"], web: true))
+    }
+
+    /// A row that is itself a target contains the hit and the target: it does not cover the target.
+    func testATargetContainingBothIsNotACover() {
+        let cell = ["cell", "row", "table", "window", "app"]
+        XCTAssertTrue(accepts(hit: ["text", "row"], target: cell, others: ["row"], web: false))
+        XCTAssertTrue(accepts(hit: ["row"], target: cell, others: ["row"], web: false))
+    }
+
+    func testEmptyChainsAreRefused() {
+        XCTAssertFalse(accepts(hit: [], target: tab, web: false))
+        XCTAssertFalse(accepts(hit: ["tab"], target: [], web: false))
+    }
+
     // MARK: - Finder click count
 
     func testFinderDoubleClicksFileItemsOfEveryView() {

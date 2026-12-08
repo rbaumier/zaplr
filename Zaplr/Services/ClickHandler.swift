@@ -1,29 +1,32 @@
 import AppKit
 import ApplicationServices
 
-/// Clicks or focuses a target element in another app.
+/// Clicks or focuses a target element in another app. Everything runs off the main thread: a hung target blocks
+/// each AX call for the messaging timeout.
 enum ClickHandler {
     private static let edgePadding: CGFloat = 5
-    /// AXPress is only reliable on menu items (e.g. web menus in Electron apps); other web elements report success without clicking.
-    private static let reliablePressRoles: Set<String> = ["AXMenuItem"]
     /// Finder file-browser items (list, icon, column, gallery views); see `finderClickCount`.
     private static let finderItemRoles: Set<String> = ["AXCell", "AXRow", "AXImage", "AXGroup"]
+    /// Bounds every parent walk: a cyclic or broken AX tree must not loop.
+    private static let maxChainLength = 64
 
-    /// Returns false when nothing was done (the caller beeps). Call on the main thread: it waits for the target
-    /// app to come to the front while still processing events.
-    static func click(_ element: UIElement, type: ClickType, bundleIdentifier: String?, allElements: [UIElement]) -> Bool {
+    /// Returns false when nothing was done (the caller beeps).
+    nonisolated static func click(_ element: UIElement, type: ClickType, bundleIdentifier: String?, allElements: [UIElement]) async -> Bool {
         guard let axElement = element.axElement else { return false }
         // AXPress on text fields does not reliably focus them; a field that refuses focus gets a click instead.
         if type == .normal, element.isTextInput, focusElementOrAncestor(axElement) { return true }
-        if type == .normal, !element.isWebContent, reliablePressRoles.contains(element.role), press(axElement) { return true }
 
         var pid: pid_t = 0
         guard AXUIElementGetPid(axElement, &pid) == .success else { return false }
-        waitUntilFrontmost(pid)
+        await waitUntilFrontmost(pid)
+        if type == .rightClick, AXUIElementPerformAction(axElement, kAXShowMenuAction as CFString) == .success { return true }
         // The element may have moved since extraction, or something else may now cover it (layout shift, a hostile
-        // page or app): click where it is now, and only if the element under that point is the target.
+        // page or app): click where it is now, and only if the element under that point is acceptable.
         let point = clickPoint(for: element, at: AX.frame(axElement), among: allElements, isWebContent: element.isWebContent)
-        guard elementAt(point, isPartOf: axElement, pid: pid) else { return type == .normal && press(axElement) }
+        guard hitIsAccepted(at: point, target: axElement, isWebContent: element.isWebContent, pid: pid, allElements: allElements) else {
+            // AXPress on web content reports success without clicking: there, a refused hit beeps.
+            return type == .normal && !element.isWebContent && press(axElement)
+        }
 
         switch type {
         case .normal:
@@ -35,9 +38,37 @@ enum ClickHandler {
         }
     }
 
-    /// `safeClickPoint` in `frame` (the target's current frame), except for wrapped web links: their bounding box's
-    /// center may be plain text, so the top-right corner (on the link's first line) wins unless another element covers it.
-    static func clickPoint(for target: UIElement, at frame: CGRect, among elements: [UIElement], isWebContent: Bool) -> CGPoint {
+    /// Gives keyboard focus to the element, or to its nearest focusable ancestor. False when neither took it.
+    nonisolated static func focus(_ element: UIElement) async -> Bool {
+        guard let axElement = element.axElement else { return false }
+        return focusElementOrAncestor(axElement)
+    }
+
+    /// Whether a click at the hit-tested element reaches the target. Chains run from a node up its ancestors (to the
+    /// application element unless capped); `others` are the other extracted elements.
+    /// - Never a hit inside another extracted element nested in the target: that element would take the click
+    ///   (a bookmark button inside a card link, when the center is the only free point).
+    /// - Web content (a page may be hostile): only the target or one of its descendants.
+    /// - Native apps often hit-test to a wrapper or twin of the target (Chromium tab strips, Finder column headers):
+    ///   any node whose frame contains the point and that is the target's ancestor, descendant, or in its window.
+    static func acceptsHit<Node: Hashable>(hitChain: [Node], targetChain: [Node], others: Set<Node>, isWebContent: Bool, hitContainsPoint: Bool) -> Bool {
+        // `branch`: the hit's first node in the target's chain. `shared`: that node's place there (0: the target).
+        guard let branch = hitChain.firstIndex(where: targetChain.contains),
+              let shared = targetChain.firstIndex(of: hitChain[branch]) else { return false }
+        if shared == 0, hitChain[..<branch].contains(where: others.contains) { return false }
+        if isWebContent { return shared == 0 }
+        // Shared at the hit itself: an ancestor. Shared below the application element (the chain's last node): the
+        // target's window or a node inside it, descendants included.
+        return hitContainsPoint && (branch == 0 || shared < targetChain.count - 1)
+    }
+
+    /// `safeClickPoint` in the visible part of `current` (the target's current, unclipped frame), except for wrapped
+    /// web links: their bounding box's center may be plain text, so the top-right corner (on the link's first line)
+    /// wins unless another element covers it. The part still inside the extracted (visible) frame is visible; an
+    /// element that moved out of it entirely is clicked in its current frame.
+    static func clickPoint(for target: UIElement, at current: CGRect, among elements: [UIElement], isWebContent: Bool) -> CGPoint {
+        let visible = current.intersection(target.frame)
+        let frame = visible.isEmpty ? current : visible
         let others = elements.filter { !$0.isSame(as: target) }.map(\.frame)
         if isWebContent, target.role == "AXLink", frame.height > 25 {
             let inset = max(edgePadding, frame.height * 0.25)
@@ -68,43 +99,38 @@ enum ClickHandler {
     }
 
     /// The overlay only requests the target's activation; a click reaching a still-inactive window may only activate it.
-    private static func waitUntilFrontmost(_ pid: pid_t) {
-        let deadline = Date(timeIntervalSinceNow: 0.25)
-        while NSWorkspace.shared.frontmostApplication?.processIdentifier != pid, Date() < deadline {
-            RunLoop.current.run(mode: .default, before: min(deadline, Date(timeIntervalSinceNow: 0.01)))
+    private static func waitUntilFrontmost(_ pid: pid_t) async {
+        guard let app = NSRunningApplication(processIdentifier: pid) else { return }
+        let deadline = ContinuousClock.now + .milliseconds(250)
+        while !app.isActive, ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(10))
         }
     }
 
-    /// The topmost element at `point` (any app) belongs to `pid` and is the target, a descendant, or a close ancestor
-    /// (some apps hit-test to the container of a leaf).
-    private static func elementAt(_ point: CGPoint, isPartOf target: AXUIElement, pid: pid_t) -> Bool {
+    /// The topmost element at `point` (any app) belongs to `pid` and `acceptsHit` it.
+    private static func hitIsAccepted(at point: CGPoint, target: AXUIElement, isWebContent: Bool, pid: pid_t, allElements: [UIElement]) -> Bool {
         var hit: AXUIElement?
         var hitPid: pid_t = 0
         guard AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(point.x), Float(point.y), &hit) == .success,
               let hit, AXUIElementGetPid(hit, &hitPid) == .success, hitPid == pid else { return false }
-        return isAncestor(target, of: hit, maxLevels: 10) || isAncestor(hit, of: target, maxLevels: 2)
+        // Web content only accepts the target or its descendants: its ancestors are not needed.
+        let targetChain = isWebContent ? [target] : ancestorChain(from: target, through: { _ in false })
+        let others = Set(allElements.compactMap(\.axElement)).subtracting([target])
+        return acceptsHit(hitChain: ancestorChain(from: hit, through: targetChain.contains), targetChain: targetChain,
+                          others: others, isWebContent: isWebContent, hitContainsPoint: AX.frame(hit).contains(point))
     }
 
-    /// `ancestor` is `element` or one of its first `maxLevels` ancestors.
-    private static func isAncestor(_ ancestor: AXUIElement, of element: AXUIElement, maxLevels: Int) -> Bool {
-        var current: AXUIElement? = element
-        for _ in 0...maxLevels {
-            guard let node = current else { return false }
-            if CFEqual(node, ancestor) { return true }
-            current = AX.parent(node)
+    /// `element` and its ancestors, up to the application element or the first node that is `last`.
+    private static func ancestorChain(from element: AXUIElement, through last: (AXUIElement) -> Bool) -> [AXUIElement] {
+        var chain = [element]
+        while chain.count < maxChainLength, !last(chain[chain.count - 1]), let parent = AX.parent(chain[chain.count - 1]) {
+            chain.append(parent)
         }
-        return false
+        return chain
     }
 
     private static func press(_ element: AXUIElement) -> Bool {
         AXUIElementPerformAction(element, kAXPressAction as CFString) == .success
-    }
-
-    /// Gives keyboard focus to the element, or to its nearest focusable ancestor, off the main thread:
-    /// a hung target would block each AX call for the messaging timeout.
-    static func focus(_ element: UIElement) {
-        guard let axElement = element.axElement else { return }
-        Task.detached(priority: .userInitiated) { _ = focusElementOrAncestor(axElement) }
     }
 
     /// Whether the element, or its nearest focusable ancestor, took keyboard focus.

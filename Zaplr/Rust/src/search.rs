@@ -1,6 +1,7 @@
 use crate::geometry::Rect;
 use fuzzy_matcher::skim::SkimMatcherV2;
 use fuzzy_matcher::FuzzyMatcher;
+use std::thread;
 use strsim::damerau_levenshtein;
 use unicode_normalization::char::is_combining_mark;
 use unicode_normalization::UnicodeNormalization;
@@ -73,7 +74,7 @@ impl SearchIndex {
     }
 
     /// Ranks candidates and aliases against the trimmed `query`, best first.
-    /// Blank: every index in order.
+    /// Whitespace only: every index in order.
     /// "parent child": `child` near the best `parent` match.
     /// Otherwise the whole query ("new york").
     pub fn search(&self, query: &str) -> Vec<usize> {
@@ -81,7 +82,8 @@ impl SearchIndex {
         if query.is_empty() {
             return (0..self.elements.len()).collect();
         }
-        if let Some((parent_query, child_query)) = query.split_once(' ') {
+        // Any whitespace: the Japanese IME types U+3000 between words.
+        if let Some((parent_query, child_query)) = query.split_once(char::is_whitespace) {
             let children = self.children_near_parent(parent_query, child_query.trim_start());
             if !children.is_empty() {
                 return children;
@@ -103,10 +105,7 @@ impl SearchIndex {
                 if (child.y - parent.y).abs() > CHILD_Y_DISTANCE_MAX {
                     return None;
                 }
-                // Index gap approximates DOM distance. Children before the parent rarely match.
-                let index_gap = child_index.abs_diff(parent_index);
-                let tree_distance = if child_index > parent_index { index_gap } else { index_gap.saturating_mul(10) };
-                Some((child_index, 0.4 * text_score + 0.6 * proximity_score(child, &parent, tree_distance)))
+                Some((child_index, 0.4 * text_score + 0.6 * proximity_score(child, &parent)))
             })
             .collect();
         children.sort_by(|a, b| b.1.total_cmp(&a.1));
@@ -129,6 +128,14 @@ impl SearchIndex {
     /// One core takes about 30 ms for 5,000 elements.
     /// So scoring spreads over all cores.
     fn scores(&self, query: &Text) -> Vec<(i64, bool)> {
+        self.scores_on(query, thread::Builder::new)
+    }
+
+    /// `worker` configures each scoring thread.
+    /// The OS may refuse a thread.
+    /// Its chunk then scores on the calling thread.
+    /// A panic would cross FFI and abort the app.
+    fn scores_on(&self, query: &Text, worker: impl Fn() -> thread::Builder) -> Vec<(i64, bool)> {
         let score_all = |elements: &[Element]| {
             let matcher = SkimMatcherV2::default();
             let score = |text: &Text| hybrid_score(&matcher, query, text);
@@ -141,30 +148,45 @@ impl SearchIndex {
                 })
                 .collect::<Vec<_>>()
         };
-        let threads = std::thread::available_parallelism().map_or(1, usize::from);
+        let threads = thread::available_parallelism().map_or(1, usize::from);
         let chunk_len = self.elements.len().div_ceil(threads).max(SCORE_CHUNK_LEN_MIN);
-        std::thread::scope(|scope| {
-            let workers: Vec<_> = self.elements.chunks(chunk_len).map(|chunk| scope.spawn(move || score_all(chunk))).collect();
-            workers.into_iter().flat_map(|worker| worker.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic))).collect()
+        thread::scope(|scope| {
+            let workers: Vec<_> =
+                self.elements.chunks(chunk_len).map(|chunk| (chunk, worker().spawn_scoped(scope, move || score_all(chunk)))).collect();
+            workers
+                .into_iter()
+                .flat_map(|(chunk, spawned)| match spawned {
+                    Ok(handle) => handle.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic)),
+                    Err(_) => score_all(chunk),
+                })
+                .collect()
         })
     }
 }
 
-/// 0..1, favoring DOM proximity over pixel proximity.
-fn proximity_score(child: &Rect, parent: &Rect, tree_distance: usize) -> f64 {
-    let pixel_distance = child.distance(parent);
-    let pixel_score = 1.0 / (1.0 + pixel_distance / 100.0);
-    let tree_score = 1.0 / (1.0 + tree_distance as f64);
-    let container_score = if pixel_distance < 200.0 { 0.2 } else { 0.0 };
-    0.4 * pixel_score + 0.5 * tree_score + 0.1 * container_score
+/// 0..1 from geometry alone.
+/// List order is not document order.
+/// Chromium's web fallback groups results by role.
+/// Favors the parent's row, then what follows the parent.
+fn proximity_score(child: &Rect, parent: &Rect) -> f64 {
+    let pixel_score = 1.0 / (1.0 + child.distance(parent) / 100.0);
+    let is_same_row = child.y < parent.max_y() && child.max_y() > parent.y;
+    // HN: a title's own comments link sits below it.
+    // The previous story's sits above it.
+    let follows_parent = if is_same_row { child.x >= parent.x } else { child.y >= parent.y };
+    let row_score = if is_same_row { 0.3 } else { 0.0 };
+    let order_score = if follows_parent { 0.2 } else { 0.0 };
+    0.5 * pixel_score + row_score + order_score
 }
 
-/// Lowercase, strip diacritics, fold dash variants to '-': "Café –" -> "cafe -".
+/// Lowercase, strip diacritics: "Café" -> "cafe".
+/// Fold dash variants to '-' and whitespace to ' '.
 fn normalize(s: &str) -> String {
     s.nfd()
         .filter(|c| !is_combining_mark(*c))
         .map(|c| match c {
             '–' | '—' | '−' | '‐' | '‑' | '⁃' => '-',
+            c if c.is_whitespace() => ' ',
             _ => c,
         })
         .collect::<String>()
@@ -407,6 +429,48 @@ mod tests {
         let candidates = placed(&["Helm 4.0", "Open", "Open file", "Save"], &[rect(0.0), rect(10.0), rect(20.0), rect(30.0)]);
         assert_eq!(search("Helm open file", &candidates), vec![2]);
         assert_eq!(search("Helm  save", &candidates), vec![3]);
+    }
+
+    #[test]
+    fn contextual_search_ignores_list_order() {
+        // Chromium's fallback lists buttons before links.
+        // Row A's Reply must still win "alice reply".
+        let alice = Rect::new(0.0, 0.0, 100.0, 20.0);
+        let (reply_a, bob, reply_b) = (Rect::new(300.0, 0.0, 50.0, 20.0), Rect::new(0.0, 40.0, 100.0, 20.0), Rect::new(300.0, 40.0, 50.0, 20.0));
+        let document_order = placed(&["Alice", "Reply", "Bob", "Reply"], &[alice, reply_a, bob, reply_b]);
+        let role_order = placed(&["Reply", "Reply", "Alice", "Bob"], &[reply_a, reply_b, alice, bob]);
+        assert_eq!(search("alice reply", &document_order)[0], 1);
+        assert_eq!(search("alice reply", &role_order)[0], 0);
+    }
+
+    #[test]
+    fn contextual_search_prefers_the_child_below_over_the_one_above() {
+        // HN: the previous story's comments link is above the title.
+        // It is listed after the title's own.
+        let candidates = placed(&["94 comments", "50 comments", "Helm 4.0"], &[rect(22.0), rect(-22.0), rect(0.0)]);
+        assert_eq!(search("helm comment", &candidates)[0], 0);
+    }
+
+    #[test]
+    fn any_unicode_whitespace_separates_and_blanks_the_query() {
+        let candidates = placed(&["Helm 4.0", "2 comments", "Other", "50 comments"], &[rect(0.0), rect(25.0), rect(300.0), rect(325.0)]);
+        assert_eq!(search("helm\u{3000}comment", &candidates), search("helm comment", &candidates));
+        assert_eq!(search("helm\u{3000}comment", &candidates), vec![1]);
+        for blank in [" ", "\u{3000}", "\t\n", "\u{a0}"] {
+            assert_eq!(search(blank, &candidates), vec![0, 1, 2, 3], "{blank:?}");
+        }
+    }
+
+    #[test]
+    fn scoring_runs_on_the_calling_thread_when_threads_cannot_spawn() {
+        let refused = || thread::Builder::new().stack_size(1 << 60);
+        assert!(refused().spawn(|| ()).is_err(), "the forced failure must actually fail");
+        // Enough elements for several chunks.
+        let texts: Vec<String> = (0..3 * SCORE_CHUNK_LEN_MIN).map(|i| format!("item {i}")).collect();
+        let candidates = placed(&texts.iter().map(String::as_str).collect::<Vec<_>>(), &vec![rect(0.0); texts.len()]);
+        let index = SearchIndex::new(&candidates);
+        let query = Text::new("item 42");
+        assert_eq!(index.scores_on(&query, refused), index.scores(&query));
     }
 
     #[test]

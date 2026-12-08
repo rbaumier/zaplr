@@ -164,6 +164,8 @@ final class ElementTests: XCTestCase {
         let index = Rust.SearchIndex(elements)
         XCTAssertEqual(index.search("helm comment"), [1])
         XCTAssertEqual(index.search("other comment"), [3])
+        XCTAssertEqual(index.search("helm\u{3000}comment"), [1], "the Japanese IME separates words with U+3000")
+        XCTAssertEqual(index.search("\u{3000}"), [0, 1, 2, 3], "whitespace-only is blank, as in Swift")
     }
 
     func testMultiWordTitleFarFromTheFirstWordMatchIsFound() {

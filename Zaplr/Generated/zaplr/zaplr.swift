@@ -1,11 +1,101 @@
-public func search_with_context_bridge<GenericIntoRustString: IntoRustString>(_ query: GenericIntoRustString, _ candidates: RustVec<GenericIntoRustString>, _ aliases: RustVec<GenericIntoRustString>, _ rects_x: RustVec<Double>, _ rects_y: RustVec<Double>, _ rects_width: RustVec<Double>, _ rects_height: RustVec<Double>, _ focused_index: UInt) -> RustVec<UInt32> {
-    RustVec(ptr: __swift_bridge__$search_with_context_bridge({ let rustString = query.intoRustString(); rustString.isOwned = false; return rustString.ptr }(), { let val = candidates; val.isOwned = false; return val.ptr }(), { let val = aliases; val.isOwned = false; return val.ptr }(), { let val = rects_x; val.isOwned = false; return val.ptr }(), { let val = rects_y; val.isOwned = false; return val.ptr }(), { let val = rects_width; val.isOwned = false; return val.ptr }(), { let val = rects_height; val.isOwned = false; return val.ptr }(), focused_index))
+public func search_with_context_bridge<GenericIntoRustString: IntoRustString>(_ query: GenericIntoRustString, _ candidates: RustVec<GenericIntoRustString>, _ aliases: RustVec<GenericIntoRustString>, _ alias_counts: RustVec<UInt>, _ rects_x: RustVec<Double>, _ rects_y: RustVec<Double>, _ rects_width: RustVec<Double>, _ rects_height: RustVec<Double>, _ focused_index: Optional<UInt>) -> RustVec<UInt> {
+    RustVec(ptr: __swift_bridge__$search_with_context_bridge({ let rustString = query.intoRustString(); rustString.isOwned = false; return rustString.ptr }(), { let val = candidates; val.isOwned = false; return val.ptr }(), { let val = aliases; val.isOwned = false; return val.ptr }(), { let val = alias_counts; val.isOwned = false; return val.ptr }(), { let val = rects_x; val.isOwned = false; return val.ptr }(), { let val = rects_y; val.isOwned = false; return val.ptr }(), { let val = rects_width; val.isOwned = false; return val.ptr }(), { let val = rects_height; val.isOwned = false; return val.ptr }(), focused_index.intoFfiRepr()))
 }
-public func spatial_navigation_bridge(_ rects_x: RustVec<Double>, _ rects_y: RustVec<Double>, _ rects_width: RustVec<Double>, _ rects_height: RustVec<Double>, _ current_index: Int32, _ direction: UInt8) -> Int32 {
-    __swift_bridge__$spatial_navigation_bridge({ let val = rects_x; val.isOwned = false; return val.ptr }(), { let val = rects_y; val.isOwned = false; return val.ptr }(), { let val = rects_width; val.isOwned = false; return val.ptr }(), { let val = rects_height; val.isOwned = false; return val.ptr }(), current_index, direction)
+public func spatial_navigation_bridge(_ rects_x: RustVec<Double>, _ rects_y: RustVec<Double>, _ rects_width: RustVec<Double>, _ rects_height: RustVec<Double>, _ current_index: Optional<UInt>, _ direction: NavigationDirection) -> Optional<UInt> {
+    __swift_bridge__$spatial_navigation_bridge({ let val = rects_x; val.isOwned = false; return val.ptr }(), { let val = rects_y; val.isOwned = false; return val.ptr }(), { let val = rects_width; val.isOwned = false; return val.ptr }(), { let val = rects_height; val.isOwned = false; return val.ptr }(), current_index.intoFfiRepr(), direction.intoFfiRepr()).intoSwiftRepr()
 }
 public func place_labels_bridge(_ screen_width: Double, _ screen_height: Double, _ anchor_x: RustVec<Double>, _ anchor_y: RustVec<Double>, _ icon_width: RustVec<Double>, _ icon_height: RustVec<Double>, _ label_width: RustVec<Double>, _ label_height: RustVec<Double>) -> RustVec<LabelPosition> {
     RustVec(ptr: __swift_bridge__$place_labels_bridge(screen_width, screen_height, { let val = anchor_x; val.isOwned = false; return val.ptr }(), { let val = anchor_y; val.isOwned = false; return val.ptr }(), { let val = icon_width; val.isOwned = false; return val.ptr }(), { let val = icon_height; val.isOwned = false; return val.ptr }(), { let val = label_width; val.isOwned = false; return val.ptr }(), { let val = label_height; val.isOwned = false; return val.ptr }()))
+}
+public enum NavigationDirection {
+    case up
+    case down
+    case left
+    case right
+}
+extension NavigationDirection {
+    func intoFfiRepr() -> __swift_bridge__$NavigationDirection {
+        switch self {
+            case NavigationDirection.up:
+                return __swift_bridge__$NavigationDirection(tag: __swift_bridge__$NavigationDirection$up)
+            case NavigationDirection.down:
+                return __swift_bridge__$NavigationDirection(tag: __swift_bridge__$NavigationDirection$down)
+            case NavigationDirection.left:
+                return __swift_bridge__$NavigationDirection(tag: __swift_bridge__$NavigationDirection$left)
+            case NavigationDirection.right:
+                return __swift_bridge__$NavigationDirection(tag: __swift_bridge__$NavigationDirection$right)
+        }
+    }
+}
+extension __swift_bridge__$NavigationDirection {
+    func intoSwiftRepr() -> NavigationDirection {
+        switch self.tag {
+            case __swift_bridge__$NavigationDirection$up:
+                return NavigationDirection.up
+            case __swift_bridge__$NavigationDirection$down:
+                return NavigationDirection.down
+            case __swift_bridge__$NavigationDirection$left:
+                return NavigationDirection.left
+            case __swift_bridge__$NavigationDirection$right:
+                return NavigationDirection.right
+            default:
+                fatalError("Unreachable")
+        }
+    }
+}
+extension __swift_bridge__$Option$NavigationDirection {
+    @inline(__always)
+    func intoSwiftRepr() -> Optional<NavigationDirection> {
+        if self.is_some {
+            return self.val.intoSwiftRepr()
+        } else {
+            return nil
+        }
+    }
+    @inline(__always)
+    static func fromSwiftRepr(_ val: Optional<NavigationDirection>) -> __swift_bridge__$Option$NavigationDirection {
+        if let v = val {
+            return __swift_bridge__$Option$NavigationDirection(is_some: true, val: v.intoFfiRepr())
+        } else {
+            return __swift_bridge__$Option$NavigationDirection(is_some: false, val: __swift_bridge__$NavigationDirection())
+        }
+    }
+}
+extension NavigationDirection: Vectorizable {
+    public static func vecOfSelfNew() -> UnsafeMutableRawPointer {
+        __swift_bridge__$Vec_NavigationDirection$new()
+    }
+
+    public static func vecOfSelfFree(vecPtr: UnsafeMutableRawPointer) {
+        __swift_bridge__$Vec_NavigationDirection$drop(vecPtr)
+    }
+
+    public static func vecOfSelfPush(vecPtr: UnsafeMutableRawPointer, value: Self) {
+        __swift_bridge__$Vec_NavigationDirection$push(vecPtr, value.intoFfiRepr())
+    }
+
+    public static func vecOfSelfPop(vecPtr: UnsafeMutableRawPointer) -> Optional<Self> {
+        let maybeEnum = __swift_bridge__$Vec_NavigationDirection$pop(vecPtr)
+        return maybeEnum.intoSwiftRepr()
+    }
+
+    public static func vecOfSelfGet(vecPtr: UnsafeMutableRawPointer, index: UInt) -> Optional<Self> {
+        let maybeEnum = __swift_bridge__$Vec_NavigationDirection$get(vecPtr, index)
+        return maybeEnum.intoSwiftRepr()
+    }
+
+    public static func vecOfSelfGetMut(vecPtr: UnsafeMutableRawPointer, index: UInt) -> Optional<Self> {
+        let maybeEnum = __swift_bridge__$Vec_NavigationDirection$get_mut(vecPtr, index)
+        return maybeEnum.intoSwiftRepr()
+    }
+
+    public static func vecOfSelfAsPtr(vecPtr: UnsafeMutableRawPointer) -> UnsafePointer<Self> {
+        UnsafePointer<Self>(OpaquePointer(__swift_bridge__$Vec_NavigationDirection$as_ptr(vecPtr)))
+    }
+
+    public static func vecOfSelfLen(vecPtr: UnsafeMutableRawPointer) -> UInt {
+        __swift_bridge__$Vec_NavigationDirection$len(vecPtr)
+    }
 }
 
 public class LabelPosition: LabelPositionRefMut {

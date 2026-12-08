@@ -61,14 +61,36 @@ final class ElementTests: XCTestCase {
 
     func testSearchThroughRust() {
         let elements = [element("Hacker News", role: "AXLink", 0, 0, 100, 20), element("Submit", 0, 30, 60, 20), element("Search", role: "AXTextField", 0, 60, 200, 20, aliases: ["query"])]
-        XCTAssertEqual(Rust.search("", in: elements, focusedIndex: 0).count, 3)
-        XCTAssertEqual(Rust.search("submit", in: elements, focusedIndex: 0).map(\.title), ["Submit"])
-        XCTAssertEqual(Rust.search("query", in: elements, focusedIndex: 0).map(\.title), ["Search"], "aliases are searchable")
+        XCTAssertEqual(Rust.search("", in: elements, focusedIndex: nil), [0, 1, 2])
+        XCTAssertEqual(Rust.search("submit", in: elements, focusedIndex: nil), [1])
+        XCTAssertEqual(Rust.search("query", in: elements, focusedIndex: nil), [2], "aliases are searchable")
+    }
+
+    func testAliasContainingSeparatorStaysWhole() {
+        let elements = [element("Link", role: "AXLink", 0, 0, 100, 20, aliases: ["Home|Acme", "Docs"]), element("Pricing", role: "AXLink", 0, 30, 100, 20, aliases: ["Plans"])]
+        XCTAssertEqual(Rust.search("home|acme", in: elements, focusedIndex: nil), [0])
+        XCTAssertEqual(Rust.search("plans", in: elements, focusedIndex: nil), [1], "aliases stay with their element")
+    }
+
+    func testContextualSearchThroughRust() {
+        let elements = [element("Helm 4.0", role: "AXLink", 0, 0, 100, 20), element("94 comments", role: "AXLink", 280, 23, 80, 14), element("Other", role: "AXLink", 0, 300, 100, 20), element("573 comments", role: "AXLink", 270, 300, 87, 14)]
+        XCTAssertEqual(Rust.search("helm comment", in: elements, focusedIndex: 0), [1])
+        XCTAssertEqual(Rust.search("other comment", in: elements, focusedIndex: 2), [3])
+        XCTAssertEqual(Rust.search("helm comment", in: elements, focusedIndex: nil), [], "no context, no contextual results")
     }
 
     func testSpatialNavigationThroughRust() {
-        let frames = [CGRect(x: 0, y: 0, width: 50, height: 20), CGRect(x: 0, y: 100, width: 50, height: 20)]
-        XCTAssertEqual(Rust.neighbor(of: 0, in: frames, direction: .down), 1)
-        XCTAssertNil(Rust.neighbor(of: 0, in: frames, direction: .up))
+        let elements = [element("Top", 0, 0, 50, 20), element("Bottom", 0, 100, 50, 20)]
+        XCTAssertEqual(Rust.neighbor(of: 0, in: elements, direction: .down), 1)
+        XCTAssertNil(Rust.neighbor(of: 0, in: elements, direction: .up))
+        XCTAssertEqual(Rust.neighbor(of: nil, in: elements, direction: .up), 1, "without a selection, starts from a corner")
+    }
+
+    func testPlaceLabelsKeepsColumnOrder() {
+        // Every field distinct, so a swapped column moves the result.
+        let label = (anchor: CGPoint(x: 100, y: 200), iconSize: CGSize(width: 30, height: 10), labelSize: CGSize(width: 40, height: 16))
+        let positions = Rust.placeLabels(screenSize: CGSize(width: 1000, height: 800), labels: [label])
+        XCTAssertEqual(positions.map(\.point), [CGPoint(x: 80, y: 192)])
+        XCTAssertEqual(positions.map(\.isDefaultPosition), [true])
     }
 }

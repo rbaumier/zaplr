@@ -22,19 +22,18 @@ Needs macOS 14+ on Apple silicon (arm64 only), and the Accessibility permission 
 Prerequisites: Xcode with the macOS 14 SDK or later, and a Rust toolchain (`cargo`, via [rustup](https://rustup.rs)).
 
 ```bash
-bash build.sh                       # Rust → Xcode → quits Zaplr, installs it in /Applications and restarts it
-cd Zaplr/Rust && cargo test         # Rust tests
-
-# Swift tests need the Rust dylib first
-(cd Zaplr/Rust && cargo build --release) && mkdir -p Zaplr/Frameworks && cp Zaplr/Rust/target/release/libzaplr.dylib Zaplr/Frameworks/
-xcodebuild test -scheme Zaplr -destination 'platform=macOS'
+bash build.sh                                                # builds, quits Zaplr, installs it in /Applications and restarts it
+xcodebuild test -scheme Zaplr -destination 'platform=macOS'  # Swift tests
+cd Zaplr/Rust && cargo test                                  # Rust tests
 ```
+
+Xcode builds the Rust library itself (`cargo build --release` in the "Build Rust Library" phase, using `~/.cargo/bin/cargo` when present, else `cargo` from `PATH`).
 
 The project signs with the maintainer's development team. Outside that team, sign ad hoc by appending `DEVELOPMENT_TEAM= CODE_SIGN_IDENTITY=-` to `bash build.sh` or `xcodebuild` (or pass your own `DEVELOPMENT_TEAM=<team id>`). An ad hoc signature changes on every build, so macOS asks for the Accessibility permission again after each rebuild.
 
 ## Release
 
-1. Bump `CURRENT_PROJECT_VERSION` (integer, compared by Sparkle; `build.sh` refuses a build number that doesn't exceed the one in `website/public/appcast.xml`) and, if needed, `MARKETING_VERSION` in the Xcode project.
+1. Bump `CURRENT_PROJECT_VERSION` (integer, compared by Sparkle; `build.sh` refuses a build number that doesn't exceed the one in `website/public/appcast.xml`) and `MARKETING_VERSION` (`build.sh` refuses a version whose `Zaplr-<version>.dmg` already exists) in the Xcode project.
 2. Once, export the Sparkle EdDSA private key: `build/SourcePackages/artifacts/sparkle/Sparkle/bin/generate_keys -x .sparkle-keys/sparkle_private_key` (the tools appear after a first `bash build.sh`; without `-x`, `generate_keys` creates the key in the Keychain and prints the `SUPublicEDKey`).
 3. `RELEASE=1 CODE_SIGN_IDENTITY="Developer ID Application: …" bash build.sh` re-signs with Developer ID, builds `website/public/download/Zaplr-<version>.dmg`, notarizes and staples it (notarytool keychain profile `Zaplr`), regenerates `website/public/appcast.xml` with Sparkle's `generate_appcast` and copies the DMG to `Zaplr.dmg`.
 4. Deploy the website.

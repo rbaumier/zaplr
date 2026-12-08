@@ -1,4 +1,5 @@
 import ApplicationServices
+import Foundation
 
 /// Apps whose windows hold an AXWebArea and an address bar.
 enum Browsers {
@@ -22,17 +23,15 @@ enum Browsers {
     }
 
     /// The window's AXDocument (Safari, Chrome), else its address bar: an http(s) text field outside the page.
-    static func currentURL(in window: AXUIElement) -> String? {
+    static func currentURL(in window: AXUIElement, deadline: Date) -> String? {
         if let document = AX.text(window, kAXDocumentAttribute) { return document }
-        var visited = 0
-        return addressBarURL(in: window, visited: &visited)
+        var budget = NodeBudget(nodes: 300, deadline: deadline)
+        return addressBarURL(in: window, budget: &budget)
     }
 
-    private static func addressBarURL(in element: AXUIElement, visited: inout Int) -> String? {
-        let nodeBudget = 300
+    private static func addressBarURL(in element: AXUIElement, budget: inout NodeBudget) -> String? {
         for child in AX.children(element) {
-            guard visited < nodeBudget else { return nil }
-            visited += 1
+            guard budget.spend() else { return nil }
             let role = AX.role(child)
             // The page itself can be huge and never holds the address bar.
             if role == "AXWebArea" { continue }
@@ -40,7 +39,7 @@ enum Browsers {
                value.hasPrefix("http://") || value.hasPrefix("https://") {
                 return value
             }
-            if let url = addressBarURL(in: child, visited: &visited) { return url }
+            if let url = addressBarURL(in: child, budget: &budget) { return url }
         }
         return nil
     }

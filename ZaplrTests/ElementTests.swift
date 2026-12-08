@@ -2,12 +2,89 @@ import XCTest
 @testable import Zaplr
 
 final class ElementTests: XCTestCase {
-    func testInputModeShowsOnlyEditableElements() {
-        let field = element("Name", role: "AXTextField", x: 0, y: 0, width: 50, height: 20, isEditable: true)
-        let button = element("OK", x: 0, y: 0, width: 50, height: 20, isEditable: false)
+    func testInputModeShowsOnlyTextInputs() {
+        let field = element("Name", role: "AXTextField", x: 0, y: 0, width: 50, height: 20)
+        let button = element("OK", x: 0, y: 0, width: 50, height: 20)
         XCTAssertTrue(button.isVisible(in: .all))
         XCTAssertFalse(button.isVisible(in: .input))
         XCTAssertTrue(field.isVisible(in: .input))
+    }
+
+    func testTextRolesAreTextInputsWhateverTheirSettability() {
+        for role in ["AXTextField", "AXTextArea", "AXSearchField"] {
+            XCTAssertEqual(ElementKind(role: role, subrole: nil, isValueSettable: false), .textInput, role)
+        }
+    }
+
+    func testEditableComboBoxIsATextInput() {
+        // Google's search box is `<textarea role=combobox>`: Return must focus it, and ⌥I must list it.
+        XCTAssertEqual(ElementKind(role: "AXComboBox", subrole: nil, isValueSettable: true), .textInput)
+        XCTAssertEqual(ElementKind(role: "AXComboBox", subrole: nil, isValueSettable: false), .popUp)
+    }
+
+    func testControlsWithASettableStateAreNotTextInputs() {
+        // Their settable value is a state (checked, selected…), not text: they stay out of ⌥I.
+        XCTAssertEqual(ElementKind(role: "AXCheckBox", subrole: nil, isValueSettable: true), .toggle)
+        XCTAssertEqual(ElementKind(role: "AXRadioButton", subrole: nil, isValueSettable: true), .toggle)
+        XCTAssertEqual(ElementKind(role: "AXRadioButton", subrole: "AXTabButton", isValueSettable: true), .tab)
+        XCTAssertEqual(ElementKind(role: "AXTab", subrole: nil, isValueSettable: true), .tab)
+        XCTAssertEqual(ElementKind(role: "AXPopUpButton", subrole: nil, isValueSettable: true), .popUp)
+        XCTAssertEqual(ElementKind(role: "AXButton", subrole: nil, isValueSettable: true), .button)
+        XCTAssertEqual(ElementKind(role: "AXRadioGroup", subrole: nil, isValueSettable: true), .other)
+    }
+
+    func testOtherRolesAreTextInputsOnlyWhenTheirValueIsSettable() {
+        XCTAssertEqual(ElementKind(role: "AXGroup", subrole: nil, isValueSettable: true), .textInput, "contenteditable")
+        XCTAssertEqual(ElementKind(role: "AXGroup", subrole: nil, isValueSettable: false), .other)
+        XCTAssertEqual(ElementKind(role: "AXLink", subrole: nil, isValueSettable: false), .link)
+        XCTAssertEqual(ElementKind(role: "AXMenuItem", subrole: nil, isValueSettable: false), .menuItem)
+        XCTAssertEqual(ElementKind(role: "AXRow", subrole: nil, isValueSettable: false), .listItem)
+    }
+
+    func testSettabilityIsReadOnlyWhenTheRoleNeedsIt() {
+        var reads = 0
+        func settable() -> Bool { reads += 1; return true }
+        _ = ElementKind(role: "AXLink", subrole: nil, isValueSettable: settable())
+        _ = ElementKind(role: "AXTextField", subrole: nil, isValueSettable: settable())
+        XCTAssertEqual(reads, 0, "each read is an IPC to the target app")
+        _ = ElementKind(role: "AXComboBox", subrole: nil, isValueSettable: settable())
+        XCTAssertEqual(reads, 1)
+    }
+
+    func testNodeBudgetStopsAtItsNodeCount() {
+        var budget = NodeBudget(nodes: 2, deadline: .distantFuture)
+        XCTAssertEqual([budget.spend(), budget.spend(), budget.spend()], [true, true, false])
+    }
+
+    func testNodeBudgetStopsAtTheDeadline() {
+        var budget = NodeBudget(nodes: 100, deadline: .distantPast)
+        XCTAssertFalse(budget.spend())
+    }
+
+    func testOverlapRemovalMatchesThePairwiseRuleOnRandomLayouts() {
+        var generator = SplitMix64(seed: 42)
+        for _ in 0..<50 {
+            let elements = (0..<120).map { index in
+                element(
+                    "\(index)",
+                    role: ["AXButton", "AXGroup", "AXLink"][Int(generator.next() % 3)],
+                    x: CGFloat(generator.next() % 300), y: CGFloat(generator.next() % 300),
+                    width: CGFloat(generator.next() % 120 + 1), height: CGFloat(generator.next() % 60 + 1)
+                )
+            }
+            XCTAssertEqual(WebAreaExtractor.removingOverlaps(elements).map(\.title), pairwiseRemovingOverlaps(elements).map(\.title))
+        }
+    }
+
+    func testOverlapRemovalScalesToLargePages() {
+        // 5,000 targets in a 50-column grid with an overlapping twin each: 1.3 s with the pairwise scan, 50 ms swept (debug build).
+        let elements = (0..<5000).map { index in
+            let cell = index / 2
+            return element("\(index)", x: CGFloat(cell % 50) * 40 + CGFloat(index % 2), y: CGFloat(cell / 50) * 30, width: 38, height: 28)
+        }
+        let start = Date()
+        XCTAssertEqual(WebAreaExtractor.removingOverlaps(elements).count, 2500)
+        XCTAssertLessThan(Date().timeIntervalSince(start), 0.2)
     }
 
     func testIdentityWithoutAXNodeIsTitleAndFrame() {
@@ -92,5 +169,41 @@ final class ElementTests: XCTestCase {
         let positions = Rust.placeLabels(screenSize: CGSize(width: 1000, height: 800), labels: [label])
         XCTAssertEqual(positions.map(\.point), [CGPoint(x: 80, y: 192)])
         XCTAssertEqual(positions.map(\.isDefaultPosition), [true])
+    }
+}
+
+/// The original O(n²) overlap rule, kept as the oracle for the sweep.
+private func pairwiseRemovingOverlaps(_ elements: [UIElement]) -> [UIElement] {
+    func area(_ rect: CGRect) -> CGFloat { rect.width * rect.height }
+    var removed = Set<Int>()
+    for i in elements.indices where !removed.contains(i) {
+        for j in elements.indices.dropFirst(i + 1) where !removed.contains(j) {
+            let a = elements[i], b = elements[j]
+            let overlap = a.frame.intersection(b.frame)
+            guard !overlap.isNull else { continue }
+            let smaller = min(area(a.frame), area(b.frame))
+            let larger = max(area(a.frame), area(b.frame))
+            guard smaller > 0, area(overlap) / smaller > 0.8, larger <= smaller * 4 else { continue }
+            let aInteractive = WebAreaExtractor.interactiveRoles.contains(a.role)
+            let loser = aInteractive != WebAreaExtractor.interactiveRoles.contains(b.role)
+                ? (aInteractive ? j : i)
+                : (area(a.frame) >= area(b.frame) ? j : i)
+            removed.insert(loser)
+            if loser == i { break }
+        }
+    }
+    return elements.indices.filter { !removed.contains($0) }.map { elements[$0] }
+}
+
+/// Deterministic pseudo-random numbers, so a failing layout reproduces.
+private struct SplitMix64 {
+    var state: UInt64
+    init(seed: UInt64) { state = seed }
+    mutating func next() -> UInt64 {
+        state &+= 0x9E37_79B9_7F4A_7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+        return z ^ (z >> 31)
     }
 }

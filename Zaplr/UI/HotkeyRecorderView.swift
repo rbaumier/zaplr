@@ -1,177 +1,105 @@
-import SwiftUI
 import Carbon
+import SwiftUI
 
+/// Click, then press a key with at least one modifier. Escape cancels; the cross resets to the default.
 struct HotkeyRecorderView: View {
-    let id: String
+    let hotkey: Hotkey
     let label: String
-    @Binding var keyCode: UInt32
-    @Binding var modifiers: UInt32
-    @Binding var activeRecordingId: String?
+    @Binding var recording: Hotkey?
+    var onChange: () -> Void
 
-    @State private var eventMonitor: Any?
+    @AppStorage private var keyCode: Int
+    @AppStorage private var modifiers: Int
+    @State private var monitor: Any?
 
-    private var isRecording: Bool {
-        activeRecordingId == id
+    init(hotkey: Hotkey, label: String, recording: Binding<Hotkey?>, onChange: @escaping () -> Void) {
+        self.hotkey = hotkey
+        self.label = label
+        _recording = recording
+        self.onChange = onChange
+        _keyCode = AppStorage(wrappedValue: Int(hotkey.defaultKeyCode), hotkey.keyCodeDefaultsKey)
+        _modifiers = AppStorage(wrappedValue: Int(hotkey.defaultModifiers), hotkey.modifiersDefaultsKey)
     }
+
+    private var isRecording: Bool { recording == hotkey }
 
     var body: some View {
         HStack {
-            Text(label)
-                .frame(width: 160, alignment: .leading)
-
+            Text(label).frame(width: 160, alignment: .leading)
             HStack(spacing: 8) {
-                Text(displayString)
+                Text(isRecording ? "Press keys..." : keyCode == 0 ? "Record" : Self.format(keyCode: UInt32(keyCode), modifiers: UInt32(modifiers)))
                     .font(.system(size: 16, design: .monospaced))
-                    .tracking(isRecording || keyCode == 0 ? 0 : 2) // Espace seulement pour les shortcuts
+                    .tracking(isRecording || keyCode == 0 ? 0 : 2)
                     .frame(minWidth: 150, alignment: .leading)
                     .padding(8)
-                    .background(Color.gray.opacity(0.1))
-                    .clipShape(.rect(cornerRadius: 6))
-                    .onTapGesture {
-                        if !isRecording {
-                            startRecording()
-                        }
-                    }
-
+                    .background(Color.gray.opacity(0.1), in: .rect(cornerRadius: 6))
+                    .onTapGesture { if !isRecording { startRecording() } }
                 if isRecording {
-                    Button(action: stopRecording) {
-                        Text("⎋")
-                            .font(.system(size: 14))
-                            .foregroundStyle(.secondary)
-                    }
-                    .buttonStyle(.plain)
-                    .help("Cancel (ESC)")
+                    Button("⎋", action: stopRecording)
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.secondary)
+                        .help("Cancel (ESC)")
                 } else if keyCode != 0 {
-                    Button(action: clearHotkey) {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(.secondary)
+                    Button {
+                        save(keyCode: 0, modifiers: 0)
+                    } label: {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
                     }
                     .buttonStyle(.plain)
                     .help("Clear shortcut")
                 }
             }
         }
-        .onDisappear {
-            if let monitor = eventMonitor {
-                NSEvent.removeMonitor(monitor)
-                eventMonitor = nil
-            }
-        }
+        .onDisappear(perform: stopRecording)
     }
 
-    private var displayString: String {
-        if isRecording {
-            return "Press keys..."
-        }
-        if keyCode == 0 {
-            return "Record"
-        }
-        return formatHotkey(keyCode: keyCode, modifiers: modifiers)
-    }
-
-    private func clearHotkey() {
-        keyCode = 0
-        modifiers = 0
-    }
-
-    func formatHotkey(keyCode: UInt32, modifiers: UInt32) -> String {
-        var modifierSymbols = ""
-
-        if modifiers & UInt32(controlKey) != 0 { modifierSymbols += "⌃" }
-        if modifiers & UInt32(optionKey) != 0 { modifierSymbols += "⌥" }
-        if modifiers & UInt32(shiftKey) != 0 { modifierSymbols += "⇧" }
-        if modifiers & UInt32(cmdKey) != 0 { modifierSymbols += "⌘" }
-
-        // Convert keyCode to character
-        let keyChar = keyCodeToString(keyCode)
-
-        // Return with larger modifiers
-        return modifierSymbols + " " + keyChar
-    }
-
-    func keyCodeToString(_ code: UInt32) -> String {
-        // Map common keycodes to characters
-        switch code {
-        case 0: return "A"
-        case 1: return "S"
-        case 2: return "D"
-        case 3: return "F"
-        case 4: return "H"
-        case 5: return "G"
-        case 6: return "Z"
-        case 7: return "X"
-        case 8: return "C"
-        case 9: return "V"
-        case 11: return "B"
-        case 12: return "Q"
-        case 13: return "W"
-        case 14: return "E"
-        case 15: return "R"
-        case 16: return "Y"
-        case 17: return "T"
-        case 31: return "O"
-        case 32: return "U"
-        case 34: return "I"
-        case 35: return "P"
-        case 37: return "L"
-        case 38: return "J"
-        case 40: return "K"
-        case 45: return "N"
-        case 46: return "M"
-        case 49: return "Space"
-        case 36: return "Return"
-        case 48: return "Tab"
-        case 51: return "Delete"
-        case 53: return "Escape"
-        default: return "Key\(code)"
-        }
+    private func save(keyCode: Int, modifiers: Int) {
+        self.keyCode = keyCode
+        self.modifiers = modifiers
+        onChange()
     }
 
     private func startRecording() {
-        activeRecordingId = id
-
-        eventMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            // Handle ESC to cancel
+        recording = hotkey
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             if event.keyCode == 53 {
-                self.stopRecording()
+                stopRecording()
                 return nil
             }
-
-            let newKeyCode = UInt32(event.keyCode)
-            let newModifiers = event.modifierFlags.carbonModifiers
-
-            // Validation: must have at least one modifier
-            guard newModifiers != 0 else {
-                return nil // Silent rejection, stay recording
-            }
-
-            // Update the bindings
-            self.keyCode = newKeyCode
-            self.modifiers = newModifiers
-
-            self.stopRecording()
+            let modifiers = event.modifierFlags.carbonModifiers
+            // A bare key would hijack normal typing.
+            guard modifiers != 0 else { return nil }
+            save(keyCode: Int(event.keyCode), modifiers: Int(modifiers))
+            stopRecording()
             return nil
         }
     }
 
     private func stopRecording() {
-        if activeRecordingId == id {
-            activeRecordingId = nil
-        }
-        if let monitor = eventMonitor {
-            NSEvent.removeMonitor(monitor)
-            eventMonitor = nil
-        }
+        if isRecording { recording = nil }
+        monitor.map(NSEvent.removeMonitor)
+        monitor = nil
     }
+
+    static func format(keyCode: UInt32, modifiers: UInt32) -> String {
+        let symbols = [(controlKey, "⌃"), (optionKey, "⌥"), (shiftKey, "⇧"), (cmdKey, "⌘")]
+            .filter { modifiers & UInt32($0.0) != 0 }
+            .map(\.1)
+            .joined()
+        return "\(symbols) \(keyNames[keyCode] ?? "Key\(keyCode)")"
+    }
+
+    private static let keyNames: [UInt32: String] = [
+        0: "A", 1: "S", 2: "D", 3: "F", 4: "H", 5: "G", 6: "Z", 7: "X", 8: "C", 9: "V", 11: "B", 12: "Q", 13: "W", 14: "E",
+        15: "R", 16: "Y", 17: "T", 31: "O", 32: "U", 34: "I", 35: "P", 37: "L", 38: "J", 40: "K", 45: "N", 46: "M",
+        36: "Return", 48: "Tab", 49: "Space", 51: "Delete", 53: "Escape",
+    ]
 }
 
 extension NSEvent.ModifierFlags {
     var carbonModifiers: UInt32 {
-        var result: UInt32 = 0
-        if contains(.control) { result |= UInt32(controlKey) }
-        if contains(.option) { result |= UInt32(optionKey) }
-        if contains(.shift) { result |= UInt32(shiftKey) }
-        if contains(.command) { result |= UInt32(cmdKey) }
-        return result
+        [(NSEvent.ModifierFlags.control, controlKey), (.option, optionKey), (.shift, shiftKey), (.command, cmdKey)]
+            .filter { contains($0.0) }
+            .reduce(0) { $0 | UInt32($1.1) }
     }
 }

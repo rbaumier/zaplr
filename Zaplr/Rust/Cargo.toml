@@ -7,10 +7,6 @@ edition = "2021"
 crate-type = ["cdylib", "rlib"]
 name = "zaplr"
 
-[features]
-default = []
-debug-logging = []
-
 [dependencies]
 fuzzy-matcher = "0.3"
 strsim = "0.11"

@@ -1,258 +1,51 @@
-import Foundation
 import ApplicationServices
 
-// MARK: - Navigation Direction
-
-/// Direction for spatial navigation
-enum NavigationDirection {
-    case up
-    case down
-    case left
-    case right
+enum NavigationDirection: UInt8 {
+    // Raw values are the Rust spatial navigation encoding.
+    case up = 0, down, left, right
 }
 
-// MARK: - Filter Mode
-
-/// Filter mode for element visibility
-enum FilterMode: String {
-    case all = "All"
-    case input = "Input"
-
-    /// Human-readable display name
-    var displayName: String {
-        switch self {
-        case .all:
-            return "All Elements"
-        case .input:
-            return "Filter: Input"
-        }
-    }
-
-    /// Check if element should be visible in this mode
-    func shouldShow(element: UIElement) -> Bool {
-        switch self {
-        case .all:
-            return true
-        case .input:
-            return element.isEditable
-        }
-    }
+enum FilterMode {
+    case all
+    case input
 }
 
-// MARK: - Accessibility Constants
-
-/// Type-safe accessibility role constants
-/// Used for role comparisons instead of string literals
-enum AXRole: String {
-    case staticText = "AXStaticText"
-    case link = "AXLink"
-    case button = "AXButton"
-    case textField = "AXTextField"
-    case image = "AXImage"
-    case graphic = "AXGraphic"
-    case group = "AXGroup"
-    case cell = "AXCell"
-    case row = "AXRow"
-    case outlineRow = "AXOutlineRow"
-    case webArea = "AXWebArea"
-    case application = "AXApplication"
-    case window = "AXWindow"
-    case list = "AXList"
-    case outline = "AXOutline"
-    case table = "AXTable"
-    case scrollArea = "AXScrollArea"
-    case scrollBar = "AXScrollBar"
-    case toolbar = "AXToolbar"
-    case menu = "AXMenu"
-    case menuBar = "AXMenuBar"
-    case menuBarItem = "AXMenuBarItem"
-    case menuItem = "AXMenuItem"
-    case popUpButton = "AXPopUpButton"
-    case radioButton = "AXRadioButton"
-    case checkBox = "AXCheckBox"
-    case textArea = "AXTextArea"
-    case comboBox = "AXComboBox"
-    case searchField = "AXSearchField"
-    case document = "AXDocument"
-    case splitter = "AXSplitter"
-    case heading = "AXHeading"
-    case dateField = "AXDateField"
-
-    // Special buttons
-    case closeButton = "AXCloseButton"
-    case minimizeButton = "AXMinimizeButton"
-    case zoomButton = "AXZoomButton"
-    case fullScreenButton = "AXFullScreenButton"
+enum ClickType {
+    case normal
+    case cmdClick
+    case rightClick
 }
 
-/// Type-safe accessibility attribute constants
-enum AXAttribute: String {
-    case uiElementsForSearchPredicate = "AXUIElementsForSearchPredicate"
-    case visibleOnly = "AXVisibleOnly"
-    case immediateDescendantsOnly = "AXImmediateDescendantsOnly"
-    case searchKey = "AXSearchKey"
-    case direction = "AXDirection"
-    case resultsLimit = "AXResultsLimit"
-    case directionNext = "AXDirectionNext"
-
-    // Search keys for specific element types
-    case buttonSearchKey = "AXButtonSearchKey"
-    case checkBoxSearchKey = "AXCheckBoxSearchKey"
-    case linkSearchKey = "AXLinkSearchKey"
-    case textFieldSearchKey = "AXTextFieldSearchKey"
-    case graphicSearchKey = "AXGraphicSearchKey"
-    case radioGroupSearchKey = "AXRadioGroupSearchKey"
-    case controlSearchKey = "AXControlSearchKey"
-    case staticTextSearchKey = "AXStaticTextSearchKey"
-}
-
-// MARK: - Element Source
-
-/// Tracks whether a UIElement was extracted via Swift or Rust
-enum ElementSource {
-    case swift(AXUIElement)
-    case rust
-
-    var axElement: AXUIElement? {
-        switch self {
-        case .swift(let element): return element
-        case .rust: return nil
-        }
-    }
-}
-
+/// An on-screen element the user can target. `axElement` is nil only for synthetic elements (tests).
 struct UIElement {
     let title: String
-    let role: String  // Keep String for Rust FFI compatibility
+    let role: String
     let frame: CGRect
-    let searchAliases: [String]  // Alternative search terms (e.g., placeholder for input fields)
-    let source: ElementSource
+    var searchAliases: [String] = []
+    let axElement: AXUIElement?
     let isFromMainContent: Bool
 
-    var axElement: AXUIElement? {
-        return source.axElement
-    }
+    static let textInputRoles: Set<String> = ["AXTextField", "AXTextArea", "AXSearchField"]
 
-    var searchableText: String {
-        "\(title) \(role)"
-    }
+    var isTextInput: Bool { Self.textInputRoles.contains(role) }
 
-    /// Returns true if this element's value attribute is settable (editable text input)
+    /// Value attribute is settable and the role is a text input (radio buttons, checkboxes, tabs… also have settable values).
     var isEditable: Bool {
-        guard let element = axElement else { return true }  // Assume editable if no AX access
-        var settable: DarwinBoolean = false
-        let result = AXUIElementIsAttributeSettable(element, kAXValueAttribute as CFString, &settable)
-        guard result == .success && settable.boolValue else { return false }
-
-        // Exclude non-text-input roles whose value is technically settable
-        // (e.g., radio buttons from role="tab", checkboxes, popup menus)
-        let nonTextRoles = ["AXRadioButton", "AXCheckBox", "AXPopUpButton", "AXTab", "AXButton"]
-        return !nonTextRoles.contains(role)
+        guard let axElement else { return true }
+        let nonTextRoles: Set<String> = ["AXRadioButton", "AXCheckBox", "AXPopUpButton", "AXTab", "AXButton"]
+        return AX.isSettable(axElement, kAXValueAttribute) && !nonTextRoles.contains(role)
     }
 
-    // MARK: - Type-safe role checking
-
-    /// Check if this element has the specified role
-    func hasRole(_ axRole: AXRole) -> Bool {
-        return role == axRole.rawValue
+    func isVisible(in mode: FilterMode) -> Bool {
+        mode == .all || isEditable
     }
 
-    /// Check if this element's role matches any of the specified roles
-    func hasAnyRole(_ roles: [AXRole]) -> Bool {
-        return roles.contains { role == $0.rawValue }
-    }
-
-    /// Check if any child is a heading
-    /// Used for Google Search: result links contain an <h3> heading
-    func hasHeadingAsFirstChild() -> Bool {
-        guard let element = axElement else { return false }
-
-        var children: AnyObject?
-        guard AXUIElementCopyAttributeValue(element, kAXChildrenAttribute as CFString, &children) == .success,
-              let childrenArray = children as? [AXUIElement] else {
-            return false
-        }
-
-        for child in childrenArray {
-            var roleValue: AnyObject?
-            if AXUIElementCopyAttributeValue(child, kAXRoleAttribute as CFString, &roleValue) == .success,
-               let childRole = roleValue as? String,
-               childRole == AXRole.heading.rawValue {
-                return true
-            }
-        }
-        return false
-    }
-
-    /// Get the first heading child element if it exists
-    /// Returns a UIElement for the heading child
-    func getHeadingChild() -> UIElement? {
-        guard let element = axElement else { return nil }
-
-        var children: AnyObject?
-        guard AXUIElementCopyAttributeValue(element, kAXChildrenAttribute as CFString, &children) == .success,
-              let childrenArray = children as? [AXUIElement] else {
-            return nil
-        }
-
-        for child in childrenArray {
-            var roleValue: AnyObject?
-            guard AXUIElementCopyAttributeValue(child, kAXRoleAttribute as CFString, &roleValue) == .success,
-                  let childRole = roleValue as? String,
-                  childRole == AXRole.heading.rawValue else {
-                continue
-            }
-
-            var titleValue: AnyObject?
-            AXUIElementCopyAttributeValue(child, kAXTitleAttribute as CFString, &titleValue)
-            let title = (titleValue as? String) ?? ""
-
-            var positionValue: AnyObject?
-            var sizeValue: AnyObject?
-            AXUIElementCopyAttributeValue(child, kAXPositionAttribute as CFString, &positionValue)
-            AXUIElementCopyAttributeValue(child, kAXSizeAttribute as CFString, &sizeValue)
-
-            var point = CGPoint.zero
-            var size = CGSize.zero
-            if let pos = AXSafeCast.toCGPoint(positionValue) { point = pos }
-            if let sz = AXSafeCast.toCGSize(sizeValue) { size = sz }
-
-            return UIElement(
-                title: title,
-                role: AXRole.heading.rawValue,
-                frame: CGRect(origin: point, size: size),
-                axElement: child,
-                isFromMainContent: self.isFromMainContent
-            )
-        }
-        return nil
-    }
-
-    // MARK: - Initializers
-
-    /// Initialize from Swift AX extraction
-    init(title: String, role: String, frame: CGRect, searchAliases: [String] = [], axElement: AXUIElement, isFromMainContent: Bool) {
-        self.title = title
-        self.role = role
-        self.frame = frame
-        self.searchAliases = searchAliases
-        self.source = .swift(axElement)
-        self.isFromMainContent = isFromMainContent
-    }
-
-    /// Initialize from Rust extraction
-    init(title: String, role: String, frame: CGRect, searchAliases: [String] = [], isFromMainContent: Bool) {
-        self.title = title
-        self.role = role
-        self.frame = frame
-        self.searchAliases = searchAliases
-        self.source = .rust
-        self.isFromMainContent = isFromMainContent
+    /// Same visual element: identity of the AX node when available, else title + frame.
+    func isSame(as other: UIElement) -> Bool {
+        if let mine = axElement, let theirs = other.axElement { return CFEqual(mine, theirs) }
+        return frame == other.frame && title == other.title
     }
 }
 
-// SAFETY: UIElement instances are created on the main thread during extraction,
-// then passed read-only to Rust/rendering. AXUIElement refs are only dereferenced
-// on the main thread via ClickHandler. No concurrent AX API calls occur after handoff.
-extension ElementSource: @unchecked Sendable {}
+// SAFETY: elements are built during extraction then only read; AX refs are dereferenced on the main thread.
 extension UIElement: @unchecked Sendable {}

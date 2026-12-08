@@ -2,75 +2,44 @@ import XCTest
 @testable import Zaplr
 
 final class ClickHandlerTests: XCTestCase {
+    // Target spans x 100...300, y 100...150; center (200, 125); edge points sit 5 px inside.
+    private let target = element("Target", 100, 100, 200, 50)
 
-    var handler: ClickHandler!
-
-    override func setUp() {
-        super.setUp()
-        handler = ClickHandler()
+    func testCenterWhenNothingOverlaps() {
+        let point = ClickHandler.safeClickPoint(for: target, among: [target, element("Far", 500, 500, 100, 30)])
+        XCTAssertEqual(point, CGPoint(x: 200, y: 125))
     }
 
-    override func tearDown() {
-        handler = nil
-        super.tearDown()
+    func testLeftEdgeWhenCenterIsCovered() {
+        let point = ClickHandler.safeClickPoint(for: target, among: [target, element("Cover", 150, 90, 200, 70)])
+        XCTAssertEqual(point, CGPoint(x: 105, y: 125))
     }
 
-    // MARK: - Initialization
-
-    func testClickHandlerCanBeInstantiated() {
-        let h = ClickHandler()
-        XCTAssertNotNil(h)
+    func testRightEdgeWhenLeftHalfIsCovered() {
+        let point = ClickHandler.safeClickPoint(for: target, among: [target, element("Cover", 50, 50, 160, 150)])
+        XCTAssertEqual(point, CGPoint(x: 295, y: 125))
     }
 
-    // MARK: - setAllElements
-
-    func testSetAllElementsWithEmptyArray() {
-        handler.setAllElements([])
-        // Should not crash
+    func testCenterWhenEveryCandidateIsCovered() {
+        let point = ClickHandler.safeClickPoint(for: target, among: [target, element("Cover", 0, 0, 1000, 1000)])
+        XCTAssertEqual(point, CGPoint(x: 200, y: 125))
     }
 
-    func testSetAllElementsWithPopulatedArray() {
-        let elements = [
-            makeElement(title: "Button 1", role: .button, x: 0, y: 0),
-            makeElement(title: "Link 1", role: .link, x: 100, y: 100),
-            makeElement(title: "Text", role: .staticText, x: 200, y: 200),
-        ]
-
-        handler.setAllElements(elements)
-        // Should not crash
+    func testTinyTargetFallsBackToCenter() {
+        let tiny = element("Tiny", 10, 10, 6, 6)
+        let point = ClickHandler.safeClickPoint(for: tiny, among: [tiny, element("Cover", 0, 0, 20, 20)])
+        XCTAssertEqual(point, CGPoint(x: 13, y: 13))
     }
 
-    func testSetAllElementsCanBeCalledMultipleTimes() {
-        handler.setAllElements([makeElement(title: "A", role: .button, x: 0, y: 0)])
-        handler.setAllElements([makeElement(title: "B", role: .link, x: 50, y: 50)])
-        handler.setAllElements([])
-        // Should not crash, each call replaces previous
+    func testTargetIsNotItsOwnOverlap() {
+        let twin = element("Target", 100, 100, 200, 50)
+        XCTAssertEqual(ClickHandler.safeClickPoint(for: target, among: [twin]), CGPoint(x: 200, y: 125))
     }
 
-    // MARK: - setAllElements with large data
-
-    func testSetAllElementsWithManyElements() {
-        let elements = (0..<1000).map { i in
-            makeElement(
-                title: "Element \(i)",
-                role: .button,
-                x: Double(i % 100) * 10,
-                y: Double(i / 100) * 50
-            )
-        }
-
-        handler.setAllElements(elements)
-        // Should handle large arrays without issue
-    }
-
-    // MARK: - Helpers
-
-    private func makeElement(title: String, role: AXRole, x: Double, y: Double) -> UIElement {
-        UIElement(
-            title: title,
-            role: role.rawValue,
-            frame: CGRect(x: x, y: y, width: 100, height: 30),
-            isFromMainContent: false
-        )
+    func testSameFrameDifferentTitleIsAnOverlap() {
+        let other = element("Other", 100, 100, 200, 50)
+        XCTAssertEqual(ClickHandler.safeClickPoint(for: target, among: [other]), CGPoint(x: 200, y: 125), "every candidate is covered")
+        let partial = element("Other", 150, 90, 200, 70)
+        XCTAssertEqual(ClickHandler.safeClickPoint(for: target, among: [partial]), CGPoint(x: 105, y: 125))
     }
 }

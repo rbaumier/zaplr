@@ -10,44 +10,42 @@ macOS menu bar app for keyboard-driven element selection via Accessibility APIs.
 ## Architecture
 
 ```
-Hotkey → ExtractionCoordinator → AccessibilityExtractor (AX tree traversal)
-       → ElementFilterEngine (strategy pattern: Finder, Browser, Google)
-       → ElementSearchService (fuzzy match via Rust)
-       → HighlightCoordinator → Rust StateMachine (state diffs)
-       → HighlightRenderer (Metal borders + CATextLayer labels)
-       → ClickHandler (AXPerformAction / CGEvent)
+HotkeyManager (Carbon hotkeys + ⌘, event tap) → AppDelegate
+  → OverlayController (search panel, results, selection, key handling)
+      → ElementExtractor (AX tree walk, 5 s cache) → ElementFactory / WebAreaExtractor / GoogleSearchFilter
+      → Rust.search / Rust.neighbor (fuzzy search, spatial navigation)
+      → HighlightOverlay (CAShapeLayer boxes, labels placed by Rust)
+      → ClickHandler (AXPress / CGEvent clicks, AX focus)
 ```
 
 ### Swift (Zaplr/)
-- `Core/` — UIElement, Extraction, ElementFilter, AXRole/AXAttribute enums, HotkeyManager
-- `Services/` — ClickHandler, ElementSearchService, HighlightCoordinator, KeyboardEventRouter
-- `Rendering/` — HighlightRenderer (Metal), Shaders.metal
-- `UI/` — OverlayWindow (NSPanel + SearchView), Preferences, License
+- `Core/` — `AX` (all AX reads), `UIElement`, extraction (`ElementExtractor`, `ElementFactory`, `WebAreaExtractor`, `GoogleSearchFilter`), `HotkeyManager`, `LicenseManager`, `Logger`
+- `Services/` — `ClickHandler`
+- `Rendering/` — `HighlightOverlay`, `HighlightLabels` (which label each box gets)
+- `UI/` — `OverlayController`, `SearchView`, preferences, license views, menu bar
 
 ### Rust (Zaplr/Rust/)
-Bridge via `swift-bridge` crate → `libzaplr.dylib`. Swift wrappers in `RustBridge.swift`, `StateMachine.swift`.
-- `extractor/fuzzy_matcher.rs` — SkimV2 + Damerau-Levenshtein fuzzy matching
-- `extractor/label_placement.rs` — greedy placement with spatial grid collision detection
-- `state/mod.rs` — State + StateDiff reducer (FullRender, UpdateSelection, Hide)
+Bridge via `swift-bridge` → `libzaplr.dylib`; generated Swift in `Zaplr/Generated/`; the only Swift callers go through `enum Rust` in `RustBridge.swift`.
+- `search.rs` — SkimV2 + Damerau-Levenshtein fuzzy matching, contextual search
+- `label_placement.rs` — greedy placement with spatial grid collision detection
 - `spatial_navigation.rs` — AABB + angle-based arrow key navigation
+- `bridge.rs` — the only FFI surface
 
 ## Key Patterns
 
-- **Strategy pattern** for element filtering (`ElementFilterStrategy` protocol)
-- **Rust StateMachine** is source of truth for UI state, returns `StateDiff` diffs
-- **Two-phase rendering**: sync Metal borders, then async Rust label placement + CATextLayer
-- **Immutable updates**: `Highlight.withSelectionStyle()` returns new instance
-- **Dual cache** per FilterMode (.all/.input) in ElementSearchService
-- **Batch AX fetching**: `AXUIElementCopyMultipleAttributeValues` (single IPC call)
+- **Selection state lives in `OverlayController`**; `HighlightOverlay` only restyles boxes on selection
+- **Two-phase rendering**: boxes synchronously, then labels after async Rust placement
+- **Extraction off the main thread**: `ElementExtractor.extract` runs in a detached task
+- **Batch AX fetching**: `AX.attributes` uses `AXUIElementCopyMultipleAttributeValues` (single IPC call)
+- **Filter mode** (`.all`/`.input`) is applied to the extracted elements, so switching never re-walks the tree
 
 ## Conventions
 
 - Swift: PascalCase files matching main type. Rust: snake_case modules
-- `UIElement.source` tracks `.swift(AXUIElement)` vs `.rust` origin
-- AX constants wrapped in type-safe enums (`AXRole`, `AXAttribute`)
+- AX roles/attributes are plain strings (`"AXButton"`) or the SDK's `kAX…Attribute` constants
 - Skips `AXSecureTextField` (password fields)
-- Metal: on-demand rendering (`isPaused=true`)
 - Max AX tree recursion depth: 20. Element cache TTL: 5s
+- Xcode project lists files explicitly: adding/removing a `.swift` file needs a `project.pbxproj` update
 
 ## Deploy
 

@@ -7,9 +7,27 @@ enum AX {
         AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 1.5)
     }
 
+    /// The app did not answer in time (AX reports a messaging timeout as `.cannotComplete`): it is hung or busy.
+    struct NotResponding: Error {}
+
     static func attribute(_ element: AXUIElement, _ name: String) -> AnyObject? {
+        try? respondingAttribute(element, name)
+    }
+
+    /// `attribute`, except that a read the app did not answer throws instead of reading as absent.
+    static func respondingAttribute(_ element: AXUIElement, _ name: String) throws(NotResponding) -> AnyObject? {
         var value: AnyObject?
-        return AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success ? value : nil
+        switch AXUIElementCopyAttributeValue(element, name as CFString, &value) {
+        case .success: return value
+        case .cannotComplete: throw NotResponding()
+        default: return nil
+        }
+    }
+
+    /// The app's focused window, else its first window.
+    static func focusedWindow(of app: AXUIElement) throws(NotResponding) -> AXUIElement? {
+        if let focused = try asElement(respondingAttribute(app, kAXFocusedWindowAttribute)) { return focused }
+        return try (respondingAttribute(app, kAXWindowsAttribute) as? [AXUIElement])?.first
     }
 
     /// Single IPC round-trip for several attributes; missing or failed attributes are absent from the result.
@@ -48,8 +66,7 @@ enum AX {
     }
 
     static func element(_ element: AXUIElement, _ name: String) -> AXUIElement? {
-        guard let value = attribute(element, name), CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
-        return (value as! AXUIElement)
+        asElement(attribute(element, name))
     }
 
     static func parent(_ element: AXUIElement) -> AXUIElement? {
@@ -80,6 +97,11 @@ enum AX {
     static func isSettable(_ element: AXUIElement, _ name: String) -> Bool {
         var settable: DarwinBoolean = false
         return AXUIElementIsAttributeSettable(element, name as CFString, &settable) == .success && settable.boolValue
+    }
+
+    private static func asElement(_ object: AnyObject?) -> AXUIElement? {
+        guard let object, CFGetTypeID(object) == AXUIElementGetTypeID() else { return nil }
+        return (object as! AXUIElement)
     }
 
     private static func axValue(_ object: AnyObject?) -> AXValue? {

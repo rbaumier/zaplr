@@ -31,6 +31,46 @@ final class LicenseTests: XCTestCase {
         XCTAssertTrue(LicenseStatus.invalid(message: "revoked").isBlocked)
     }
 
+    // MARK: - Polar answers
+
+    private let now = Date(timeIntervalSince1970: 1_800_000_000)
+
+    private func verdict(_ statusCode: Int?, _ json: String = "") -> License.Verdict {
+        License.verdict(statusCode: statusCode, body: Data(json.utf8), now: now)
+    }
+
+    func testGrantedKeyIsValid() {
+        XCTAssertEqual(verdict(200, #"{"status": "granted", "expires_at": null}"#), .granted)
+        XCTAssertEqual(verdict(200, #"{"status": "granted"}"#), .granted)
+        XCTAssertEqual(verdict(200, #"{"status": "granted", "expires_at": "2027-01-15T10:00:00.123456Z"}"#), .granted)
+    }
+
+    func testExpiredOrNonGrantedKeyIsRejected() {
+        XCTAssertEqual(verdict(200, #"{"status": "granted", "expires_at": "2026-01-15T10:00:00Z"}"#), .rejected)
+        XCTAssertEqual(verdict(200, #"{"status": "revoked", "expires_at": null}"#), .rejected)
+        XCTAssertEqual(verdict(200, "not json"), .rejected)
+    }
+
+    func testClientErrorsRejectTheKey() {
+        for code in [400, 401, 403, 404, 422] {
+            XCTAssertEqual(verdict(code), .rejected, "\(code)")
+        }
+    }
+
+    func testNetworkAndServerTroubleIsUnreachable() {
+        for code in [nil, 429, 500, 502, 503] {
+            guard case .unreachable = verdict(code) else { return XCTFail("\(String(describing: code))") }
+        }
+    }
+
+    func testOfflineGraceLastsThirtyDaysFromLastValidation() {
+        let day: TimeInterval = 86_400
+        let recent = now.addingTimeInterval(-29 * day)
+        XCTAssertEqual(License.offlineStatus(lastValidated: recent, now: now, reason: "Offline"), .validOffline(lastValidated: recent))
+        XCTAssertTrue(License.offlineStatus(lastValidated: now.addingTimeInterval(-30 * day), now: now, reason: "Offline").isBlocked)
+        XCTAssertTrue(License.offlineStatus(lastValidated: nil, now: now, reason: "Offline").isBlocked)
+    }
+
     func testTrialMessagePluralization() {
         XCTAssertEqual(LicenseStatus.trialActive(daysRemaining: 1).displayMessage, "Trial: 1 day remaining")
         XCTAssertEqual(LicenseStatus.trialActive(daysRemaining: 5).displayMessage, "Trial: 5 days remaining")

@@ -4,9 +4,13 @@ Zaplr runs as a 15-day trial, then needs a Polar.sh license key. Code: `Zaplr/Co
 
 - **Trial start**: creation date of `~/Library/Application Support/Zaplr/` (created on first launch). Deleting the folder resets the trial; this is accepted.
 - **Key format**: `ZAPLR-` followed by an uppercase UUID, e.g. `ZAPLR-1234ABCD-5678-9ABC-DEF0-0123456789AB`.
-- **Key storage**: Keychain, service `app.zaplr.license`, account `license-key`. Keys stored in UserDefaults (`license_key`) by older versions move to the Keychain on launch.
-- **Validation**: on launch, `POST https://api.polar.sh/v1/customer-portal/license-keys/validate` with `{key, organization_id: "rbaumier"}`. 200 = valid; 401/403 = invalid.
-- **Offline**: on network errors, 429 or 5xx, the app stays licensed if a validation ever succeeded. The last success is the modification date of `~/Library/Application Support/Zaplr/.do_not_remove`.
+- **Key storage**: Keychain, service `app.zaplr.license`, account `license-key`. A key stored in UserDefaults (`license_key`) by older versions moves to the Keychain once per launch; the UserDefaults copy is deleted only after the Keychain write succeeds. Activation fails with a visible message if the Keychain write fails.
+- **Validation**: on launch and on activation, `POST https://api.polar.sh/v1/customer-portal/license-keys/validate` with `{key, organization_id: "0a537070-a393-4294-9d30-fb3479359548"}` (production org `rbaumier`).
+  - 200 with `status: "granted"` and no past `expires_at` → valid; the marker is written.
+  - 200 not granted, or any other 4xx except 429 (404 = unknown/revoked/expired key, 422 = malformed request) → invalid; the marker is deleted.
+  - Network error, 429 or 5xx → offline grace (below).
+- **Activation** stores the key only after an online grant: it never succeeds offline.
+- **Offline grace**: the app stays licensed for 30 days after the last successful online validation, the modification date of `~/Library/Application Support/Zaplr/.do_not_remove`. The marker exists only after such a validation; past 30 days, or without the marker, the license is invalid until the app reaches Polar again.
 - **Blocking**: an expired trial or an invalid key blocks the show hotkeys and opens the "Trial Expired" window.
 
-Users manage device activations in the Polar.sh customer portal.
+Validation sends no `activation_id`: a Polar license-key benefit with an activation limit would answer 404 to every key, so the benefit must have no activation limit.

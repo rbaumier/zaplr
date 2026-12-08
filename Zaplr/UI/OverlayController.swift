@@ -22,7 +22,7 @@ final class OverlayController {
     @ObservationIgnored private let activate: (NSRunningApplication) -> Void
     /// Best effort: Escape has already dismissed the overlay, so a refusal is not reported.
     @ObservationIgnored private let focus: (UIElement) -> Void
-    @ObservationIgnored private let isZaplrActive: () -> Bool
+    @ObservationIgnored private let isZaplrActive: @MainActor () -> Bool
     /// The app this session targets; nil when hidden.
     @ObservationIgnored private var targetApp: NSRunningApplication?
     /// What a hotkey pressed while Zaplr is frontmost (e.g. from Settings) targets.
@@ -44,7 +44,7 @@ final class OverlayController {
     init(extract: @escaping Extract = { ElementExtractor.extract(from: $0) },
          activate: @escaping (NSRunningApplication) -> Void = { $0.activate() },
          focus: @escaping (UIElement) -> Void = { element in Task { await ClickHandler.focus(element) } },
-         isZaplrActive: @escaping () -> Bool = { NSApp.isActive }) {
+         isZaplrActive: @escaping @MainActor () -> Bool = { NSApp.isActive }) {
         self.extract = extract
         self.activate = activate
         self.focus = focus

@@ -279,7 +279,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "# Runs every build: cargo tracks the Rust sources itself and is a no-op when nothing changed.\n# Xcode does not inherit the login PATH: look where rustup and Homebrew install cargo first.\nset -e\nexport PATH=\"${CARGO_HOME:-$HOME/.cargo}/bin:/opt/homebrew/bin:/usr/local/bin:$PATH\"\ncd \"$PROJECT_DIR/Zaplr/Rust\"\n# The app is arm64 only, whatever the host.\ncargo build --release --target aarch64-apple-darwin\nmkdir -p \"$PROJECT_DIR/Zaplr/Frameworks\"\n# A fresh copy would bump the mtime and relink and re-sign the app on every build.\nDYLIB=target/aarch64-apple-darwin/release/libzaplr.dylib\ncmp -s \"$DYLIB\" \"$PROJECT_DIR/Zaplr/Frameworks/libzaplr.dylib\" || cp \"$DYLIB\" \"$PROJECT_DIR/Zaplr/Frameworks/\"\n";
+			shellScript = "# Runs every build: cargo tracks the Rust sources itself and is a no-op when nothing changed.\n# Xcode does not inherit the login PATH: look where rustup and Homebrew install cargo first.\nset -e\nexport PATH=\"${CARGO_HOME:-$HOME/.cargo}/bin:/opt/homebrew/bin:/usr/local/bin:$PATH\"\ncd \"$PROJECT_DIR/Zaplr/Rust\"\n# The app is arm64 only, whatever the host.\n# Xcode keeps its own target dir: a shell cargo wrapper may redirect Zaplr/Rust/target elsewhere.\nexport CARGO_TARGET_DIR=\"$OBJROOT/cargo\"\ncargo build --release --target aarch64-apple-darwin\nmkdir -p \"$PROJECT_DIR/Zaplr/Frameworks\"\n# A fresh copy would bump the mtime and relink and re-sign the app on every build.\nDYLIB=\"$CARGO_TARGET_DIR/aarch64-apple-darwin/release/libzaplr.dylib\"\ncmp -s \"$DYLIB\" \"$PROJECT_DIR/Zaplr/Frameworks/libzaplr.dylib\" || cp \"$DYLIB\" \"$PROJECT_DIR/Zaplr/Frameworks/\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 

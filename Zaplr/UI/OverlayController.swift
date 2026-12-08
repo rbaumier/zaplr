@@ -12,21 +12,23 @@ final class OverlayController {
     private(set) var error: AccessibilityError?
     private(set) var isVisible = false
     /// Shortcuts are left to the preferences window while it is open.
-    @ObservationIgnored var isPreferencesOpen: () -> Bool = { false }
 
-    @ObservationIgnored private let extractor = ElementExtractor()
     @ObservationIgnored private let highlights = HighlightOverlay()
     @ObservationIgnored private var targetApp: NSRunningApplication?
+    /// The extraction in flight; a result from any other scan is stale and dropped.
+    @ObservationIgnored private var scan: Task<Result<[UIElement], AccessibilityError>, Never>?
     /// Everything extracted from the target window, before the filter mode applies.
     @ObservationIgnored private var extracted: [UIElement] = []
     @ObservationIgnored private var elements: [UIElement] = []
     /// Element a query with a space searches around (contextual search).
-    @ObservationIgnored private var contextIndex = 0
+    @ObservationIgnored private var contextElement: UIElement?
     @ObservationIgnored private lazy var panel = makePanel()
 
     private static let matchesMax = 50
 
     init() {
+        // A hung target app would otherwise block each AX call for the ~6 s default.
+        AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 1.5)
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             let keyCode = event.keyCode, modifiers = event.modifierFlags
             let isConsumed = MainActor.assumeIsolated { self?.handleKeyDown(keyCode, modifiers) ?? false }
@@ -48,14 +50,12 @@ final class OverlayController {
         if isVisible {
             searchQuery = ""
             results = []
-            extractor.invalidateCache()
             rescan()
             return
         }
         // The hotkey can fire while Zaplr is frontmost: keep the app we were targeting.
         targetApp = app?.bundleIdentifier == Bundle.main.bundleIdentifier ? targetApp : app
         isVisible = true
-        extractor.invalidateCache()
         extracted = []
         searchQuery = ""
         results = []
@@ -69,30 +69,38 @@ final class OverlayController {
     func hide() {
         guard isVisible else { return }
         isVisible = false
+        scan?.cancel()
+        scan = nil
         panel.orderOut(nil)
         highlights.hide()
         targetApp?.activate()
         extracted = []
         elements = []
         results = []
+        contextElement = nil
         searchQuery = ""
         filterMode = .all
+        error = nil
     }
 
     /// Escape: leave keyboard focus on the selected element.
     func hideAndFocusSelected() {
-        if results.indices.contains(selectedIndex) {
-            ClickHandler.focus(results[selectedIndex], targetApp: targetApp)
-        }
+        let selected = results.indices.contains(selectedIndex) ? results[selectedIndex] : nil
+        let app = targetApp
         hide()
+        if let selected { ClickHandler.focus(selected, targetApp: app) }
     }
 
     func rescan() {
         guard isVisible else { return }
-        let extractor = extractor, app = targetApp
+        scan?.cancel()
+        let app = targetApp
+        let current = Task.detached(priority: .userInitiated) { ElementExtractor.extract(from: app) }
+        scan = current
         Task {
-            let result = await Task.detached(priority: .userInitiated) { extractor.extract(from: app) }.value
-            guard isVisible else { return }
+            let result = await current.value
+            guard scan == current else { return }
+            scan = nil
             switch result {
             case .success(let found):
                 error = nil
@@ -104,10 +112,11 @@ final class OverlayController {
         }
     }
 
+    /// Re-filters what was extracted; a scan in flight applies the new mode when it lands.
     func setFilterMode(_ mode: FilterMode) {
         guard isVisible else { return }
         filterMode = mode
-        if extracted.isEmpty { rescan() } else { refreshResults() }
+        refreshResults()
     }
 
     // MARK: - Search and selection
@@ -120,9 +129,10 @@ final class OverlayController {
     func updateResults() {
         guard isVisible else { return }
         let isContextual = searchQuery.contains(" ")
+        let contextIndex = isContextual ? contextElement.flatMap { context in elements.firstIndex { $0.isSame(as: context) } } : nil
         // An empty query shows every element; only matches are capped.
-        results = searchQuery.isEmpty ? elements : Array(Rust.search(searchQuery, in: elements, focusedIndex: isContextual ? contextIndex : 0).prefix(Self.matchesMax))
-        highlights.show(results, selectedIndex: 0)
+        results = searchQuery.isEmpty ? elements : Array(Rust.search(searchQuery, in: elements, focusedIndex: contextIndex ?? 0).prefix(Self.matchesMax))
+        highlights.show(results, on: panel.screen)
         select(0)
         if !isContextual { rememberContext() }
     }
@@ -137,7 +147,7 @@ final class OverlayController {
 
     private func rememberContext() {
         guard results.indices.contains(selectedIndex) else { return }
-        contextIndex = elements.firstIndex { $0.isSame(as: results[selectedIndex]) } ?? 0
+        contextElement = results[selectedIndex]
     }
 
     private func moveSelection(_ direction: NavigationDirection) {
@@ -147,8 +157,10 @@ final class OverlayController {
     }
 
     func activate(_ element: UIElement, _ type: ClickType = .normal) {
-        ClickHandler.click(element, type: type, targetApp: targetApp, allElements: extracted)
+        let app = targetApp, allElements = extracted
+        // The panel must be gone first, or a click under it lands in Zaplr.
         hide()
+        ClickHandler.click(element, type: type, targetApp: app, allElements: allElements)
     }
 
     // MARK: - Keyboard
@@ -166,13 +178,11 @@ final class OverlayController {
             hideAndFocusSelected()
             return true
         }
-        guard !isPreferencesOpen() else { return false }
+        // Other keys belong to whichever Zaplr window has focus (e.g. Settings) unless it is the search panel.
+        guard panel.isKeyWindow else { return false }
         let modifiers = flags.intersection([.command, .option, .shift, .control])
 
         switch keyCode {
-        // Return and Delete belong to whichever window has focus unless it is the search panel.
-        case let code where (code == Key.return || code == Key.delete) && !panel.isKeyWindow:
-            return false
         case Key.return:
             if results.indices.contains(selectedIndex) {
                 let type: ClickType = modifiers.contains(.command) ? .cmdClick : modifiers.contains(.option) ? .rightClick : .normal
@@ -189,6 +199,8 @@ final class OverlayController {
             return true
         case let code where modifiers.contains(.command) && Key.digits[code] != nil:
             let index = Key.digits[code]! - 1
+            // Only the labelled shortcuts are live.
+            guard index < HighlightLabels.shortcutCount else { return false }
             if results.indices.contains(index) { activate(results[index]) }
             return true
         default:
@@ -217,12 +229,11 @@ final class OverlayController {
     }
 
     private func targetWindowFrame() -> CGRect? {
-        guard let targetApp, let mainHeight = NSScreen.main?.frame.height,
+        guard let targetApp, let primaryScreenHeight = NSScreen.screens.first?.frame.height,
               let window = AX.element(AXUIElementCreateApplication(targetApp.processIdentifier), kAXFocusedWindowAttribute) else { return nil }
         let axFrame = AX.frame(window)
         guard axFrame.size != .zero else { return nil }
-        // AX origin is top-left of the main screen; AppKit's is bottom-left.
-        return CGRect(x: axFrame.minX, y: mainHeight - axFrame.maxY, width: axFrame.width, height: axFrame.height)
+        return AX.flipped(axFrame, primaryScreenHeight: primaryScreenHeight)
     }
 }
 

@@ -1,6 +1,6 @@
 import AppKit
 
-/// Full-screen, click-through window drawing a box per element and its label.
+/// Click-through window covering one screen, drawing a box per element and its label.
 /// Boxes appear synchronously; label placement runs off the main thread in Rust, then labels are added.
 @MainActor
 final class HighlightOverlay {
@@ -12,13 +12,14 @@ final class HighlightOverlay {
     private var boxes: [CAShapeLayer] = []
     private var labelLayers: [Int: CATextLayer] = [:]
     private var arrowLayers: [CALayer] = []
+    /// Element frames local to the window's screen: origin at its top-left, y down.
     private var frames: [CGRect] = []
-    private(set) var selectedIndex = 0
+    private var selectedIndex = 0
     /// Bumped on every show/hide so late label placements for a previous show are dropped.
     private var generation = 0
 
     init() {
-        window = NSWindow(contentRect: NSScreen.main?.frame ?? .zero, styleMask: .borderless, backing: .buffered, defer: false)
+        window = NSWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: false)
         window.isOpaque = false
         window.backgroundColor = .clear
         // Just below the search overlay (.floating).
@@ -26,17 +27,15 @@ final class HighlightOverlay {
         window.ignoresMouseEvents = true
         window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         window.contentView?.wantsLayer = true
-        NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.fitToMainScreen() }
-        }
     }
 
-    func show(_ elements: [UIElement], selectedIndex: Int) {
+    /// Highlights `elements` (AX global frames) on `screen`, the first one selected.
+    func show(_ elements: [UIElement], on screen: NSScreen?) {
         hide()
-        guard !elements.isEmpty, let root = window.contentView?.layer else { return }
-        fitToMainScreen()
-        frames = elements.map(\.frame)
-        self.selectedIndex = min(max(selectedIndex, 0), elements.count - 1)
+        guard !elements.isEmpty, let screen, let root = window.contentView?.layer else { return }
+        window.setFrame(screen.frame, display: false)
+        let primaryScreenHeight = NSScreen.screens.first?.frame.height ?? screen.frame.height
+        frames = elements.map { Self.screenLocal($0.frame, screenFrame: screen.frame, primaryScreenHeight: primaryScreenHeight) }
         let screenHeight = window.frame.height
         boxes = frames.map { frame in
             let box = CAShapeLayer()
@@ -83,9 +82,10 @@ final class HighlightOverlay {
         }
     }
 
-    private func fitToMainScreen() {
-        guard let screen = NSScreen.main else { return }
-        window.setFrame(screen.frame, display: false)
+    /// AX global rect → rect relative to the top-left of `screenFrame` (AppKit global), y down.
+    nonisolated static func screenLocal(_ rect: CGRect, screenFrame: CGRect, primaryScreenHeight: CGFloat) -> CGRect {
+        let screenTopLeft = AX.flipped(screenFrame, primaryScreenHeight: primaryScreenHeight).origin
+        return rect.offsetBy(dx: -screenTopLeft.x, dy: -screenTopLeft.y)
     }
 
     private func addLabels(_ labels: [String?], screenSize: CGSize) {

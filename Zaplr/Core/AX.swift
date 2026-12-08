@@ -53,6 +53,12 @@ enum AX {
         return CGRect(origin: value(position, .cgPoint) ?? .zero, size: value(size, .cgSize) ?? .zero)
     }
 
+    /// AX global space (origin at the top-left of the primary screen, y down) ↔ AppKit global space
+    /// (bottom-left of the primary screen, y up). Self-inverse; the primary screen is `NSScreen.screens[0]`.
+    static func flipped(_ rect: CGRect, primaryScreenHeight: CGFloat) -> CGRect {
+        CGRect(x: rect.minX, y: primaryScreenHeight - rect.maxY, width: rect.width, height: rect.height)
+    }
+
     static func value<T>(_ object: AnyObject?, _ type: AXValueType) -> T? {
         guard let object, CFGetTypeID(object) == AXValueGetTypeID() else { return nil }
         let pointer = UnsafeMutablePointer<T>.allocate(capacity: 1)

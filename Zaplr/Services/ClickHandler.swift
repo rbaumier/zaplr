@@ -4,8 +4,8 @@ import ApplicationServices
 /// Clicks or focuses a target element in another app.
 enum ClickHandler {
     private static let edgePadding: CGFloat = 5
-    /// AXPress is only reliable on native menus; web elements report success without clicking.
-    private static let reliablePressRoles: Set<String> = ["AXMenuItem", "AXMenuBarItem"]
+    /// AXPress is only reliable on menu items (e.g. web menus in Electron apps); other web elements report success without clicking.
+    private static let reliablePressRoles: Set<String> = ["AXMenuItem"]
 
     static func click(_ element: UIElement, type: ClickType, targetApp: NSRunningApplication?, allElements: [UIElement]) {
         targetApp?.activate()
@@ -30,10 +30,23 @@ enum ClickHandler {
         }
 
         switch type {
-        case .normal: postClick(at: point, button: .left, count: targetApp?.bundleIdentifier == Browsers.finder ? 2 : 1)
+        case .normal: postClick(at: point, button: .left, count: targetApp?.bundleIdentifier == Browsers.finder && !isFinderSidebarItem(element) ? 2 : 1)
         case .cmdClick: postClick(at: point, button: .left, flags: .maskCommand)
         case .rightClick: postClick(at: point, button: .right)
         }
+    }
+
+    /// Finder opens items on double-click (list, icon, column views). Its sidebar is an outline without
+    /// the file list's "ListView" identifier; its items take a single click.
+    private static func isFinderSidebarItem(_ element: UIElement) -> Bool {
+        guard let axElement = element.axElement else { return false }
+        var ancestor = AX.parent(axElement)
+        for _ in 0..<3 {
+            guard let current = ancestor else { return false }
+            if AX.role(current) == "AXOutline" { return AX.string(current, "AXIdentifier") != "ListView" }
+            ancestor = AX.parent(current)
+        }
+        return false
     }
 
     /// Gives keyboard focus to the element, or to its nearest focusable ancestor.

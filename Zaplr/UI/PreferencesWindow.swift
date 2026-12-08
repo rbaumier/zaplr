@@ -2,8 +2,9 @@ import ServiceManagement
 import SwiftUI
 
 struct PreferencesWindow: View {
-    var onShortcutChanged: () -> Void
+    var setHotkeysEnabled: (Bool) -> Void
     var onMenuBarVisibilityChanged: (Bool) -> Void
+    var onLicenseChanged: () -> Void
     @AppStorage("selectedPreferenceSection") private var selectedTab = "General"
 
     var body: some View {
@@ -11,10 +12,10 @@ struct PreferencesWindow: View {
             GeneralPreferencesView(onMenuBarVisibilityChanged: onMenuBarVisibilityChanged)
                 .tabItem { Label("General", systemImage: "gearshape.fill") }
                 .tag("General")
-            ShortcutsPreferencesView(onShortcutChanged: onShortcutChanged)
+            ShortcutsPreferencesView(setHotkeysEnabled: setHotkeysEnabled)
                 .tabItem { Label("Shortcuts", systemImage: "keyboard.fill") }
                 .tag("Shortcuts")
-            LicensePreferencesView()
+            LicensePreferencesView(onLicenseChanged: onLicenseChanged)
                 .tabItem { Label("License", systemImage: "key.fill") }
                 .tag("License")
             AboutPreferencesView()
@@ -53,31 +54,35 @@ private struct GeneralPreferencesView: View {
     var body: some View {
         PreferencesPane(title: "General") {
             VStack(alignment: .leading, spacing: 16) {
-                Toggle("Start at login", isOn: $startsAtLogin)
-                    .onChange(of: startsAtLogin) { _, enabled in
-                        do {
-                            try enabled ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister()
-                        } catch {
-                            debugLog("Login item update failed: \(error)")
-                        }
-                    }
+                Toggle("Start at login", isOn: Binding(get: { startsAtLogin }, set: setStartsAtLogin))
                 Toggle("Show menu bar icon", isOn: $showsMenuBarIcon)
                     .onChange(of: showsMenuBarIcon) { _, visible in onMenuBarVisibilityChanged(visible) }
                 Toggle("Automatically check for updates", isOn: $checksForUpdates)
             }
         }
     }
+
+    private func setStartsAtLogin(_ enabled: Bool) {
+        do {
+            try enabled ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister()
+        } catch {
+            debugLog("Login item update failed: \(error)")
+        }
+        // The toggle shows what macOS actually did, so a failed change reverts it.
+        startsAtLogin = SMAppService.mainApp.status == .enabled
+    }
 }
 
 private struct ShortcutsPreferencesView: View {
-    var onShortcutChanged: () -> Void
+    var setHotkeysEnabled: (Bool) -> Void
     @State private var recordingHotkey: Hotkey?
 
     var body: some View {
         PreferencesPane(title: "Keyboard Shortcuts") {
             VStack(alignment: .leading, spacing: 16) {
-                HotkeyRecorderView(hotkey: .trigger, label: "Show search input:", recording: $recordingHotkey, onChange: onShortcutChanged)
-                HotkeyRecorderView(hotkey: .refresh, label: "Refresh window scan:", recording: $recordingHotkey, onChange: onShortcutChanged)
+                HotkeyRecorderView(hotkey: .trigger, label: "Show search input:", recording: $recordingHotkey, setHotkeysEnabled: setHotkeysEnabled)
+                HotkeyRecorderView(hotkey: .inputFilter, label: "Show input fields only:", recording: $recordingHotkey, setHotkeysEnabled: setHotkeysEnabled)
+                HotkeyRecorderView(hotkey: .refresh, label: "Refresh window scan:", recording: $recordingHotkey, setHotkeysEnabled: setHotkeysEnabled)
             }
             .padding()
             .background(Color.gray.opacity(0.05), in: .rect(cornerRadius: 8))
@@ -87,13 +92,12 @@ private struct ShortcutsPreferencesView: View {
 
 private struct AboutPreferencesView: View {
     private static let supportEmail = "support@zaplr.app"
-    @State private var showsCopied = false
 
     var body: some View {
         VStack(spacing: 24) {
             Spacer()
             VStack(spacing: 16) {
-                Image(nsImage: NSImage(named: "logo-zaplr") ?? NSApp.applicationIconImage)
+                Image(nsImage: NSApp.applicationIconImage)
                     .resizable()
                     .aspectRatio(contentMode: .fit)
                     .frame(width: 80, height: 80)
@@ -106,22 +110,8 @@ private struct AboutPreferencesView: View {
             Divider().padding(.horizontal, 60)
             VStack(spacing: 12) {
                 Text("Support").font(.headline)
-                Button {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(Self.supportEmail, forType: .string)
-                    showsCopied = true
-                    Task {
-                        try? await Task.sleep(for: .seconds(2))
-                        showsCopied = false
-                    }
-                } label: {
+                Link(destination: URL(string: "mailto:\(Self.supportEmail)")!) {
                     Label(Self.supportEmail, systemImage: "envelope.fill")
-                }
-                .buttonStyle(.link)
-                if showsCopied {
-                    Text("✓ Email copied to clipboard")
-                        .font(.caption)
-                        .foregroundStyle(.green)
                 }
             }
             Spacer()

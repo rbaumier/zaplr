@@ -12,7 +12,6 @@ final class OverlayController {
     private(set) var error: AccessibilityError?
     private(set) var isVisible = false
     /// Shortcuts are left to the preferences window while it is open.
-    @ObservationIgnored var isPreferencesOpen: () -> Bool = { false }
 
     @ObservationIgnored private let highlights = HighlightOverlay()
     @ObservationIgnored private var targetApp: NSRunningApplication?
@@ -179,7 +178,6 @@ final class OverlayController {
             hideAndFocusSelected()
             return true
         }
-        guard !isPreferencesOpen() else { return false }
         let modifiers = flags.intersection([.command, .option, .shift, .control])
 
         switch keyCode {

@@ -2,7 +2,7 @@
 
 macOS menu bar app for keyboard-driven element selection via Accessibility APIs. Swift + Rust hybrid.
 
-- Build: `bash build.sh` (builds Rust → Swift → DMG → signs → deploys to /Applications)
+- Build: `bash build.sh` (dev: builds Rust → Swift → installs to /Applications; `RELEASE=1` adds sign → DMG → notarize → appcast)
 - Tests: `xcodebuild test -scheme Zaplr -destination 'platform=macOS'`
 - Rust tests: `cd Zaplr/Rust && cargo test`
 - NEVER commit unless explicitly asked
@@ -10,9 +10,9 @@ macOS menu bar app for keyboard-driven element selection via Accessibility APIs.
 ## Architecture
 
 ```
-HotkeyManager (Carbon hotkeys + ⌘, event tap) → AppDelegate
+HotkeyManager (Carbon hotkeys) → AppDelegate
   → OverlayController (search panel, results, selection, key handling)
-      → ElementExtractor (AX tree walk, 5 s cache) → ElementFactory / WebAreaExtractor / GoogleSearchFilter
+      → ElementExtractor (stateless AX tree walk) → ElementFactory / WebAreaExtractor / GoogleSearchFilter
       → Rust.search / Rust.neighbor (fuzzy search, spatial navigation)
       → HighlightOverlay (CAShapeLayer boxes, labels placed by Rust)
       → ClickHandler (AXPress / CGEvent clicks, AX focus)
@@ -44,16 +44,18 @@ Bridge via `swift-bridge` → `libzaplr.dylib`; generated Swift in `Zaplr/Genera
 - Swift: PascalCase files matching main type. Rust: snake_case modules
 - AX roles/attributes are plain strings (`"AXButton"`) or the SDK's `kAX…Attribute` constants
 - Skips `AXSecureTextField` (password fields)
-- Max AX tree recursion depth: 20. Element cache TTL: 5s
+- Max AX tree recursion depth: 20. Extraction deadline: 5 s. AX messaging timeout: 1.5 s global, 5 s on web areas
+- AX frames are global (top-left of `NSScreen.screens[0]`); convert only through `AX.flipped` / `HighlightOverlay.screenLocal`
 - Xcode project lists files explicitly: adding/removing a `.swift` file needs a `project.pbxproj` update
 
 ## Deploy
 
 Sparkle auto-updates. `SUFeedURL` = `https://zaplr.app/appcast.xml`. EdDSA signed DMGs.
-Version from `MARKETING_VERSION` Xcode build setting. Notarize with `NOTARIZE=1 bash build.sh`.
+Sparkle compares `CFBundleVersion` = `CURRENT_PROJECT_VERSION` (bump it every release); `MARKETING_VERSION` is the display version.
+Release: `RELEASE=1 CODE_SIGN_IDENTITY="Developer ID Application: …" bash build.sh`. ⌘, is the Settings menu command's key equivalent (no event tap).
 
 ## Lessons Learned
 
-- **SourceKit diagnostics are noise for multi-file Swift projects** — reports "Cannot find X in scope" for types in other files. Only `bash build.sh` is the source of truth for compile errors.
+- **SourceKit diagnostics are noise for multi-file Swift projects** — reports "Cannot find X in scope" for types in other files. Only `xcodebuild` is the source of truth for compile errors.
 - **Never use `replace_all` when the search string appears in both call sites and declarations** — e.g. replacing `getAttribute(element:` also corrupts `func getAttribute(element:`. Use targeted edits instead.
 - **Chrome AX frames for inline wrapped elements are bounding boxes** — multi-line `<a>` links get a frame covering all text lines including surrounding non-link text. `AXBoundsForRange`/`AXNumberOfCharacters` return nil in Chrome. Click at top-right of bbox (always on link's first line) instead of center (may land on non-link text).

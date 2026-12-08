@@ -141,9 +141,22 @@ final class OverlayControllerTests: XCTestCase {
     }
 
     /// A visible overlay over the Dock, recording the apps it activates.
-    private func visibleOverlay(activated: @escaping (NSRunningApplication) -> Void) -> OverlayController {
-        let overlay = OverlayController(extract: { _ in .success([]) }, activate: activated)
+    private func visibleOverlay(isZaplrActive: Bool = false, activated: @escaping (NSRunningApplication) -> Void) -> OverlayController {
+        let overlay = OverlayController(extract: { _ in .success([]) }, activate: activated, isZaplrActive: { isZaplrActive })
         overlay.show(targetApp: dock)
+        return overlay
+    }
+
+    /// A visible overlay over the Dock showing a left and a right element, recording the elements Escape focuses.
+    private func overlayWithResults(focused: @escaping (UIElement) -> Void) async -> OverlayController {
+        let scans = PendingScans()
+        var requests = scans.requests.makeAsyncIterator()
+        let overlay = OverlayController(extract: { await scans.extract($0) }, activate: { _ in }, focus: focused)
+        overlay.show(targetApp: dock)
+        let left = element("Left", x: -50_000, y: -50_000, width: 50_100, height: 100_000)
+        let right = element("Right", x: 100, y: -50_000, width: 50_000, height: 100_000)
+        await requests.next()!.land.resume(returning: .success([left, right]))
+        await overlay.scan?.value
         return overlay
     }
 
@@ -177,12 +190,85 @@ final class OverlayControllerTests: XCTestCase {
         XCTAssertEqual(activated.map(\.processIdentifier), [dock.processIdentifier])
     }
 
-    func testOnlyAClickInAnotherAppLeavesFocusThere() {
-        for click in [NSEvent.EventType.leftMouseDown, .rightMouseDown, .otherMouseDown] {
-            XCTAssertFalse(OverlayController.reactivatesTarget(after: click), "a click activates the clicked app")
+    func testPlainEscapeCancelsWithoutMovingFocus() async {
+        var focused: [String] = []
+        let overlay = await overlayWithResults { focused.append($0.title) }
+
+        overlay.search(" ")
+        overlay.hideAndFocusSelected()
+
+        XCTAssertFalse(overlay.isVisible)
+        XCTAssertEqual(focused, [], "the first result was never chosen")
+    }
+
+    func testEscapeAfterTypingFocusesTheSelectedMatch() async {
+        var focused: [String] = []
+        let overlay = await overlayWithResults { focused.append($0.title) }
+
+        overlay.search("Right")
+        overlay.hideAndFocusSelected()
+
+        XCTAssertEqual(focused, ["Right"])
+    }
+
+    func testEscapeAfterArrowsFocusesTheSelectedElement() async {
+        var focused: [String] = []
+        let overlay = await overlayWithResults { focused.append($0.title) }
+
+        overlay.moveSelection(.right)
+        overlay.hideAndFocusSelected()
+
+        XCTAssertEqual(focused, ["Right"])
+    }
+
+    func testScrollOutsideReactivatesTheTarget() {
+        for event in [NSEvent.EventType.scrollWheel, .swipe] {
+            var activated: [NSRunningApplication] = []
+            let overlay = visibleOverlay { activated.append($0) }
+
+            overlay.hide(afterOutside: event)
+
+            XCTAssertFalse(overlay.isVisible)
+            XCTAssertEqual(activated.map(\.processIdentifier), [dock.processIdentifier], "\(event)")
+            XCTAssertNil(overlay.outsideClickFollowUp)
         }
-        XCTAssertTrue(OverlayController.reactivatesTarget(after: .scrollWheel))
-        XCTAssertTrue(OverlayController.reactivatesTarget(after: .swipe))
+    }
+
+    func testClickThatActivatedAnotherAppLeavesFocusThere() async {
+        for click in [NSEvent.EventType.leftMouseDown, .rightMouseDown, .otherMouseDown] {
+            var activated: [NSRunningApplication] = []
+            let overlay = visibleOverlay(isZaplrActive: false) { activated.append($0) }
+
+            overlay.hide(afterOutside: click)
+            XCTAssertFalse(overlay.isVisible)
+            await overlay.outsideClickFollowUp?.value
+
+            XCTAssertEqual(activated, [], "\(click)")
+        }
+    }
+
+    func testClickThatActivatedNoAppReactivatesTheTarget() async {
+        var activated: [NSRunningApplication] = []
+        let overlay = visibleOverlay(isZaplrActive: true) { activated.append($0) }
+
+        overlay.hide(afterOutside: .leftMouseDown)
+        XCTAssertEqual(activated, [], "the clicked app gets time to activate first")
+        await overlay.outsideClickFollowUp?.value
+
+        XCTAssertEqual(activated.map(\.processIdentifier), [dock.processIdentifier])
+    }
+
+    func testHotkeyRightAfterAnOutsideClickKeepsTheNewOverlay() async {
+        var activated: [NSRunningApplication] = []
+        let overlay = visibleOverlay(isZaplrActive: true) { activated.append($0) }
+
+        overlay.hide(afterOutside: .leftMouseDown)
+        let followUp = overlay.outsideClickFollowUp
+        overlay.show(targetApp: dock)
+        await followUp?.value
+
+        XCTAssertTrue(overlay.isVisible)
+        XCTAssertEqual(activated, [])
     }
 
     func testRetryClearsTheErrorWhileScanning() async {

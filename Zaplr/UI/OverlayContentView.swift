@@ -30,6 +30,14 @@ struct OverlayContentView: View {
                 }
                 SearchField(text: Binding(get: { controller.searchQuery }, set: controller.search),
                             placeholder: controller.scan == nil ? "Search elements..." : "Scanning…")
+                    // Typed text hides the placeholder: the scan stays visible, without resizing the panel.
+                    .overlay(alignment: .trailing) {
+                        if controller.scan != nil {
+                            ProgressView()
+                                .controlSize(.small)
+                                .accessibilityLabel("Scanning")
+                        }
+                    }
                     .padding(.horizontal, 7)
                     .frame(width: controller.filterMode == .all ? 258 : 200)
                     .focused($isSearchFocused)

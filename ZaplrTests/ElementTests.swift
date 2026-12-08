@@ -22,6 +22,13 @@ final class ElementTests: XCTestCase {
         XCTAssertEqual(ElementKind(role: "AXComboBox", subrole: nil, isValueSettable: false), .popUp)
     }
 
+    func testSettableNumericControlsAreNotTextInputs() {
+        // A slider's settable value is a number: Return must click it, not focus it.
+        for role in ["AXSlider", "AXIncrementor", "AXScrollBar", "AXColorWell"] {
+            XCTAssertEqual(ElementKind(role: role, subrole: nil, isValueSettable: true), .other, role)
+        }
+    }
+
     func testControlsWithASettableStateAreNotTextInputs() {
         // Their settable value is a state (checked, selected…), not text: they stay out of ⌥I.
         XCTAssertEqual(ElementKind(role: "AXCheckBox", subrole: nil, isValueSettable: true), .toggle)

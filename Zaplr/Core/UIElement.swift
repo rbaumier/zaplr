@@ -41,8 +41,8 @@ enum ElementKind: Equatable {
         case "AXButton": self = .button
         case "AXMenuItem", "AXMenuBarItem": self = .menuItem
         case "AXRow", "AXCell": self = .listItem
-        // Their settable value is the selected child, not text.
-        case "AXRadioGroup", "AXTabGroup": self = .other
+        // Their settable value is the selected child or a number, not text.
+        case "AXRadioGroup", "AXTabGroup", "AXSlider", "AXIncrementor", "AXScrollBar", "AXColorWell": self = .other
         // Any other role with a settable value is an editable area (e.g. contenteditable).
         default: self = isValueSettable() ? .textInput : .other
         }

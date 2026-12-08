@@ -44,15 +44,21 @@ final class HighlightOverlay {
             root.addSublayer(box)
             return box
         }
-        restyle()
+        restyle(boxes.indices)
         window.orderFront(nil)
         addLabels(HighlightLabels.labels(for: elements), screenSize: window.frame.size)
     }
 
     func select(_ index: Int) {
         guard frames.indices.contains(index), index != selectedIndex else { return }
+        let previousFrame = frames[selectedIndex]
         selectedIndex = index
-        restyle()
+        // Only boxes on the previous or the new selected frame change: restyling thousands per arrow press shows.
+        let changed = frames.indices.filter { frames[$0] == previousFrame || frames[$0] == frames[index] }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        restyle(changed)
+        CATransaction.commit()
     }
 
     func hide() {
@@ -70,14 +76,14 @@ final class HighlightOverlay {
         index == selectedIndex ? Self.selectedColor : Self.unselectedColor
     }
 
-    private func restyle() {
+    private func restyle(_ indices: some Sequence<Int>) {
         let selectedFrame = frames[selectedIndex]
-        for (index, box) in boxes.enumerated() {
+        for index in indices {
             let color = color(at: index)
-            box.strokeColor = color.cgColor
-            box.fillColor = color.withAlphaComponent(0.3).cgColor
+            boxes[index].strokeColor = color.cgColor
+            boxes[index].fillColor = color.withAlphaComponent(0.3).cgColor
             // A yellow box on the exact frame of the green one would hide it.
-            box.isHidden = index != selectedIndex && frames[index] == selectedFrame
+            boxes[index].isHidden = index != selectedIndex && frames[index] == selectedFrame
             labelLayers[index]?.backgroundColor = color.withAlphaComponent(0.8).cgColor
         }
     }

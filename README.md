@@ -27,7 +27,7 @@ xcodebuild test -scheme Zaplr -destination 'platform=macOS'  # Swift tests
 cd Zaplr/Rust && cargo test                                  # Rust tests
 ```
 
-Xcode builds the Rust library itself (`cargo build --release` in the "Build Rust Library" phase, using `~/.cargo/bin/cargo` when present, else `cargo` from `PATH`).
+Xcode builds the Rust library itself (`cargo build --release --target aarch64-apple-darwin` in the "Build Rust Library" phase). It looks for `cargo` in `$CARGO_HOME/bin` (default `~/.cargo/bin`), `/opt/homebrew/bin` and `/usr/local/bin` before `PATH`, so rustup and Homebrew installs both work.
 
 The project signs with the maintainer's development team. Outside that team, sign ad hoc by appending `DEVELOPMENT_TEAM= CODE_SIGN_IDENTITY=-` to `bash build.sh` or `xcodebuild` (or pass your own `DEVELOPMENT_TEAM=<team id>`). An ad hoc signature changes on every build, so macOS asks for the Accessibility permission again after each rebuild.
 

@@ -6,8 +6,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var menuBar = MenuBarManager(
         onPreferences: { [weak self] in self?.openPreferences() },
         onCheckForUpdates: { [weak self] in
-            // Sparkle's window would open under the floating panel.
-            self?.overlay.hide()
+            // Sparkle's window would open under the floating panel, and behind the target if hiding reactivated it.
+            self?.overlay.hide(reactivatingTarget: false)
+            NSApp.activate(ignoringOtherApps: true)
             self?.updater.checkForUpdates(nil)
         }
     )
@@ -44,7 +45,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func openPreferences() {
-        overlay.hide()
+        overlay.hide(reactivatingTarget: false)
         // Accessory apps need the forceful activation to come in front of the app that had focus.
         defer { NSApp.activate(ignoringOtherApps: true) }
         if let preferencesWindow {

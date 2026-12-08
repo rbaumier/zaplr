@@ -25,11 +25,30 @@ final class HotkeyTests: XCTestCase {
         XCTAssertEqual(HotkeyRecorderView.format(KeyBinding(keyCode: UInt32(kVK_F1), modifiers: UInt32(controlKey))), "⌃ F1")
     }
 
-    func testKeyCodeForCharacterRoundTripsThroughTheLayout() throws {
-        let keyCode = KeyboardLayout.keyCode(for: "z")
-        try XCTSkipIf(keyCode == nil, "The current keyboard layout has no Z key")
-        XCTAssertEqual(keyCode.flatMap(KeyboardLayout.character(for:)), "Z")
-        XCTAssertEqual(Hotkey.trigger.defaultBinding.keyCode, keyCode)
+    /// An installed keyboard layout, enabled or not.
+    private func layout(_ id: String) throws -> TISInputSource {
+        let filter = [kTISPropertyInputSourceID as String: id] as CFDictionary
+        guard let source = (TISCreateInputSourceList(filter, true)?.takeRetainedValue() as? [TISInputSource])?.first else {
+            throw XCTSkip("Keyboard layout \(id) is not installed")
+        }
+        return source
+    }
+
+    func testKeyCodeFollowsTheLayout() throws {
+        let french = try layout("com.apple.keylayout.French")
+        let us = try layout("com.apple.keylayout.US")
+        XCTAssertEqual(KeyboardLayout.keyCode(for: "z", in: [french]), UInt32(kVK_ANSI_W))
+        XCTAssertEqual(KeyboardLayout.keyCode(for: "z", in: [us]), UInt32(kVK_ANSI_Z))
+        XCTAssertEqual(KeyboardLayout.character(for: UInt32(kVK_ANSI_W), in: [french]), "Z")
+    }
+
+    // AZERTY + Russian: switching to Russian moved ⌥Z onto the AZERTY W key (the ANSI Z position).
+    func testALayoutWithoutTheLetterDefersToTheLatinLayout() throws {
+        let russian = try layout("com.apple.keylayout.Russian")
+        let french = try layout("com.apple.keylayout.French")
+        XCTAssertNil(KeyboardLayout.keyCode(for: "z", in: [russian]))
+        XCTAssertEqual(KeyboardLayout.keyCode(for: "z", in: [russian, french]), UInt32(kVK_ANSI_W))
+        XCTAssertEqual(KeyboardLayout.keyCode(for: "i", in: [russian, french]), UInt32(kVK_ANSI_I))
     }
 
     func testCarbonModifiers() {
@@ -46,10 +65,12 @@ final class HotkeyTests: XCTestCase {
         XCTAssertTrue(Hotkey.isUsable(modifiers: UInt32(cmdKey)))
     }
 
-    func testBindingDefaultsWhenNothingIsStored() {
+    func testBindingDefaultsToOptionIWhenNothingIsStored() throws {
         XCTAssertNil(Hotkey.inputFilter.storedBinding(in: defaults))
-        let iKey = KeyboardLayout.keyCode(for: "i") ?? UInt32(kVK_ANSI_I)
-        XCTAssertEqual(Hotkey.inputFilter.binding(in: defaults), KeyBinding(keyCode: iKey, modifiers: UInt32(optionKey)))
+        let binding = Hotkey.inputFilter.binding(in: defaults)
+        XCTAssertEqual(binding.modifiers, UInt32(optionKey))
+        try XCTSkipIf(KeyboardLayout.keyCode(for: "i") == nil, "No enabled layout types I")
+        XCTAssertEqual(KeyboardLayout.character(for: binding.keyCode), "I")
     }
 
     // A corrupt or hand-edited preference used to trap in UInt32(_:) at every launch.
@@ -65,24 +86,38 @@ final class HotkeyTests: XCTestCase {
 
     func testBindingKeepsKeyCodeZero() {
         defaults.set(0, forKey: Hotkey.inputFilter.keyCodeDefaultsKey)
-        defaults.set(cmdKey, forKey: Hotkey.inputFilter.modifiersDefaultsKey)
-        XCTAssertEqual(Hotkey.inputFilter.binding(in: defaults), KeyBinding(keyCode: 0, modifiers: UInt32(cmdKey)))
+        defaults.set(controlKey | optionKey, forKey: Hotkey.inputFilter.modifiersDefaultsKey)
+        XCTAssertEqual(Hotkey.inputFilter.binding(in: defaults), KeyBinding(keyCode: 0, modifiers: UInt32(controlKey | optionKey)))
     }
 
-    func testBindingIgnoresStoredValuesWithoutUsableModifiers() {
+    /// Registration applies the recorder's rule: what it refuses never gets registered from the preferences.
+    func testBindingIgnoresStoredValuesTheRecorderRefuses() {
         let defaultBinding = Hotkey.inputFilter.defaultBinding
-        // (0, 0) is what clearing a shortcut stored before "Reset to default"; registering it would bind bare A.
-        defaults.set(0, forKey: Hotkey.inputFilter.keyCodeDefaultsKey)
-        defaults.set(0, forKey: Hotkey.inputFilter.modifiersDefaultsKey)
-        XCTAssertEqual(Hotkey.inputFilter.binding(in: defaults), defaultBinding)
+        let refused = [
+            // What clearing a shortcut stored before "Reset to default"; registering it would bind bare A.
+            (0, 0),
+            (kVK_ANSI_Z, shiftKey),
+            // ⌘ combinations, which older versions recorded.
+            (kVK_ANSI_A, cmdKey),
+            (kVK_Space, cmdKey | shiftKey),
+        ]
+        for (keyCode, modifiers) in refused {
+            defaults.set(keyCode, forKey: Hotkey.inputFilter.keyCodeDefaultsKey)
+            defaults.set(modifiers, forKey: Hotkey.inputFilter.modifiersDefaultsKey)
+            XCTAssertNil(Hotkey.inputFilter.storedBinding(in: defaults), "keyCode \(keyCode), modifiers \(modifiers)")
+            XCTAssertEqual(Hotkey.inputFilter.binding(in: defaults), defaultBinding)
+        }
+    }
 
-        defaults.set(6, forKey: Hotkey.inputFilter.keyCodeDefaultsKey)
-        defaults.set(shiftKey, forKey: Hotkey.inputFilter.modifiersDefaultsKey)
-        XCTAssertEqual(Hotkey.inputFilter.binding(in: defaults), defaultBinding)
+    func testBindingIgnoresAStoredSystemShortcut() {
+        // ⌃↑ is Mission Control's default shortcut.
+        defaults.set(kVK_UpArrow, forKey: Hotkey.inputFilter.keyCodeDefaultsKey)
+        defaults.set(controlKey, forKey: Hotkey.inputFilter.modifiersDefaultsKey)
+        XCTAssertNil(Hotkey.inputFilter.storedBinding(in: defaults))
     }
 
     func testSaveRoundTripsAndNilRestoresTheDefault() {
-        let custom = KeyBinding(keyCode: UInt32(kVK_ANSI_K), modifiers: UInt32(cmdKey | shiftKey))
+        let custom = KeyBinding(keyCode: UInt32(kVK_ANSI_K), modifiers: UInt32(optionKey | shiftKey))
         Hotkey.inputFilter.save(custom, in: defaults)
         XCTAssertEqual(Hotkey.inputFilter.storedBinding(in: defaults), custom)
         XCTAssertEqual(Hotkey.inputFilter.binding(in: defaults), custom)
@@ -151,11 +186,12 @@ final class HotkeyTests: XCTestCase {
         XCTAssertNil(Hotkey.inputFilter.storedBinding(in: defaults))
     }
 
-    func testRebindRejectsEnabledSystemShortcuts() throws {
-        guard let shortcut = HotkeyManager.systemShortcuts().first(where: { $0.modifiers & UInt32(controlKey | optionKey) != 0 }) else {
-            throw XCTSkip("No enabled macOS shortcut with ⌃ or ⌥ on this Mac")
-        }
+    func testRebindRejectsEnabledSystemShortcuts() {
+        // What the recorder builds from ⌃↑, Mission Control's default shortcut: arrow keys also carry .function and .numericPad.
+        let flags: NSEvent.ModifierFlags = [.control, .function, .numericPad]
+        let missionControl = KeyBinding(keyCode: UInt32(kVK_UpArrow), modifiers: flags.carbonModifiers)
         let manager = manager(trigger: hyperF18, inputFilter: hyperF19)
-        XCTAssertEqual(manager.rebind(.trigger, to: shortcut), .systemShortcut)
+        XCTAssertEqual(manager.rebind(.trigger, to: missionControl), .systemShortcut)
+        XCTAssertEqual(Hotkey.trigger.storedBinding(in: defaults), hyperF18)
     }
 }

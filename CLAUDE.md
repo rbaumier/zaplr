@@ -3,7 +3,7 @@
 macOS menu bar app for keyboard-driven element selection via Accessibility APIs. Swift + Rust hybrid.
 
 - Build: `bash build.sh [BUILD_SETTING=value …]` (dev: incremental build → installs to /Applications; `RELEASE=1` adds clean build, version-bump checks (build number, existing DMG) → sign → DMG → notarize → `generate_appcast`)
-- Xcode builds the Rust dylib itself: the "Build Rust Library" phase runs `cargo build --release` every build and copies `libzaplr.dylib` to `Zaplr/Frameworks/`
+- Xcode builds the Rust dylib itself: the "Build Rust Library" phase runs `cargo build --release --target aarch64-apple-darwin` every build (cargo from `$CARGO_HOME/bin` or `~/.cargo/bin`, `/opt/homebrew/bin`, `/usr/local/bin`, then `PATH`) and copies `libzaplr.dylib` to `Zaplr/Frameworks/` only when it changed (an unchanged copy would relink the app). Apple silicon only
 - Tests: `xcodebuild test -scheme Zaplr -destination 'platform=macOS'`
 - Rust tests: `cd Zaplr/Rust && cargo test`
 - NEVER commit unless explicitly asked
@@ -16,7 +16,7 @@ HotkeyManager (Carbon hotkeys) → AppDelegate
       → ElementExtractor (stateless AX tree walk) → ElementFactory / WebAreaExtractor / GoogleSearchFilter
       → Rust.SearchIndex (built once per element list) / Rust.neighbor (fuzzy search, spatial navigation)
       → HighlightOverlay (CAShapeLayer boxes, labels placed by Rust)
-      → ClickHandler (AXPress / CGEvent clicks, AX focus)
+      → ClickHandler (AXPress / AXShowMenu / CGEvent clicks, AX focus; async, off the main thread)
 ```
 
 ### Swift (Zaplr/)
@@ -36,10 +36,15 @@ Bridge via `swift-bridge` → `libzaplr.dylib`; generated Swift in `Zaplr/Genera
 
 - **Selection state lives in `OverlayController`**; `HighlightOverlay` only restyles boxes on selection
 - **Two-phase rendering**: boxes synchronously, then labels after async Rust placement
-- **Extraction off the main thread**: `ElementExtractor.extract` runs in a detached task
+- **Extraction off the main thread**: `ElementExtractor`'s APIs are `nonisolated`; `OverlayController` calls `extract` from its one call site off the main actor, and a DEBUG `dispatchPrecondition(condition: .notOnQueue(.main))` at the entry enforces it
+- **Target window**: `ElementExtractor.targetWindow(of:)` (focused window, else main, else first) is the one rule, for extraction and for panel placement
+- **`UIElement.frame` is the visible frame**: extraction clips it to the web area, scroll areas and window; there is no second frame field
+- **Clicks are async and off the main thread**: `ClickHandler.click(_:type:bundleIdentifier:allElements:)` and `ClickHandler.focus(_:)` are `nonisolated async -> Bool` (AX calls, the activation wait by async polling, event posting). `false` means nothing happened, and the caller beeps
+- **Hiding the overlay**: `OverlayController.hide(reactivatingTarget:)`. `true` on Escape and after a Zaplr click, scroll or swipe (the target gets focus back); `false` when the app resigns active, on an outside click, when another Zaplr window becomes key, and before Settings or Sparkle's "Check for Updates…" (Zaplr activates instead)
+- **Empty query**: a query is empty iff it holds only Unicode whitespace (Swift `trimmingCharacters(in: .whitespacesAndNewlines).isEmpty`, Rust `char::is_whitespace`, which also splits words, U+3000 included); an empty query shows every element
 - **Batch AX fetching**: `AX.attributes` uses `AXUIElementCopyMultipleAttributeValues` (single IPC call)
 - **Filter mode** (`.all`/`.input`) is applied to the extracted elements, so switching never re-walks the tree
-- **Hotkeys**: two global Carbon hotkeys (`.trigger` ⌥Z, `.inputFilter` ⌥I); ⌥Z while visible rescans. A binding (`KeyBinding`) is read/written only through `Hotkey.binding`/`storedBinding`/`save`. The defaults follow the keyboard layout (the keys typing Z and I), and `HotkeyManager` re-registers on every input source change. `HotkeyManager` is `@Observable`, injected into Settings with `.environment`, and publishes what it registered (`bindings`) and what macOS refused (`refused`, in practice two Zaplr hotkeys on one key); Settings shows only those. Recording suspends all hotkeys; `rebind` rejects ⌘-only combinations (needs ⌃ or ⌥), enabled macOS shortcuts (`CopySymbolicHotKeys`) and another Zaplr hotkey's combination. `RegisterEventHotKey` accepts combinations other apps hold
+- **Hotkeys**: two global Carbon hotkeys (`.trigger` ⌥Z, `.inputFilter` ⌥I); ⌥Z while visible rescans. A binding (`KeyBinding`) is read/written only through `Hotkey.binding`/`storedBinding`/`save`. The defaults follow the keyboard layout (the keys typing Z and I on the current layout, else on the user's Latin layout, e.g. AZERTY under Russian, else the ANSI keys), and `HotkeyManager` re-registers on every input source change. One validity rule, `Hotkey.rejection(for:)` (⌃ or ⌥ required, not an enabled macOS shortcut), gates both recording and stored bindings: a stored binding it refuses falls back to the default. `HotkeyManager` is `@Observable`, injected into Settings with `.environment`, and publishes what it registered (`bindings`) and what macOS refused (`refused`, in practice two Zaplr hotkeys on one key); Settings shows only those. Recording suspends all hotkeys and stops when Settings resigns key or Zaplr resigns active; `rebind` rejects what `rejection(for:)` refuses (enabled shortcuts come from `CopySymbolicHotKeys`, declared in `BridgingHeader.h`) and another Zaplr hotkey's combination. `RegisterEventHotKey` accepts combinations other apps hold
 - **Logging**: `debugLog` writes at `.debug` (memory only; `log stream --level debug`)
 
 ## Conventions
@@ -47,7 +52,7 @@ Bridge via `swift-bridge` → `libzaplr.dylib`; generated Swift in `Zaplr/Genera
 - Swift: PascalCase files matching main type. Rust: snake_case modules
 - AX roles/attributes are plain strings (`"AXButton"`) or the SDK's `kAX…Attribute` constants
 - Skips `AXSecureTextField` (password fields)
-- Max AX tree recursion depth: 20. Extraction deadline: 5 s. AX messaging timeout: 1.5 s global, up to 5 s on web areas but never past the extraction deadline. Element kinds come from one classifier, `ElementKind` (UIElement.swift)
+- Max AX tree recursion depth: 20. Extraction deadline: 5 s. AX messaging timeout: 1.5 s global, up to 5 s on web areas but never past the extraction deadline. Element kinds come from one classifier, `ElementKind` (UIElement.swift), which holds every role set that decides behaviour; the extractor keeps only role sets that prune the tree walk. An unknown role with a settable value is a text input only when it also exposes text editing (e.g. `AXSelectedTextRange`)
 - AX frames are global (top-left of `NSScreen.screens[0]`); convert only through `AX.flipped` / `HighlightOverlay.screenLocal`
 - Xcode syncs `Zaplr/{Core,Services,UI,Rendering,Generated}` and `ZaplrTests` with the file system (no `project.pbxproj` edit for files there); `Zaplr/*.swift` and `Zaplr/Rust/RustBridge.swift` are listed explicitly (a synced `Zaplr/` would bundle the Rust sources and `target/`)
 

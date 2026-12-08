@@ -8,8 +8,8 @@ struct KeyBinding: Hashable {
     let modifiers: UInt32
 }
 
-/// Global hotkeys. A binding lives in UserDefaults as Carbon key code + modifiers; without a usable stored
-/// binding (keys absent, out of range, or modifiers missing ⌘/⌃/⌥), the default applies.
+/// Global hotkeys. A binding lives in UserDefaults as Carbon key code + modifiers; without a valid stored
+/// binding (keys absent, out of range, or refused by `rejection(for:)`), the default applies.
 enum Hotkey: UInt32, CaseIterable {
     case trigger = 1
     case inputFilter = 4
@@ -37,18 +37,56 @@ enum Hotkey: UInt32, CaseIterable {
         }
     }
 
-    /// Shift alone would steal capital letters from every app, so a hotkey needs ⌘, ⌃ or ⌥.
+    /// Why a combination can't be a Zaplr hotkey.
+    enum Rejection: Equatable {
+        case needsControlOrOption, systemShortcut, usedByAnotherHotkey
+
+        var message: String {
+            switch self {
+            case .needsControlOrOption: "Add ⌃ or ⌥: ⌘ shortcuts belong to the app in front."
+            case .systemShortcut: "macOS already uses this shortcut."
+            case .usedByAnotherHotkey: "Already used by another Zaplr shortcut."
+            }
+        }
+    }
+
+    /// Whether the recorder tries the combination: a bare or ⇧ key is the start of a chord.
     static func isUsable(modifiers: UInt32) -> Bool {
         modifiers & UInt32(cmdKey | controlKey | optionKey) != 0
     }
 
-    /// The user's own binding; nil when none, or an unusable or out-of-range one, is stored.
+    /// The one validity rule, for a recorded combination and for a stored binding.
+    static func rejection(for binding: KeyBinding) -> Rejection? {
+        // A ⌘ combination is an app's menu shortcut (⌘W, ⌘Q, ⌘Space): a global hotkey would steal it everywhere.
+        guard binding.modifiers & UInt32(controlKey | optionKey) != 0 else { return .needsControlOrOption }
+        // macOS accepts the registration, then one of the two silently loses the keystroke.
+        let normalized = KeyBinding(keyCode: binding.keyCode, modifiers: binding.modifiers & modifierKeys)
+        return systemShortcuts().contains(normalized) ? .systemShortcut : nil
+    }
+
+    /// The enabled shortcuts of System Settings › Keyboard › Keyboard Shortcuts, modifiers reduced to ⌃⌥⇧⌘.
+    static func systemShortcuts() -> Set<KeyBinding> {
+        var shortcuts: Unmanaged<CFArray>?
+        guard CopySymbolicHotKeys(&shortcuts) == noErr,
+              let entries = shortcuts?.takeRetainedValue() as? [[String: Any]] else { return [] }
+        return Set(entries.compactMap { entry in
+            guard entry["kHISymbolicHotKeyEnabled"] as? Bool == true,
+                  let keyCode = (entry["kHISymbolicHotKeyCode"] as? Int).flatMap(UInt32.init(exactly:)),
+                  let modifiers = (entry["kHISymbolicHotKeyModifiers"] as? Int).flatMap(UInt32.init(exactly:)) else { return nil }
+            return KeyBinding(keyCode: keyCode, modifiers: modifiers & modifierKeys)
+        })
+    }
+
+    private static let modifierKeys = UInt32(cmdKey | controlKey | optionKey | shiftKey)
+
+    /// The user's own binding; nil when none, an out-of-range one, or one `rejection(for:)` refuses
+    /// (e.g. a ⌘ combination recorded by an older version) is stored.
     func storedBinding(in defaults: UserDefaults = .standard) -> KeyBinding? {
         // The key code goes through UCKeyTranslate as a UInt16.
         guard let modifiers = UInt32(exactly: defaults.integer(forKey: modifiersDefaultsKey)),
-              Self.isUsable(modifiers: modifiers),
               let keyCode = UInt16(exactly: defaults.integer(forKey: keyCodeDefaultsKey)) else { return nil }
-        return KeyBinding(keyCode: UInt32(keyCode), modifiers: modifiers)
+        let binding = KeyBinding(keyCode: UInt32(keyCode), modifiers: modifiers)
+        return Self.rejection(for: binding) == nil ? binding : nil
     }
 
     /// The binding `HotkeyManager` registers.
@@ -73,19 +111,6 @@ enum Hotkey: UInt32, CaseIterable {
 @MainActor
 @Observable
 final class HotkeyManager: NSObject {
-    /// Why `rebind` refused a binding.
-    enum Rejection: Equatable {
-        case needsControlOrOption, systemShortcut, usedByAnotherHotkey
-
-        var message: String {
-            switch self {
-            case .needsControlOrOption: "Add ⌃ or ⌥: ⌘ shortcuts belong to the app in front."
-            case .systemShortcut: "macOS already uses this shortcut."
-            case .usedByAnotherHotkey: "Already used by another Zaplr shortcut."
-            }
-        }
-    }
-
     /// What the last registration tried, refused hotkeys included: Settings shows these.
     private(set) var bindings: [Hotkey: KeyBinding] = [:]
     /// Hotkeys macOS refused at the last registration. RegisterEventHotKey accepts combinations other apps hold,
@@ -100,7 +125,6 @@ final class HotkeyManager: NSObject {
     /// Hotkeys stay off while a shortcut is recorded; `registerAll` ends it.
     @ObservationIgnored private var isSuspended = false
     private static let signature = OSType(0x5A41504C) // 'ZAPL'
-    private static let modifierKeys = UInt32(cmdKey | controlKey | optionKey | shiftKey)
 
     init(defaults: UserDefaults = .standard, onHotkey: @escaping (Hotkey, NSRunningApplication?) -> Void) {
         self.defaults = defaults
@@ -163,14 +187,8 @@ final class HotkeyManager: NSObject {
 
     /// Saves `candidate` (nil: the default) as `hotkey`'s binding and applies it, or says why it can't be.
     /// While suspended, the change is applied by the `registerAll` that ends the suspension.
-    func rebind(_ hotkey: Hotkey, to candidate: KeyBinding?) -> Rejection? {
-        if let candidate {
-            // A ⌘ combination is an app's menu shortcut (⌘W, ⌘Q, ⌘Space): a global hotkey would steal it everywhere.
-            guard candidate.modifiers & UInt32(controlKey | optionKey) != 0 else { return .needsControlOrOption }
-            // macOS accepts the registration, then one of the two silently loses the keystroke.
-            let normalized = KeyBinding(keyCode: candidate.keyCode, modifiers: candidate.modifiers & Self.modifierKeys)
-            guard !Self.systemShortcuts().contains(normalized) else { return .systemShortcut }
-        }
+    func rebind(_ hotkey: Hotkey, to candidate: KeyBinding?) -> Hotkey.Rejection? {
+        if let candidate, let rejection = Hotkey.rejection(for: candidate) { return rejection }
         let resolved = candidate ?? hotkey.defaultBinding
         guard !Hotkey.allCases.contains(where: { $0 != hotkey && $0.binding(in: defaults) == resolved }) else { return .usedByAnotherHotkey }
         hotkey.save(candidate, in: defaults)
@@ -180,19 +198,6 @@ final class HotkeyManager: NSObject {
             registerAll()
         }
         return nil
-    }
-
-    /// The enabled shortcuts of System Settings › Keyboard › Keyboard Shortcuts, modifiers reduced to ⌃⌥⇧⌘.
-    static func systemShortcuts() -> Set<KeyBinding> {
-        var shortcuts: Unmanaged<CFArray>?
-        guard CopySymbolicHotKeys(&shortcuts) == noErr,
-              let entries = shortcuts?.takeRetainedValue() as? [[String: Any]] else { return [] }
-        return Set(entries.compactMap { entry in
-            guard entry["kHISymbolicHotKeyEnabled"] as? Bool == true,
-                  let keyCode = (entry["kHISymbolicHotKeyCode"] as? Int).flatMap(UInt32.init(exactly:)),
-                  let modifiers = (entry["kHISymbolicHotKeyModifiers"] as? Int).flatMap(UInt32.init(exactly:)) else { return nil }
-            return KeyBinding(keyCode: keyCode, modifiers: modifiers & modifierKeys)
-        })
     }
 
     @objc private func inputSourceChanged() {
@@ -206,34 +211,41 @@ final class HotkeyManager: NSObject {
     }
 }
 
-/// HIToolbox exports it but the SDK headers no longer declare it.
-@_silgen_name("CopySymbolicHotKeys")
-private func CopySymbolicHotKeys(_ hotKeys: UnsafeMutablePointer<Unmanaged<CFArray>?>) -> OSStatus
-
 /// Key code ↔ character on the current keyboard layout. Main thread only: TIS asserts it on macOS 14+.
 @MainActor
 enum KeyboardLayout {
     /// What the key cap shows (uppercased), e.g. "Z" for key code 13 on AZERTY.
-    static func character(for keyCode: UInt32) -> String? {
-        withLayout { translate(keyCode, $0) }?.uppercased()
-    }
+    static func character(for keyCode: UInt32) -> String? { character(for: keyCode, in: currentSources()) }
 
     /// Key code producing `character` without modifiers.
-    static func keyCode(for character: String) -> UInt32? {
-        withLayout { layout in
+    static func keyCode(for character: String) -> UInt32? { keyCode(for: character, in: currentSources()) }
+
+    static func character(for keyCode: UInt32, in sources: [TISInputSource]) -> String? {
+        firstAnswer(in: sources) { translate(keyCode, $0) }?.uppercased()
+    }
+
+    static func keyCode(for character: String, in sources: [TISInputSource]) -> UInt32? {
+        firstAnswer(in: sources) { layout in
             (0..<128).first { translate($0, layout)?.lowercased() == character.lowercased() }
         }
     }
 
-    private static func withLayout<T>(_ body: (UnsafePointer<UCKeyboardLayout>) -> T?) -> T? {
-        // Some input methods (e.g. CJK) have no Unicode layout data; their ASCII-capable layout does.
-        for copySource in [TISCopyCurrentKeyboardLayoutInputSource, TISCopyCurrentASCIICapableKeyboardLayoutInputSource] {
-            guard let source = copySource()?.takeRetainedValue(),
-                  let layoutData = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData) else { continue }
+    /// The current layout, then the user's Latin (ASCII-capable) one: CJK input methods have no layout data,
+    /// and Russian or Greek can't type "z", where ⌥Z must stay on the user's Latin Z key, not the ANSI position.
+    private static func currentSources() -> [TISInputSource] {
+        [TISCopyCurrentKeyboardLayoutInputSource, TISCopyCurrentASCIICapableKeyboardLayoutInputSource]
+            .compactMap { $0()?.takeRetainedValue() }
+    }
+
+    /// `body`'s answer on the first source that has layout data and gives one.
+    private static func firstAnswer<T>(in sources: [TISInputSource], _ body: (UnsafePointer<UCKeyboardLayout>) -> T?) -> T? {
+        for source in sources {
+            guard let layoutData = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData) else { continue }
             let data = Unmanaged<CFData>.fromOpaque(layoutData).takeUnretainedValue()
-            return withExtendedLifetime(source) {
+            let answer = withExtendedLifetime(source) {
                 body(UnsafeRawPointer(CFDataGetBytePtr(data)).assumingMemoryBound(to: UCKeyboardLayout.self))
             }
+            if let answer { return answer }
         }
         return nil
     }

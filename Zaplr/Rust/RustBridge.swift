@@ -22,7 +22,7 @@ enum Rust {
             index = RustSearchIndex(titles, aliases, aliasCounts, frames[0], frames[1], frames[2], frames[3])
         }
 
-        /// Indices of the elements matching `query` (titles and aliases), best first; every index, in order, for a blank query.
+        /// Indices of the elements matching `query` (titles and aliases), best first; every index, in order, for a whitespace-only query.
         /// "parent child" first looks for `child` next to the best match for `parent`, then ranks the whole query.
         func search(_ query: String) -> [Int] {
             index.search(query).map { Int($0) }

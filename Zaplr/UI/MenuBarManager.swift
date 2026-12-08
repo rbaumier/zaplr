@@ -4,7 +4,6 @@ import AppKit
 final class MenuBarManager: NSObject {
     var onPreferences: (() -> Void)?
     var onEnterLicense: (() -> Void)?
-    var onRemoveLicense: (() -> Void)?
     var onCheckForUpdates: (() -> Void)?
 
     private var statusItem: NSStatusItem?
@@ -38,10 +37,6 @@ final class MenuBarManager: NSObject {
         license.addItem(.separator())
         license.addItem(item("Enter License...", #selector(enterLicense)))
         license.addItem(item("Buy License", #selector(buyLicense)))
-        if License.storedKey != nil {
-            license.addItem(.separator())
-            license.addItem(item("Remove License", #selector(removeLicense)))
-        }
 
         let menu = NSMenu()
         let licenseItem = NSMenuItem(title: "License", action: nil, keyEquivalent: "")
@@ -63,7 +58,6 @@ final class MenuBarManager: NSObject {
 
     @objc private func preferences() { onPreferences?() }
     @objc private func enterLicense() { onEnterLicense?() }
-    @objc private func removeLicense() { onRemoveLicense?() }
     @objc private func checkForUpdates() { onCheckForUpdates?() }
     @objc private func buyLicense() { NSWorkspace.shared.open(License.checkoutURL) }
 }

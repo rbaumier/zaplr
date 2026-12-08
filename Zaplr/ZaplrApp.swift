@@ -7,9 +7,9 @@ struct ZaplrApp: App {
     var body: some Scene {
         Settings { EmptyView() }
             .commands {
-                // ⌘, itself is caught system-wide by HotkeyManager's event tap.
                 CommandGroup(replacing: .appSettings) {
                     Button("Settings...") { appDelegate.openPreferences() }
+                        .keyboardShortcut(",")
                 }
             }
     }

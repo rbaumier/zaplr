@@ -26,8 +26,9 @@ enum ElementKind: Equatable {
     case tab
     case other
 
-    /// `isValueSettable` is an IPC, so it is only evaluated for roles whose kind depends on it.
-    init(role: String, subrole: String?, isValueSettable: @autoclosure () -> Bool) {
+    /// `isValueSettable` and `isInEditableContent` (the node has an `AXEditableAncestor`, itself included) are IPCs,
+    /// so they are only evaluated for roles whose kind depends on them.
+    init(role: String, subrole: String?, isValueSettable: @autoclosure () -> Bool, isInEditableContent: @autoclosure () -> Bool) {
         switch role {
         case "AXTextField", "AXTextArea", "AXSearchField": self = .textInput
         // Google's search box is `<textarea role=combobox>`: editable combo boxes take text.
@@ -43,8 +44,10 @@ enum ElementKind: Equatable {
         case "AXRow", "AXCell": self = .listItem
         // Their settable value is the selected child or a number, not text.
         case "AXRadioGroup", "AXTabGroup", "AXSlider", "AXIncrementor", "AXScrollBar", "AXColorWell": self = .other
-        // Any other role with a settable value is an editable area (e.g. contenteditable).
-        default: self = isValueSettable() ? .textInput : .other
+        // Any other role is a text input only inside editable content (Chromium's contenteditable is an AXGroup).
+        // A settable value alone is not enough: Chromium reports one, and a text range, on every node, and
+        // Google Docs' "Font" menu button is a pressable AXGroup with a settable value in WebKit too.
+        default: self = isValueSettable() && isInEditableContent() ? .textInput : .other
         }
     }
 }
@@ -55,6 +58,7 @@ struct UIElement {
     let title: String
     let role: String
     let kind: ElementKind
+    /// The visible part of the element at extraction (clipped to its window, scroll areas and web area).
     /// AX global space: origin at the top-left of the primary screen, y down.
     let frame: CGRect
     let searchAliases: [String]

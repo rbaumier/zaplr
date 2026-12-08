@@ -1,3 +1,4 @@
+import ApplicationServices
 import XCTest
 @testable import Zaplr
 
@@ -12,50 +13,67 @@ final class ElementTests: XCTestCase {
 
     func testTextRolesAreTextInputsWhateverTheirSettability() {
         for role in ["AXTextField", "AXTextArea", "AXSearchField"] {
-            XCTAssertEqual(ElementKind(role: role, subrole: nil, isValueSettable: false), .textInput, role)
+            XCTAssertEqual(ElementKind(role: role, subrole: nil, isValueSettable: false, isInEditableContent: false), .textInput, role)
         }
     }
 
     func testEditableComboBoxIsATextInput() {
         // Google's search box is `<textarea role=combobox>`: Return must focus it, and ⌥I must list it.
-        XCTAssertEqual(ElementKind(role: "AXComboBox", subrole: nil, isValueSettable: true), .textInput)
-        XCTAssertEqual(ElementKind(role: "AXComboBox", subrole: nil, isValueSettable: false), .popUp)
+        XCTAssertEqual(ElementKind(role: "AXComboBox", subrole: nil, isValueSettable: true, isInEditableContent: false), .textInput)
+        XCTAssertEqual(ElementKind(role: "AXComboBox", subrole: nil, isValueSettable: false, isInEditableContent: false), .popUp)
     }
 
     func testSettableNumericControlsAreNotTextInputs() {
         // A slider's settable value is a number: Return must click it, not focus it.
         for role in ["AXSlider", "AXIncrementor", "AXScrollBar", "AXColorWell"] {
-            XCTAssertEqual(ElementKind(role: role, subrole: nil, isValueSettable: true), .other, role)
+            XCTAssertEqual(ElementKind(role: role, subrole: nil, isValueSettable: true, isInEditableContent: false), .other, role)
         }
     }
 
     func testControlsWithASettableStateAreNotTextInputs() {
         // Their settable value is a state (checked, selected…), not text: they stay out of ⌥I.
-        XCTAssertEqual(ElementKind(role: "AXCheckBox", subrole: nil, isValueSettable: true), .toggle)
-        XCTAssertEqual(ElementKind(role: "AXRadioButton", subrole: nil, isValueSettable: true), .toggle)
-        XCTAssertEqual(ElementKind(role: "AXRadioButton", subrole: "AXTabButton", isValueSettable: true), .tab)
-        XCTAssertEqual(ElementKind(role: "AXTab", subrole: nil, isValueSettable: true), .tab)
-        XCTAssertEqual(ElementKind(role: "AXPopUpButton", subrole: nil, isValueSettable: true), .popUp)
-        XCTAssertEqual(ElementKind(role: "AXButton", subrole: nil, isValueSettable: true), .button)
-        XCTAssertEqual(ElementKind(role: "AXRadioGroup", subrole: nil, isValueSettable: true), .other)
+        XCTAssertEqual(ElementKind(role: "AXCheckBox", subrole: nil, isValueSettable: true, isInEditableContent: false), .toggle)
+        XCTAssertEqual(ElementKind(role: "AXRadioButton", subrole: nil, isValueSettable: true, isInEditableContent: false), .toggle)
+        XCTAssertEqual(ElementKind(role: "AXRadioButton", subrole: "AXTabButton", isValueSettable: true, isInEditableContent: false), .tab)
+        XCTAssertEqual(ElementKind(role: "AXTab", subrole: nil, isValueSettable: true, isInEditableContent: false), .tab)
+        XCTAssertEqual(ElementKind(role: "AXPopUpButton", subrole: nil, isValueSettable: true, isInEditableContent: false), .popUp)
+        XCTAssertEqual(ElementKind(role: "AXButton", subrole: nil, isValueSettable: true, isInEditableContent: false), .button)
+        XCTAssertEqual(ElementKind(role: "AXRadioGroup", subrole: nil, isValueSettable: true, isInEditableContent: false), .other)
     }
 
-    func testOtherRolesAreTextInputsOnlyWhenTheirValueIsSettable() {
-        XCTAssertEqual(ElementKind(role: "AXGroup", subrole: nil, isValueSettable: true), .textInput, "contenteditable")
-        XCTAssertEqual(ElementKind(role: "AXGroup", subrole: nil, isValueSettable: false), .other)
-        XCTAssertEqual(ElementKind(role: "AXLink", subrole: nil, isValueSettable: false), .link)
-        XCTAssertEqual(ElementKind(role: "AXMenuItem", subrole: nil, isValueSettable: false), .menuItem)
-        XCTAssertEqual(ElementKind(role: "AXRow", subrole: nil, isValueSettable: false), .listItem)
+    func testOtherRolesAreTextInputsOnlyWhenSettableInsideEditableContent() {
+        // Chrome's contenteditable (measured: AXGroup, settable value, AXEditableAncestor set).
+        XCTAssertEqual(ElementKind(role: "AXGroup", subrole: nil, isValueSettable: true, isInEditableContent: true), .textInput)
+        // Google Docs' "Font" menu button (measured in Safari: pressable AXGroup, settable empty value, no editable
+        // ancestor): Return must click it, and ⌥I must not list it.
+        XCTAssertEqual(ElementKind(role: "AXGroup", subrole: nil, isValueSettable: true, isInEditableContent: false), .other)
+        // Chromium's native views and web splitters report a settable value outside any editable content.
+        XCTAssertEqual(ElementKind(role: "AXImage", subrole: nil, isValueSettable: true, isInEditableContent: false), .other)
+        XCTAssertEqual(ElementKind(role: "AXGroup", subrole: nil, isValueSettable: false, isInEditableContent: true), .other)
+        XCTAssertEqual(ElementKind(role: "AXLink", subrole: nil, isValueSettable: false, isInEditableContent: false), .link)
+        XCTAssertEqual(ElementKind(role: "AXMenuItem", subrole: nil, isValueSettable: false, isInEditableContent: false), .menuItem)
+        XCTAssertEqual(ElementKind(role: "AXRow", subrole: nil, isValueSettable: false, isInEditableContent: false), .listItem)
     }
 
-    func testSettabilityIsReadOnlyWhenTheRoleNeedsIt() {
-        var reads = 0
-        func settable() -> Bool { reads += 1; return true }
-        _ = ElementKind(role: "AXLink", subrole: nil, isValueSettable: settable())
-        _ = ElementKind(role: "AXTextField", subrole: nil, isValueSettable: settable())
-        XCTAssertEqual(reads, 0, "each read is an IPC to the target app")
-        _ = ElementKind(role: "AXComboBox", subrole: nil, isValueSettable: settable())
-        XCTAssertEqual(reads, 1)
+    func testAXReadsHappenOnlyWhenTheRoleNeedsThem() {
+        var reads: [String] = []
+        func settable(_ value: Bool) -> Bool { reads.append("settable"); return value }
+        func editable() -> Bool { reads.append("editable"); return true }
+        _ = ElementKind(role: "AXLink", subrole: nil, isValueSettable: settable(true), isInEditableContent: editable())
+        _ = ElementKind(role: "AXTextField", subrole: nil, isValueSettable: settable(true), isInEditableContent: editable())
+        XCTAssertEqual(reads, [], "each read is an IPC to the target app")
+        _ = ElementKind(role: "AXComboBox", subrole: nil, isValueSettable: settable(true), isInEditableContent: editable())
+        XCTAssertEqual(reads, ["settable"])
+        reads = []
+        _ = ElementKind(role: "AXGroup", subrole: nil, isValueSettable: settable(false), isInEditableContent: editable())
+        XCTAssertEqual(reads, ["settable"], "a read-only value settles it without the second read")
+    }
+
+    func testMakeReadsNothingPastTheDeadline() {
+        // An unanswered read would cost a messaging timeout each: past the deadline the factory gives up first.
+        let attributes: [String: AnyObject] = [kAXRoleAttribute: "AXButton" as NSString]
+        let result = ElementFactory.make(from: AXUIElementCreateApplication(getpid()), attributes: attributes, isWebContent: false, visibleFrame: nil, deadline: .distantPast)
+        guard case .failure(.outOfTime) = result else { return XCTFail("expected outOfTime, got \(result)") }
     }
 
     func testNodeBudgetStopsAtItsNodeCount() {
@@ -104,6 +122,14 @@ final class ElementTests: XCTestCase {
         let container = element("Card", role: "AXGroup", x: 0, y: 0, width: 100, height: 40)
         let button = element("Buy", x: 0, y: 0, width: 90, height: 40)
         XCTAssertEqual(WebAreaExtractor.removingOverlaps([container, button]).map(\.title), ["Buy"])
+    }
+
+    func testOverlapKeepsAnyControlKindOverAContainer() {
+        for role in ["AXMenuButton", "AXTab", "AXCell"] {
+            let container = element("Card", role: "AXGroup", x: 0, y: 0, width: 100, height: 40)
+            let control = element("Control", role: role, x: 0, y: 0, width: 90, height: 40)
+            XCTAssertEqual(WebAreaExtractor.removingOverlaps([container, control]).map(\.title), ["Control"], role)
+        }
     }
 
     func testOverlapBetweenPeersKeepsTheLarger() {
@@ -207,8 +233,8 @@ private func pairwiseRemovingOverlaps(_ elements: [UIElement]) -> [UIElement] {
             let smaller = min(area(a.frame), area(b.frame))
             let larger = max(area(a.frame), area(b.frame))
             guard smaller > 0, area(overlap) / smaller > 0.8, larger <= smaller * 4 else { continue }
-            let aInteractive = WebAreaExtractor.interactiveRoles.contains(a.role)
-            let loser = aInteractive != WebAreaExtractor.interactiveRoles.contains(b.role)
+            let aInteractive = a.kind != .other
+            let loser = aInteractive != (b.kind != .other)
                 ? (aInteractive ? j : i)
                 : (area(a.frame) >= area(b.frame) ? j : i)
             removed.insert(loser)

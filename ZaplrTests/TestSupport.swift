@@ -6,7 +6,7 @@ func element(_ title: String, role: String = "AXButton", x: CGFloat, y: CGFloat,
     UIElement(
         title: title,
         role: role,
-        kind: ElementKind(role: role, subrole: nil, isValueSettable: false),
+        kind: ElementKind(role: role, subrole: nil, isValueSettable: false, isInEditableContent: false),
         frame: CGRect(x: x, y: y, width: width, height: height),
         searchAliases: aliases,
         axElement: nil,

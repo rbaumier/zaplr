@@ -23,27 +23,27 @@ enum AccessibilityError: Error, Equatable {
     }
 }
 
-/// Walks the focused window of an app and returns the elements the user can target.
-/// Runs off the main thread; stops early when its task is cancelled or after `timeout`.
-enum ElementExtractor {
+/// Walks the target window of an app and returns the elements the user can target.
+/// Runs off the main thread (synchronous AX IPC for up to `timeout`); stops early when its task is cancelled.
+nonisolated enum ElementExtractor {
     private static let maxDepth = 20
     private static let timeout: TimeInterval = 5
+    /// Subtrees never walked. About the tree's structure, not what a target is (that is `ElementKind`).
     private static let prunedRoles: Set<String> = ["AXMenuBar", "AXMenu", "AXMenuItem", "AXMenuBarItem", "AXScrollBar", "AXSplitter", "AXToolbar"]
-    private static let clickableRoles: Set<String> = [
-        "AXButton", "AXLink", "AXPopUpButton", "AXCheckBox", "AXRadioButton", "AXTextField",
-        "AXTextArea", "AXComboBox", "AXSearchField", "AXRow", "AXTab", "AXRadioGroup", "AXCell",
-    ]
 
     static func extract(from app: NSRunningApplication) -> Result<[UIElement], AccessibilityError> {
+        #if DEBUG
+        dispatchPrecondition(condition: .notOnQueue(.main))
+        #endif
         guard AXIsProcessTrusted() else { return .failure(.permissionDenied) }
 
         let deadline = Date().addingTimeInterval(timeout)
         let appElement = AXUIElementCreateApplication(app.processIdentifier)
         let bundleID = app.bundleIdentifier
-        // Only the focused window: extracting the whole app would include every browser window and tab.
+        // One window: extracting the whole app would include every browser window and tab.
         let window: AXUIElement?
         do {
-            window = try AX.focusedWindow(of: appElement)
+            window = try respondingTargetWindow(of: appElement)
         } catch {
             return .failure(.notResponding)
         }
@@ -56,6 +56,18 @@ enum ElementExtractor {
         }
         debugLog("Extracted \(elements.count) elements from \(bundleID ?? "unknown")")
         return .success(elements)
+    }
+
+    /// The window Zaplr targets: the focused one, else the main one, else the first. Extraction and panel placement
+    /// share this rule. Nil when the app has no window or does not answer.
+    static func targetWindow(of appElement: AXUIElement) -> AXUIElement? {
+        try? respondingTargetWindow(of: appElement)
+    }
+
+    private static func respondingTargetWindow(of appElement: AXUIElement) throws(AX.NotResponding) -> AXUIElement? {
+        if let focused = try AX.respondingElement(appElement, kAXFocusedWindowAttribute) { return focused }
+        if let main = try AX.respondingElement(appElement, kAXMainWindowAttribute) { return main }
+        return try (AX.respondingAttribute(appElement, kAXWindowsAttribute) as? [AXUIElement])?.first
     }
 
     /// The walk is past its deadline, or its scan was superseded.
@@ -94,9 +106,11 @@ enum ElementExtractor {
         }
 
         var elements: [UIElement] = []
-        // Pressable leaves outside the whitelist count too (e.g. Messages conversations are AXStaticText with AXPress).
-        if clickableRoles.contains(role) || (children.isEmpty && AX.hasPressAction(element)),
-           case .success(let uiElement) = ElementFactory.make(from: element, attributes: attributes, isWebContent: false, deadline: deadline) {
+        // The role alone decides here: reading settability on every node would cost one IPC each.
+        let isControl = ElementKind(role: role, subrole: attributes[kAXSubroleAttribute] as? String, isValueSettable: false, isInEditableContent: false) != .other
+        // Pressable leaves count too (e.g. Messages conversations are AXStaticText with AXPress).
+        if isControl || (children.isEmpty && AX.hasPressAction(element)),
+           case .success(let uiElement) = ElementFactory.make(from: element, attributes: attributes, isWebContent: false, visibleFrame: visibleFrame, deadline: deadline) {
             elements.append(uiElement)
         }
         for child in children {
@@ -128,7 +142,7 @@ enum ElementExtractor {
 }
 
 /// Bounds a descendant walk by node count and by the extraction deadline (which also ends a superseded scan).
-struct NodeBudget {
+nonisolated struct NodeBudget {
     private var nodesLeft: Int
     private let deadline: Date
 

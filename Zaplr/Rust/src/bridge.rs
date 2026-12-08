@@ -1,4 +1,5 @@
-//! Swift entry points. swift-bridge 0.1 cannot pass Vec<struct>, so structs travel as one Vec per field.
+//! Swift entry points. swift-bridge 0.1 cannot pass Vec<struct>.
+//! Structs travel as one Vec per field.
 
 use crate::geometry::Rect;
 use crate::label_placement::{place_labels, LabelInput, LabelPosition};
@@ -57,7 +58,7 @@ fn rects(x: &[f64], y: &[f64], width: &[f64], height: &[f64]) -> Option<Vec<Rect
     same_len(&[x, y, width, height]).then(|| (0..x.len()).map(|i| Rect::new(x[i], y[i], width[i], height[i])).collect())
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(clippy::too_many_arguments, reason = "swift-bridge passes structs as one Vec per field")]
 fn search_with_context_bridge(
     query: String,
     candidates: Vec<String>,
@@ -73,7 +74,7 @@ fn search_with_context_bridge(
     };
     let candidates: Vec<&str> = candidates.iter().map(String::as_str).collect();
     let aliases: Vec<Vec<&str>> = aliases.iter().map(|joined| joined.split('|').filter(|_| !joined.is_empty()).collect()).collect();
-    search(&query, &candidates, &aliases, &rects, focused_index).into_iter().map(|index| index as u32).collect()
+    search(&query, &candidates, &aliases, &rects, focused_index).into_iter().filter_map(|index| u32::try_from(index).ok()).collect()
 }
 
 fn spatial_navigation_bridge(
@@ -95,14 +96,16 @@ fn spatial_navigation_bridge(
         return -1;
     };
     let current = usize::try_from(current_index).ok();
-    find_next_element(&rects, current, direction).map_or(-1, |index| index as i32)
+    find_next_element(&rects, current, direction).and_then(|index| i32::try_from(index).ok()).unwrap_or(-1)
 }
 
 impl LabelPosition {
+    // comply-ignore: id-length — coordinate name fixed by the Swift FFI
     fn x(&self) -> f64 {
         self.x
     }
 
+    // comply-ignore: id-length — coordinate name fixed by the Swift FFI
     fn y(&self) -> f64 {
         self.y
     }
@@ -112,7 +115,7 @@ impl LabelPosition {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(clippy::too_many_arguments, reason = "swift-bridge passes structs as one Vec per field")]
 fn place_labels_bridge(
     screen_width: f64,
     screen_height: f64,

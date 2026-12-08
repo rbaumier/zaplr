@@ -1,16 +1,17 @@
-//! Greedy label placement: each label goes centered on its icon, else to the nearest
-//! free vertical offset, using spatial grids for collision checks.
+//! Greedy label placement. Each label goes centered on its icon.
+//! Otherwise it takes the nearest free vertical offset.
+//! Spatial grids speed up collision checks.
 
 use crate::geometry::Rect;
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 const CELL_SIZE: f64 = 100.0;
 const LABEL_MARGIN: f64 = 2.0;
 const OFFSET_STEP: f64 = 5.0;
-/// Offsets up to this distance count as "close" to the icon.
+/// Offsets within this distance count as close to the icon.
 const OFFSET_CLOSE_MAX: f64 = 35.0;
 const OFFSET_STEP_COUNT: i32 = 20; // 100px
-/// A free spot farther than this loses to a closer spot that overlaps another icon.
+/// Beyond this, a closer spot over an icon wins.
 const FREE_DISTANCE_MAX: f64 = 50.0;
 
 #[derive(Debug, Clone, Copy)]
@@ -42,19 +43,16 @@ pub fn place_labels(screen_width: f64, screen_height: f64, labels: &[LabelInput]
         .iter()
         .map(|l| LabelPosition { x: l.anchor_x - l.label_width / 2.0, y: l.anchor_y - l.label_height / 2.0, is_default_position: true })
         .collect();
-    // Placed in input order (the caller's rank order), so the first labels get the best spots.
+    // Input order is the caller's rank. Earlier labels get better spots.
     // Invalid labels keep their centered position and take no space.
+    let is_size = |v: f64| v.is_finite() && v >= 0.0;
     let order: Vec<usize> = (0..labels.len())
         .filter(|&i| {
             let l = &labels[i];
-            l.anchor_x.is_finite()
-                && l.anchor_y.is_finite()
-                && l.icon_width.is_finite()
-                && l.icon_width >= 0.0
-                && l.icon_height.is_finite()
-                && l.icon_height >= 0.0
-                && is_positive(l.label_width)
-                && is_positive(l.label_height)
+            let has_anchor = l.anchor_x.is_finite() && l.anchor_y.is_finite();
+            let has_icon = is_size(l.icon_width) && is_size(l.icon_height);
+            let has_label = is_positive(l.label_width) && is_positive(l.label_height);
+            has_anchor && has_icon && has_label
         })
         .collect();
 
@@ -94,11 +92,11 @@ pub fn place_labels(screen_width: f64, screen_height: f64, labels: &[LabelInput]
     positions
 }
 
-/// Scans up, then down, for the closest y where `probe` finds no label; spots clear of
-/// icons win unless too far. None when every spot collides with a label.
+/// Scans up, then down, for the closest label-free y.
+/// Spots clear of icons win unless too far.
+/// None when every spot collides with a label.
 fn vertical_offset(centered_y: f64, probe: impl Fn(f64) -> Option<bool>) -> Option<f64> {
-    let offset = |step: i32| step as f64 * OFFSET_STEP;
-    let close_step_max = (OFFSET_CLOSE_MAX / OFFSET_STEP) as i32;
+    let offset = |step: i32| f64::from(step) * OFFSET_STEP;
     let mut free: Option<f64> = None;
     let mut over_icon: Option<(f64, f64)> = None; // (y, offset)
 
@@ -109,7 +107,7 @@ fn vertical_offset(centered_y: f64, probe: impl Fn(f64) -> Option<bool>) -> Opti
                 free = Some(y);
                 break;
             }
-            Some(true) if step <= close_step_max && over_icon.is_none() => over_icon = Some((y, offset(step))),
+            Some(true) if offset(step) <= OFFSET_CLOSE_MAX && over_icon.is_none() => over_icon = Some((y, offset(step))),
             _ => {}
         }
     }
@@ -139,7 +137,7 @@ fn vertical_offset(centered_y: f64, probe: impl Fn(f64) -> Option<bool>) -> Opti
 }
 
 #[derive(Default)]
-struct SpatialGrid(HashMap<(i32, i32), Vec<Rect>>);
+struct SpatialGrid(FxHashMap<(i32, i32), Vec<Rect>>);
 
 impl SpatialGrid {
     fn cells(rect: Rect) -> impl Iterator<Item = (i32, i32)> {

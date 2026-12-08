@@ -1,7 +1,7 @@
 import Carbon
 import SwiftUI
 
-/// Click, then press a key with ⌘, ⌃ or ⌥. Escape cancels; the cross resets to the default.
+/// Click, then press a key with ⌃ or ⌥. Escape cancels; the cross resets to the default.
 struct HotkeyRecorderView: View {
     let hotkey: Hotkey
     let label: String
@@ -9,19 +9,16 @@ struct HotkeyRecorderView: View {
     @Binding var recording: Hotkey?
 
     @Environment(HotkeyManager.self) private var hotkeys
-    @State private var binding: KeyBinding
     /// Why the last change was refused.
-    @State private var problem: String?
+    @State private var rejection: HotkeyManager.Rejection?
     @State private var monitor: Any?
 
-    init(hotkey: Hotkey, label: String, recording: Binding<Hotkey?>) {
-        self.hotkey = hotkey
-        self.label = label
-        _recording = recording
-        _binding = State(initialValue: hotkey.binding())
-    }
-
     private var isRecording: Bool { recording == hotkey }
+    /// What was registered, so a layout change or a refusal shows here.
+    private var binding: KeyBinding { hotkeys.bindings[hotkey] ?? hotkey.binding() }
+    private var problem: String? {
+        rejection?.message ?? (hotkeys.refused.contains(hotkey) ? "Not active: macOS refused this shortcut. Choose another one." : nil)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -45,8 +42,8 @@ struct HotkeyRecorderView: View {
                             .foregroundStyle(.secondary)
                             .help("Cancel (ESC)")
                             .accessibilityLabel("Cancel recording")
-                    } else if binding != hotkey.defaultBinding {
-                        Button(action: resetToDefault) {
+                    } else if hotkey.storedBinding() != nil {
+                        Button { rejection = hotkeys.rebind(hotkey, to: nil) } label: {
                             Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
                         }
                         .buttonStyle(.plain)
@@ -71,55 +68,23 @@ struct HotkeyRecorderView: View {
         .onDisappear(perform: stopRecording)
     }
 
-    /// Only one Zaplr hotkey can fire for a given combination.
-    private func isUsedByAnotherHotkey(_ candidate: KeyBinding) -> Bool {
-        Hotkey.allCases.contains { $0 != hotkey && $0.binding() == candidate }
-    }
-
-    private func resetToDefault() {
-        guard !isUsedByAnotherHotkey(hotkey.defaultBinding) else {
-            problem = "The default is used by another Zaplr shortcut."
-            return
-        }
-        problem = nil
-        hotkey.save(nil)
-        binding = hotkey.binding()
-        // Another row may be recording; it re-registers the hotkeys when it stops.
-        if recording == nil { hotkeys.registerAll() }
-    }
-
     private func startRecording() {
-        problem = nil
+        rejection = nil
         recording = hotkey
-        hotkeys.unregisterAll()
+        hotkeys.suspend()
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             if event.keyCode == UInt16(kVK_Escape) {
                 stopRecording()
                 return nil
             }
             let modifiers = event.modifierFlags.carbonModifiers
+            // A bare or ⇧ key is the start of a chord: keep listening.
             guard Hotkey.isUsable(modifiers: modifiers) else { return nil }
-            record(KeyBinding(keyCode: UInt32(event.keyCode), modifiers: modifiers))
+            // A rejected combination keeps the recording going.
+            rejection = hotkeys.rebind(hotkey, to: KeyBinding(keyCode: UInt32(event.keyCode), modifiers: modifiers))
+            if rejection == nil { stopRecording() }
             return nil
         }
-    }
-
-    /// Keeps recording when another Zaplr hotkey has the combination; restores the previous binding when macOS refuses it.
-    private func record(_ candidate: KeyBinding) {
-        guard !isUsedByAnotherHotkey(candidate) else {
-            problem = "Already used by another Zaplr shortcut."
-            return
-        }
-        let previous = hotkey.storedBinding()
-        hotkey.save(candidate)
-        removeMonitor()
-        recording = nil
-        if hotkeys.registerAll().contains(hotkey) {
-            hotkey.save(previous)
-            hotkeys.registerAll()
-            problem = "Unavailable: another app uses this shortcut."
-        }
-        binding = hotkey.binding()
     }
 
     private func stopRecording() {

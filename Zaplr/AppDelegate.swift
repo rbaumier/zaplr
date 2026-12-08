@@ -5,7 +5,11 @@ import SwiftUI
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var menuBar = MenuBarManager(
         onPreferences: { [weak self] in self?.openPreferences() },
-        onCheckForUpdates: { [weak self] in self?.updater.checkForUpdates(nil) }
+        onCheckForUpdates: { [weak self] in
+            // Sparkle's window would open under the floating panel.
+            self?.overlay.hide()
+            self?.updater.checkForUpdates(nil)
+        }
     )
     private lazy var hotkeys = HotkeyManager { [weak self] hotkey, frontmostApp in self?.handle(hotkey, frontmostApp: frontmostApp) }
     private let overlay = OverlayController()
@@ -47,7 +51,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             preferencesWindow.makeKeyAndOrderFront(nil)
             return
         }
-        let preferences = PreferencesWindow(onMenuBarVisibilityChanged: { [weak self] visible in self?.menuBar.setVisible(visible) })
+        let preferences = PreferencesWindow(updater: updater.updater, onMenuBarVisibilityChanged: { [weak self] visible in self?.menuBar.setVisible(visible) })
             .environment(hotkeys)
         let window = NSWindow(contentViewController: NSHostingController(rootView: preferences))
         window.title = "Settings"

@@ -39,7 +39,7 @@ Bridge via `swift-bridge` → `libzaplr.dylib`; generated Swift in `Zaplr/Genera
 - **Extraction off the main thread**: `ElementExtractor.extract` runs in a detached task
 - **Batch AX fetching**: `AX.attributes` uses `AXUIElementCopyMultipleAttributeValues` (single IPC call)
 - **Filter mode** (`.all`/`.input`) is applied to the extracted elements, so switching never re-walks the tree
-- **Hotkeys**: two global Carbon hotkeys (`.trigger` ⌥Z, `.inputFilter` ⌥I); ⌥Z while visible rescans. A binding (`KeyBinding`) is read/written only through `Hotkey.binding`/`storedBinding`/`save`. `HotkeyManager` is `@Observable` and injected into Settings with `.environment`; the recorder unregisters all hotkeys while recording, rejects a combination another Zaplr hotkey uses, and restores the previous binding when `registerAll()` reports macOS refused it
+- **Hotkeys**: two global Carbon hotkeys (`.trigger` ⌥Z, `.inputFilter` ⌥I); ⌥Z while visible rescans. A binding (`KeyBinding`) is read/written only through `Hotkey.binding`/`storedBinding`/`save`. The defaults follow the keyboard layout (the keys typing Z and I), and `HotkeyManager` re-registers on every input source change. `HotkeyManager` is `@Observable`, injected into Settings with `.environment`, and publishes what it registered (`bindings`) and what macOS refused (`refused`, in practice two Zaplr hotkeys on one key); Settings shows only those. Recording suspends all hotkeys; `rebind` rejects ⌘-only combinations (needs ⌃ or ⌥), enabled macOS shortcuts (`CopySymbolicHotKeys`) and another Zaplr hotkey's combination. `RegisterEventHotKey` accepts combinations other apps hold
 - **Logging**: `debugLog` writes at `.debug` (memory only; `log stream --level debug`)
 
 ## Conventions

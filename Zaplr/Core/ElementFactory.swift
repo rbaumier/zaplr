@@ -7,8 +7,14 @@ enum ElementFactory {
     private static let rolesSkippedWithoutText: Set<String> = ["AXImage", "AXGroup", "AXGenericElement"]
     private static let rolesKeptWithoutText: Set<String> = ["AXLink", "AXButton", "AXTextField", "AXTextArea", "AXComboBox", "AXSearchField"]
     private static let minimumSide: CGFloat = 5
+    /// Bounds the fuzzy search cost: a text area's whole contents would otherwise become an alias.
+    private static let textLengthMax = 200
+    /// Roles whose settable value is a state (checked, selected…), not text.
+    private static let nonTextRoles: Set<String> = ["AXRadioButton", "AXCheckBox", "AXPopUpButton", "AXTab", "AXButton"]
+    /// Leaves that render their own text: native controls, and web inputs showing their value.
+    private static let selfLabelledRoles: Set<String> = ["AXTextField", "AXTextArea", "AXSearchField", "AXComboBox", "AXPopUpButton", "AXCheckBox", "AXRadioButton"]
 
-    static func make(from axElement: AXUIElement, bundleIdentifier: String? = nil, isFromMainContent: Bool = true, preloaded: [String: AnyObject] = [:]) -> UIElement? {
+    static func make(from axElement: AXUIElement, isFromMainContent: Bool = true, preloaded: [String: AnyObject] = [:]) -> UIElement? {
         guard let role = AX.role(axElement) else { return nil }
         let subrole = AX.string(axElement, kAXSubroleAttribute)
 
@@ -19,7 +25,8 @@ enum ElementFactory {
         if preloaded[kAXHiddenAttribute] as? Bool == true { return nil }
 
         let isInput = UIElement.textInputRoles.contains(role)
-        var (title, aliases) = isInput ? inputTitle(axElement) : contentTitle(axElement, preloaded: preloaded)
+        let children = preloaded[kAXChildrenAttribute] as? [AXUIElement] ?? AX.children(axElement)
+        var (title, aliases) = isInput ? inputTitle(axElement) : contentTitle(axElement, children: children)
 
         if role == "AXStaticText", title.count == 1, let character = title.first, listMarkerCharacters.contains(character) {
             return nil
@@ -28,17 +35,48 @@ enum ElementFactory {
         if title.isEmpty {
             if rolesSkippedWithoutText.contains(role) || subrole.map(rolesSkippedWithoutText.contains) == true { return nil }
             guard rolesKeptWithoutText.contains(role) else { return nil }
-            let fallback = isInput ? (AX.text(axElement, kAXPlaceholderValueAttribute) ?? role) : (subrole ?? role)
-            title = fallback.replacingOccurrences(of: "AX", with: "")
+            // An input's placeholder is already its title fallback (`inputTitle`), so only the role is left.
+            title = (isInput ? role : subrole ?? role).replacingOccurrences(of: "AX", with: "")
         }
 
         let frame = AX.frame(axElement, preloaded: preloaded)
         guard frame.width >= minimumSide, frame.height >= minimumSide else { return nil }
 
-        // Finder rows are containers; their first cell (the file name) is extracted instead.
-        if bundleIdentifier == Browsers.finder, role == "AXRow" || role == "AXOutlineRow" { return nil }
+        return element(axElement, title: title, role: role, frame: frame, aliases: aliases, isFromMainContent: isFromMainContent, children: children)
+    }
 
-        return UIElement(title: title, role: role, frame: frame, searchAliases: aliases, axElement: axElement, isFromMainContent: isFromMainContent)
+    /// Builds a `UIElement` and reads the AX facts it carries, so rendering and filtering never call AX.
+    static func element(_ axElement: AXUIElement, title: String, role: String, frame: CGRect, aliases: [String] = [], isFromMainContent: Bool, children: [AXUIElement]) -> UIElement {
+        let hasVisibleText = children.isEmpty
+            // Web buttons/links without AX children are icon-only.
+            ? !isFromMainContent || selfLabelledRoles.contains(role)
+            : containsVisibleText(children, depth: 3)
+        return UIElement(
+            title: String(title.prefix(textLengthMax)),
+            role: role,
+            frame: frame,
+            searchAliases: aliases.map { String($0.prefix(textLengthMax)) },
+            axElement: axElement,
+            isFromMainContent: isFromMainContent,
+            isEditable: !nonTextRoles.contains(role) && AX.isSettable(axElement, kAXValueAttribute),
+            hasVisibleText: hasVisibleText
+        )
+    }
+
+    /// Static text larger than 2×2 (sr-only text is 0×0 or 1×1), or a text input with a value.
+    private static func containsVisibleText(_ elements: [AXUIElement], depth: Int) -> Bool {
+        guard depth > 0 else { return false }
+        return elements.contains { element in
+            let role = AX.role(element)
+            if role == "AXStaticText" {
+                let size = AX.frame(element).size
+                if size.width > 2, size.height > 2 { return true }
+            }
+            if let role, UIElement.textInputRoles.contains(role), AX.string(element, kAXValueAttribute)?.isEmpty == false {
+                return true
+            }
+            return containsVisibleText(AX.children(element), depth: depth - 1)
+        }
     }
 
     /// Inputs: label sibling → title → aria-label → placeholder. Aliases: unused placeholder + current value.
@@ -58,9 +96,7 @@ enum ElementFactory {
     private static let contentAttributes = [kAXTitleAttribute, kAXDescriptionAttribute, kAXHelpAttribute, kAXValueAttribute]
 
     /// Non-inputs: title → desc → help → value, then the same on children, then descendant static texts.
-    private static func contentTitle(_ element: AXUIElement, preloaded: [String: AnyObject]) -> (String, [String]) {
-        let children = preloaded[kAXChildrenAttribute] as? [AXUIElement] ?? AX.children(element)
-
+    private static func contentTitle(_ element: AXUIElement, children: [AXUIElement]) -> (String, [String]) {
         if let (title, attribute) = firstText(of: element) {
             // aria-label/help/value can differ from the visible text: make the visible text searchable too.
             let aliases = attribute == kAXTitleAttribute ? [] : staticTexts(in: children, depth: 10).filter { $0 != title }

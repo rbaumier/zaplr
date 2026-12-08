@@ -2,10 +2,12 @@ import XCTest
 @testable import Zaplr
 
 final class ElementTests: XCTestCase {
-    func testElementsWithoutAXNodeShowInEveryMode() {
-        let button = element("OK", 0, 0, 50, 20)
+    func testInputModeShowsOnlyEditableElements() {
+        let field = element("Name", role: "AXTextField", 0, 0, 50, 20, isEditable: true)
+        let button = element("OK", 0, 0, 50, 20, isEditable: false)
         XCTAssertTrue(button.isVisible(in: .all))
-        XCTAssertTrue(button.isVisible(in: .input))
+        XCTAssertFalse(button.isVisible(in: .input))
+        XCTAssertTrue(field.isVisible(in: .input))
     }
 
     func testIdentityWithoutAXNodeIsTitleAndFrame() {
@@ -38,10 +40,22 @@ final class ElementTests: XCTestCase {
         XCTAssertEqual(WebAreaExtractor.removingOverlaps([a, b]).count, 2)
     }
 
+    func testRemovedElementNoLongerRemovesOthers() {
+        let card = element("Card", role: "AXGroup", 0, 0, 100, 40)
+        let button = element("Buy", 0, 0, 85, 40)
+        // Covered by the card, but only 79% by the button that stays.
+        let badge = element("Badge", role: "AXGroup", 30, 0, 70, 40)
+        XCTAssertEqual(WebAreaExtractor.removingOverlaps([card, button, badge]).map(\.title), ["Buy", "Badge"])
+    }
+
     func testGoogleFilterAppliesToSearchPagesOnly() {
         XCTAssertTrue(GoogleSearchFilter.applies(to: "https://www.google.com/search?q=zaplr"))
         XCTAssertTrue(GoogleSearchFilter.applies(to: "https://www.google.fr/search?q=zaplr"))
+        XCTAssertTrue(GoogleSearchFilter.applies(to: "https://google.co.uk/search?q=zaplr"))
         XCTAssertFalse(GoogleSearchFilter.applies(to: "https://www.google.com/maps"))
+        XCTAssertFalse(GoogleSearchFilter.applies(to: "https://github.com/search?q=google.com"))
+        XCTAssertFalse(GoogleSearchFilter.applies(to: "https://www.bing.com/search?q=google.fr"))
+        XCTAssertFalse(GoogleSearchFilter.applies(to: "https://www.google.com/searchbox"))
         XCTAssertFalse(GoogleSearchFilter.applies(to: nil))
     }
 

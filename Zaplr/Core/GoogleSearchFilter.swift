@@ -1,11 +1,13 @@
 import ApplicationServices
+import Foundation
 
 /// Google results are `<a><h3>Title</h3>…</a>`: target the heading, drop what sits inside the result link,
 /// and list results first (top to bottom) so ⌘1 is the first result.
 enum GoogleSearchFilter {
+    /// A results page: a `google` host label (www.google.com, google.co.uk…) and the `/search` path.
     static func applies(to url: String?) -> Bool {
-        guard let url else { return false }
-        return url.contains("google.") && url.contains("/search")
+        guard let url, let components = URLComponents(string: url), let host = components.host?.lowercased() else { return false }
+        return host.split(separator: ".").contains("google") && components.path == "/search"
     }
 
     static func apply(_ elements: [UIElement]) -> [UIElement] {
@@ -24,12 +26,13 @@ enum GoogleSearchFilter {
     private static func headingChild(of link: UIElement) -> UIElement? {
         guard let axElement = link.axElement,
               let heading = AX.children(axElement).first(where: { AX.role($0) == "AXHeading" }) else { return nil }
-        return UIElement(
+        return ElementFactory.element(
+            heading,
             title: AX.string(heading, kAXTitleAttribute) ?? "",
             role: "AXHeading",
             frame: AX.frame(heading),
-            axElement: heading,
-            isFromMainContent: link.isFromMainContent
+            isFromMainContent: link.isFromMainContent,
+            children: AX.children(heading)
         )
     }
 }

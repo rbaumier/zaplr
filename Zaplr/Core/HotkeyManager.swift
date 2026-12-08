@@ -1,28 +1,27 @@
 import AppKit
 import Carbon
+import Observation
+
+/// A Carbon key code with its Carbon modifiers.
+struct KeyBinding: Equatable {
+    let keyCode: UInt32
+    let modifiers: UInt32
+}
 
 /// Global hotkeys. A binding lives in UserDefaults as Carbon key code + modifiers; without a usable stored
 /// binding (keys absent, or modifiers missing ⌘/⌃/⌥), the default applies.
 enum Hotkey: UInt32, CaseIterable {
     case trigger = 1
-    case refresh = 2
     case inputFilter = 4
 
     var keyCodeDefaultsKey: String { "\(self)HotkeyKeyCode" }
     var modifiersDefaultsKey: String { "\(self)HotkeyModifiers" }
 
-    @MainActor var defaultKeyCode: UInt32 {
+    @MainActor var defaultBinding: KeyBinding {
         switch self {
-        case .trigger: KeyboardLayout.keyCode(for: "z") ?? 6 // the key typing Z on the current layout
-        case .refresh: 15 // R
-        case .inputFilter: 34 // I
-        }
-    }
-
-    var defaultModifiers: UInt32 {
-        switch self {
-        case .trigger, .inputFilter: UInt32(optionKey)
-        case .refresh: UInt32(cmdKey | shiftKey | optionKey | controlKey)
+        // The key typing Z on the current layout.
+        case .trigger: KeyBinding(keyCode: KeyboardLayout.keyCode(for: "z") ?? UInt32(kVK_ANSI_Z), modifiers: UInt32(optionKey))
+        case .inputFilter: KeyBinding(keyCode: UInt32(kVK_ANSI_I), modifiers: UInt32(optionKey))
         }
     }
 
@@ -31,25 +30,42 @@ enum Hotkey: UInt32, CaseIterable {
         modifiers & UInt32(cmdKey | controlKey | optionKey) != 0
     }
 
-    /// The binding `HotkeyManager` registers.
-    @MainActor func binding(in defaults: UserDefaults = .standard) -> (keyCode: UInt32, modifiers: UInt32) {
+    /// The user's own binding; nil when none, or an unusable one, is stored.
+    func storedBinding(in defaults: UserDefaults = .standard) -> KeyBinding? {
         let modifiers = UInt32(defaults.integer(forKey: modifiersDefaultsKey))
-        guard Self.isUsable(modifiers: modifiers) else { return (defaultKeyCode, defaultModifiers) }
-        return (UInt32(defaults.integer(forKey: keyCodeDefaultsKey)), modifiers)
+        guard Self.isUsable(modifiers: modifiers) else { return nil }
+        return KeyBinding(keyCode: UInt32(defaults.integer(forKey: keyCodeDefaultsKey)), modifiers: modifiers)
+    }
+
+    /// The binding `HotkeyManager` registers.
+    @MainActor func binding(in defaults: UserDefaults = .standard) -> KeyBinding {
+        storedBinding(in: defaults) ?? defaultBinding
+    }
+
+    /// Stores `binding` as the user's own; nil restores the default.
+    func save(_ binding: KeyBinding?, in defaults: UserDefaults = .standard) {
+        guard let binding else {
+            defaults.removeObject(forKey: keyCodeDefaultsKey)
+            defaults.removeObject(forKey: modifiersDefaultsKey)
+            return
+        }
+        defaults.set(Int(binding.keyCode), forKey: keyCodeDefaultsKey)
+        defaults.set(Int(binding.modifiers), forKey: modifiersDefaultsKey)
     }
 }
 
 /// Registers the Carbon hotkeys.
 /// Owned by the app delegate for the whole app lifetime: the event handler references it unretained.
 @MainActor
+@Observable
 final class HotkeyManager {
-    /// The frontmost app is captured when the hotkey fires, before Zaplr activates.
-    var onHotkey: ((Hotkey, NSRunningApplication?) -> Void)?
-
-    private var references: [Hotkey: EventHotKeyRef] = [:]
+    /// Gets the frontmost app captured when the hotkey fires, before Zaplr activates.
+    @ObservationIgnored private let onHotkey: (Hotkey, NSRunningApplication?) -> Void
+    @ObservationIgnored private var references: [Hotkey: EventHotKeyRef] = [:]
     private static let signature = OSType(0x5A41504C) // 'ZAPL'
 
-    init() {
+    init(onHotkey: @escaping (Hotkey, NSRunningApplication?) -> Void) {
+        self.onHotkey = onHotkey
         var eventType = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
         let status = InstallEventHandler(GetApplicationEventTarget(), { _, event, userData in
             guard let userData else { return OSStatus(eventNotHandledErr) }
@@ -58,24 +74,27 @@ final class HotkeyManager {
             GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), nil, MemoryLayout<EventHotKeyID>.size, nil, &id)
             guard let hotkey = Hotkey(rawValue: id.id) else { return OSStatus(eventNotHandledErr) }
             let frontmostApp = NSWorkspace.shared.frontmostApplication
-            DispatchQueue.main.async { manager.onHotkey?(hotkey, frontmostApp) }
+            DispatchQueue.main.async { manager.onHotkey(hotkey, frontmostApp) }
             return noErr
         }, 1, &eventType, Unmanaged.passUnretained(self).toOpaque(), nil)
         if status != noErr { debugLog("Hotkey handler installation failed: \(status)") }
     }
 
     /// (Re)registers every hotkey from its current binding.
-    func registerAll() {
+    /// Returns the hotkeys macOS refused, typically because another app holds the combination.
+    @discardableResult
+    func registerAll() -> [Hotkey] {
         unregisterAll()
-        for hotkey in Hotkey.allCases {
-            let (keyCode, modifiers) = hotkey.binding()
+        return Hotkey.allCases.filter { hotkey in
+            let binding = hotkey.binding()
             var reference: EventHotKeyRef?
-            let status = RegisterEventHotKey(keyCode, modifiers, EventHotKeyID(signature: Self.signature, id: hotkey.rawValue), GetApplicationEventTarget(), 0, &reference)
-            if status == noErr, let reference {
-                references[hotkey] = reference
-            } else {
+            let status = RegisterEventHotKey(binding.keyCode, binding.modifiers, EventHotKeyID(signature: Self.signature, id: hotkey.rawValue), GetApplicationEventTarget(), 0, &reference)
+            guard status == noErr, let reference else {
                 debugLog("Hotkey \(hotkey) registration failed: \(status)")
+                return true
             }
+            references[hotkey] = reference
+            return false
         }
     }
 

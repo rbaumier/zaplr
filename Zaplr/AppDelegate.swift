@@ -3,21 +3,19 @@ import SwiftUI
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private let menuBar = MenuBarManager()
-    private let hotkeys = HotkeyManager()
+    private lazy var menuBar = MenuBarManager(
+        onPreferences: { [weak self] in self?.openPreferences() },
+        onCheckForUpdates: { [weak self] in self?.updater.checkForUpdates(nil) }
+    )
+    private lazy var hotkeys = HotkeyManager { [weak self] hotkey, frontmostApp in self?.handle(hotkey, frontmostApp: frontmostApp) }
     private let overlay = OverlayController()
     private let updater = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
     /// Kept alive and reused across openings.
     private var preferencesWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        NSApp.setActivationPolicy(.accessory)
-
-        menuBar.onPreferences = { [weak self] in self?.openPreferences() }
-        menuBar.onCheckForUpdates = { [weak self] in self?.updater.checkForUpdates(nil) }
-        menuBar.setVisible(UserDefaults.standard.object(forKey: "showMenuBarIcon") as? Bool ?? true)
-
-        hotkeys.onHotkey = { [weak self] hotkey, frontmostApp in self?.handle(hotkey, frontmostApp: frontmostApp) }
+        UserDefaults.standard.register(defaults: [MenuBarManager.visibilityDefaultsKey: true])
+        menuBar.setVisible(UserDefaults.standard.bool(forKey: MenuBarManager.visibilityDefaultsKey))
         hotkeys.registerAll()
     }
 
@@ -33,8 +31,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             overlay.setFilterMode(.all)
         case .trigger:
             overlay.show(targetApp: frontmostApp)
-        case .refresh:
-            overlay.rescan()
         case .inputFilter where overlay.isVisible:
             overlay.setFilterMode(.input)
         case .inputFilter:
@@ -50,12 +46,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             preferencesWindow.makeKeyAndOrderFront(nil)
             return
         }
-        let window = NSWindow(contentViewController: NSHostingController(rootView: PreferencesWindow(
-            setHotkeysEnabled: { [weak self] enabled in
-                if enabled { self?.hotkeys.registerAll() } else { self?.hotkeys.unregisterAll() }
-            },
-            onMenuBarVisibilityChanged: { [weak self] visible in self?.menuBar.setVisible(visible) }
-        )))
+        let preferences = PreferencesWindow(onMenuBarVisibilityChanged: { [weak self] visible in self?.menuBar.setVisible(visible) })
+            .environment(hotkeys)
+        let window = NSWindow(contentViewController: NSHostingController(rootView: preferences))
         window.title = "Settings"
         window.styleMask = [.titled, .closable]
         window.isReleasedWhenClosed = false

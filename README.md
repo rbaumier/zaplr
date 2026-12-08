@@ -6,30 +6,37 @@ macOS menu bar app to reach any on-screen element from the keyboard. Press ⌥Z,
 
 | Shortcut | Action |
 |---|---|
-| ⌥Z | Show the search panel over the focused window (press again to rescan) |
+| ⌥Z | Show the search panel over the focused window (press again to rescan, or to leave input-only mode) |
 | ⌥I | Show only text inputs |
 | type | Fuzzy-search titles, aria-labels, placeholders and values; a space searches around the selected element |
 | ↑ ↓ ← → | Move the selection spatially |
 | Return / ⌘Return / ⌥Return | Click / ⌘-click / right-click the selection |
 | ⌘1 … ⌘5 | Click a numbered element |
 | Esc | Close and focus the selected element |
-| ⌃⌥⇧⌘R | Rescan |
 | ⌘, | Settings |
 
 Needs macOS 14+ on Apple silicon (arm64 only), and the Accessibility permission (System Settings > Privacy & Security > Accessibility).
 
 ## Build
 
+Prerequisites: Xcode with the macOS 14 SDK or later, and a Rust toolchain (`cargo`, via [rustup](https://rustup.rs)).
+
 ```bash
-bash build.sh                       # Rust → Xcode → install in /Applications and restart
+bash build.sh                       # Rust → Xcode → quits Zaplr, installs it in /Applications and restarts it
 cd Zaplr/Rust && cargo test         # Rust tests
-xcodebuild test -scheme Zaplr -destination 'platform=macOS'   # Swift tests (build the Rust dylib first)
+
+# Swift tests need the Rust dylib first
+(cd Zaplr/Rust && cargo build --release) && mkdir -p Zaplr/Frameworks && cp Zaplr/Rust/target/release/libzaplr.dylib Zaplr/Frameworks/
+xcodebuild test -scheme Zaplr -destination 'platform=macOS'
 ```
+
+The project signs with the maintainer's development team. Outside that team, sign ad hoc by appending `DEVELOPMENT_TEAM= CODE_SIGN_IDENTITY=-` to `bash build.sh` or `xcodebuild` (or pass your own `DEVELOPMENT_TEAM=<team id>`). An ad hoc signature changes on every build, so macOS asks for the Accessibility permission again after each rebuild.
 
 ## Release
 
-1. Bump `CURRENT_PROJECT_VERSION` (integer, compared by Sparkle; must exceed the installed build) and, if needed, `MARKETING_VERSION` in the Xcode project.
-2. `RELEASE=1 CODE_SIGN_IDENTITY="Developer ID Application: …" bash build.sh` re-signs with Developer ID, builds `website/public/download/Zaplr-<version>.dmg`, notarizes and staples it (notarytool keychain profile `Zaplr`), copies it to `Zaplr.dmg`, EdDSA-signs it with `.sparkle-keys/sparkle_private_key` and rewrites `website/public/appcast.xml`.
-3. Deploy the website.
+1. Bump `CURRENT_PROJECT_VERSION` (integer, compared by Sparkle; `build.sh` refuses a build number that doesn't exceed the one in `website/public/appcast.xml`) and, if needed, `MARKETING_VERSION` in the Xcode project.
+2. Once, export the Sparkle EdDSA private key: `build/SourcePackages/artifacts/sparkle/Sparkle/bin/generate_keys -x .sparkle-keys/sparkle_private_key` (the tools appear after a first `bash build.sh`; without `-x`, `generate_keys` creates the key in the Keychain and prints the `SUPublicEDKey`).
+3. `RELEASE=1 CODE_SIGN_IDENTITY="Developer ID Application: …" bash build.sh` re-signs with Developer ID, builds `website/public/download/Zaplr-<version>.dmg`, notarizes and staples it (notarytool keychain profile `Zaplr`), regenerates `website/public/appcast.xml` with Sparkle's `generate_appcast` and copies the DMG to `Zaplr.dmg`.
+4. Deploy the website.
 
 Architecture notes live in `CLAUDE.md`.

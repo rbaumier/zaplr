@@ -17,6 +17,7 @@ DerivedData/
 *.xcuserstate
 *.xcworkspace
 !default.xcworkspace
+!Zaplr.xcodeproj/project.xcworkspace/
 
 # Swift Package Manager
 .swiftpm/

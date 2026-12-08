@@ -32,4 +32,4 @@ xcodebuild test -scheme Zaplr -destination 'platform=macOS'   # Swift tests (bui
 2. `RELEASE=1 CODE_SIGN_IDENTITY="Developer ID Application: …" bash build.sh` re-signs with Developer ID, builds `website/public/download/Zaplr-<version>.dmg`, notarizes and staples it (notarytool keychain profile `Zaplr`), copies it to `Zaplr.dmg`, EdDSA-signs it with `.sparkle-keys/sparkle_private_key` and rewrites `website/public/appcast.xml`.
 3. Deploy the website.
 
-Architecture notes live in `CLAUDE.md`; licensing in `docs/LICENSE_SYSTEM.md`.
+Architecture notes live in `CLAUDE.md`.

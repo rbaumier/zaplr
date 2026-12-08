@@ -4,7 +4,6 @@ import SwiftUI
 struct PreferencesWindow: View {
     var setHotkeysEnabled: (Bool) -> Void
     var onMenuBarVisibilityChanged: (Bool) -> Void
-    var onLicenseChanged: () -> Void
     @AppStorage("selectedPreferenceSection") private var selectedTab = "General"
 
     var body: some View {
@@ -15,9 +14,6 @@ struct PreferencesWindow: View {
             ShortcutsPreferencesView(setHotkeysEnabled: setHotkeysEnabled)
                 .tabItem { Label("Shortcuts", systemImage: "keyboard.fill") }
                 .tag("Shortcuts")
-            LicensePreferencesView(onLicenseChanged: onLicenseChanged)
-                .tabItem { Label("License", systemImage: "key.fill") }
-                .tag("License")
             AboutPreferencesView()
                 .tabItem { Label("About", systemImage: "info.circle.fill") }
                 .tag("About")

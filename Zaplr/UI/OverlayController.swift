@@ -5,7 +5,8 @@ import SwiftUI
 /// The search panel: owns the overlay lifecycle, the extracted elements, the search results and the selection.
 @MainActor @Observable
 final class OverlayController {
-    typealias Extract = @Sendable (NSRunningApplication) async -> Result<[UIElement], AccessibilityError>
+    /// `@concurrent`: the AX walk blocks for up to its deadline and must never run on the main actor.
+    typealias Extract = @concurrent @Sendable (NSRunningApplication) async -> Result<[UIElement], AccessibilityError>
 
     private(set) var searchQuery = ""
     private(set) var filterMode = FilterMode.all
@@ -16,12 +17,13 @@ final class OverlayController {
     @ObservationIgnored private var selectedIndex = 0
     @ObservationIgnored private let highlights = HighlightOverlay()
     @ObservationIgnored private let extract: Extract
+    @ObservationIgnored private let activate: (NSRunningApplication) -> Void
     /// The app this session targets; nil when hidden.
     @ObservationIgnored private var targetApp: NSRunningApplication?
     /// What a hotkey pressed while Zaplr is frontmost (e.g. from Settings) targets.
     @ObservationIgnored private var lastExternalApp = NSWorkspace.shared.frontmostApplication.flatMap { isExternal($0) ? $0 : nil }
     /// The extraction in flight; cancelling it drops its result.
-    @ObservationIgnored private(set) var scan: Task<Void, Never>?
+    private(set) var scan: Task<Void, Never>?
     /// Everything extracted from the target window on the overlay's screen, before the filter mode applies.
     @ObservationIgnored private var extracted: [UIElement] = []
     @ObservationIgnored private var elements: [UIElement] = []
@@ -32,8 +34,9 @@ final class OverlayController {
 
     private static let matchesMax = 50
 
-    init(extract: @escaping Extract = { ElementExtractor.extract(from: $0) }) {
+    init(extract: @escaping Extract = { ElementExtractor.extract(from: $0) }, activate: @escaping (NSRunningApplication) -> Void = { $0.activate() }) {
         self.extract = extract
+        self.activate = activate
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             let keyCode = event.keyCode, modifiers = event.modifierFlags
             let isConsumed = MainActor.assumeIsolated { self?.handleKeyDown(keyCode, modifiers) ?? false }
@@ -42,10 +45,20 @@ final class OverlayController {
         NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel, .swipe]) { [weak self] event in
             // Trailing momentum from a trackpad fling just before the hotkey is not the user leaving.
             guard event.type != .scrollWheel || event.momentumPhase.isEmpty else { return }
-            MainActor.assumeIsolated { if self?.isVisible == true { self?.hide() } }
+            let type = event.type
+            MainActor.assumeIsolated { self?.hide(reactivatingTarget: Self.reactivatesTarget(after: type)) }
         }
+        // Whatever took over (⌘Tab, the Dock, a Space switch) is already frontmost: re-activating the target would undo it.
         NotificationCenter.default.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { if self?.isVisible == true { self?.hide() } }
+            MainActor.assumeIsolated { self?.hide(reactivatingTarget: false) }
+        }
+        // Another Zaplr window (Settings, Sparkle) took the keyboard: the user left the overlay for it.
+        NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main) { [weak self] notification in
+            let window = notification.object as? NSWindow
+            MainActor.assumeIsolated {
+                guard let self, window !== self.panel else { return }
+                self.hide(reactivatingTarget: false)
+            }
         }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] notification in
             guard let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication, Self.isExternal(app) else { return }
@@ -76,14 +89,15 @@ final class OverlayController {
         rescan()
     }
 
-    func hide() {
+    /// `reactivatingTarget`: give focus back to the target app; false when the user is leaving for another app or window.
+    func hide(reactivatingTarget: Bool) {
         guard isVisible else { return }
         isVisible = false
         scan?.cancel()
         scan = nil
         panel.orderOut(nil)
         clearResults()
-        targetApp?.activate()
+        if reactivatingTarget, let targetApp { activate(targetApp) }
         targetApp = nil
         filterMode = .all
         error = nil
@@ -92,8 +106,11 @@ final class OverlayController {
     /// Escape: leave keyboard focus on the selected element.
     func hideAndFocusSelected() {
         let selected = results.indices.contains(selectedIndex) ? results[selectedIndex] : nil
-        hide()
-        if let selected { ClickHandler.focus(selected) }
+        hide(reactivatingTarget: true)
+        guard let selected else { return }
+        Task {
+            if await !ClickHandler.focus(selected) { NSSound.beep() }
+        }
     }
 
     /// Drops the previous scan, then extracts the target window again.
@@ -101,6 +118,7 @@ final class OverlayController {
         guard isVisible else { return }
         scan?.cancel()
         scan = nil
+        error = nil
         clearResults()
         guard let app = targetApp, !app.isTerminated else {
             error = .noFocusedApp
@@ -112,7 +130,6 @@ final class OverlayController {
             scan = nil
             switch result {
             case .success(let found):
-                error = nil
                 extracted = onOverlayScreen(found)
                 refreshResults()
             case .failure(let failure):
@@ -155,8 +172,8 @@ final class OverlayController {
     private func updateResults() {
         guard isVisible else { return }
         let matches = searchIndex.search(searchQuery).map { elements[$0] }
-        // An empty query shows every element; only matches are capped.
-        results = searchQuery.isEmpty ? matches : Array(matches.prefix(Self.matchesMax))
+        // An empty query shows every element; only matches are capped. Rust treats a whitespace-only query as empty too.
+        results = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? matches : Array(matches.prefix(Self.matchesMax))
         highlights.show(results, on: panel.screen)
         select(0)
     }
@@ -174,10 +191,11 @@ final class OverlayController {
         select(next)
     }
 
-    /// The highlight window covers the panel's screen only: elements elsewhere could be selected but not seen.
+    /// The highlight window covers the visible frame of the panel's screen only (not the menu bar or the Dock):
+    /// elements elsewhere could be selected but not seen.
     private func onOverlayScreen(_ found: [UIElement]) -> [UIElement] {
         guard let screen = panel.screen, let primaryScreenHeight = NSScreen.screens.first?.frame.height else { return [] }
-        let screenBounds = AX.flipped(screen.frame, primaryScreenHeight: primaryScreenHeight)
+        let screenBounds = AX.flipped(screen.visibleFrame, primaryScreenHeight: primaryScreenHeight)
         return found.filter { $0.frame.intersects(screenBounds) }
     }
 
@@ -185,12 +203,19 @@ final class OverlayController {
         app.processIdentifier != ProcessInfo.processInfo.processIdentifier && !app.isTerminated
     }
 
+    /// A click in another app activates that app; a scroll or a swipe activates nothing, so the target gets focus back.
+    nonisolated static func reactivatesTarget(after outsideEvent: NSEvent.EventType) -> Bool {
+        outsideEvent == .scrollWheel || outsideEvent == .swipe
+    }
+
     private func click(_ element: UIElement, type: ClickType = .normal) {
         let bundleIdentifier = targetApp?.bundleIdentifier, allElements = extracted
         // The panel must be gone first, or a click under it lands in Zaplr.
-        hide()
-        if !ClickHandler.click(element, type: type, bundleIdentifier: bundleIdentifier, allElements: allElements) {
-            NSSound.beep()
+        hide(reactivatingTarget: true)
+        Task {
+            if await !ClickHandler.click(element, type: type, bundleIdentifier: bundleIdentifier, allElements: allElements) {
+                NSSound.beep()
+            }
         }
     }
 
@@ -199,8 +224,6 @@ final class OverlayController {
     private enum Key {
         static let `return`: UInt16 = 36, delete: UInt16 = 51, escape: UInt16 = 53
         static let arrows: [UInt16: NavigationDirection] = [123: .left, 124: .right, 125: .down, 126: .up]
-        /// ⌘1–⌘5: one per labelled shortcut (`HighlightLabels.shortcutCount`).
-        static let digits: [UInt16: Int] = [18: 1, 19: 2, 20: 3, 21: 4, 23: 5]
     }
 
     /// Returns whether the key was consumed.
@@ -230,8 +253,8 @@ final class OverlayController {
             moveSelection(direction)
             return true
         }
-        if modifiers.contains(.command), let digit = Key.digits[keyCode] {
-            if results.indices.contains(digit - 1) { click(results[digit - 1]) }
+        if modifiers.contains(.command), let index = HighlightLabels.shortcutKeyCodes.firstIndex(of: keyCode) {
+            if results.indices.contains(index) { click(results[index]) }
             return true
         }
         return false
@@ -265,11 +288,11 @@ final class OverlayController {
                       width: size.width, height: size.height)
     }
 
-    /// AppKit-space center of the target's focused window.
-    /// Runs on the main thread before the panel shows: two AX IPCs (focused window, then its batched frame).
+    /// AppKit-space center of the window the extraction walks.
+    /// Runs on the main thread before the panel shows: a few AX IPCs (the window, then its batched frame).
     private func targetWindowCenter() -> CGPoint? {
         guard let targetApp, let primaryScreenHeight = NSScreen.screens.first?.frame.height,
-              let window = AX.element(AXUIElementCreateApplication(targetApp.processIdentifier), kAXFocusedWindowAttribute) else { return nil }
+              let window = ElementExtractor.targetWindow(of: AXUIElementCreateApplication(targetApp.processIdentifier)) else { return nil }
         let axFrame = AX.frame(window)
         guard axFrame.size != .zero else { return nil }
         let frame = AX.flipped(axFrame, primaryScreenHeight: primaryScreenHeight)

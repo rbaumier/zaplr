@@ -18,7 +18,7 @@ pub fn find_next_element(rects: &[Rect], current: Option<usize>, direction: Dire
     let Some(source) = current.and_then(|i| rects.get(i)) else {
         // Same row within 1px: order by x.
         let reading_order = |a: &&Rect, b: &&Rect| {
-            if (a.y - b.y).abs() < 1.0 { a.x.partial_cmp(&b.x).unwrap() } else { a.y.partial_cmp(&b.y).unwrap() }
+            if (a.y - b.y).abs() < 1.0 { a.x.total_cmp(&b.x) } else { a.y.total_cmp(&b.y) }
         };
         let start = match direction {
             Direction::Down | Direction::Right => rects.iter().enumerate().min_by(|a, b| reading_order(&a.1, &b.1)),
@@ -27,7 +27,13 @@ pub fn find_next_element(rects: &[Rect], current: Option<usize>, direction: Dire
         return start.map(|(i, _)| i);
     };
 
-    let mut best: Option<(usize, f64)> = None;
+    // Touching rects all score 0: ties go to the one most in line with the source (doubled
+    // center offset across the direction), so a corner-touching cell never beats the direct neighbor.
+    let center_offset = |rect: &Rect| match direction {
+        Direction::Left | Direction::Right => ((rect.y + rect.max_y()) - (source.y + source.max_y())).abs(),
+        Direction::Up | Direction::Down => ((rect.x + rect.max_x()) - (source.x + source.max_x())).abs(),
+    };
+    let mut best: Option<(usize, f64, f64)> = None;
     for (index, candidate) in rects.iter().enumerate() {
         if Some(index) == current {
             continue;
@@ -37,11 +43,12 @@ pub fn find_next_element(rects: &[Rect], current: Option<usize>, direction: Dire
             continue;
         }
         let score = source.distance(candidate) * (angle / 45.0).exp();
-        if score < best.map_or(f64::INFINITY, |(_, best_score)| best_score) {
-            best = Some((index, score));
+        let offset = center_offset(candidate);
+        if best.is_none_or(|(_, best_score, best_offset)| score.total_cmp(&best_score).then(offset.total_cmp(&best_offset)).is_lt()) {
+            best = Some((index, score, offset));
         }
     }
-    best.map(|(index, _)| index)
+    best.map(|(index, _, _)| index)
 }
 
 /// Degrees between `direction` and the line joining the closest points of both rects:
@@ -106,6 +113,18 @@ mod tests {
     #[test]
     fn touching_neighbor_has_zero_angle() {
         assert_eq!(angle(&square(0.0, 0.0), &square(50.0, 0.0), Direction::Right), 0.0);
+    }
+
+    #[test]
+    fn direct_touching_neighbor_beats_corner_touching_one() {
+        let rects = [square(0.0, 50.0), square(50.0, 0.0), square(50.0, 50.0)];
+        assert_eq!(find_next_element(&rects, Some(0), Direction::Right), Some(2));
+    }
+
+    #[test]
+    fn without_selection_tolerates_nan() {
+        let rects = [square(f64::NAN, 0.0), square(0.0, 0.0)];
+        assert!(find_next_element(&rects, None, Direction::Right).is_some());
     }
 
     #[test]

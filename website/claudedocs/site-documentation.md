@@ -7,11 +7,10 @@
 4. [Comparison Section](#comparison-section)
 5. [Features Section - Bento Grid](#features-section)
 6. [Performance Section](#performance-section)
-7. [Pricing Section](#pricing-section)
-8. [FAQ Section](#faq-section)
-9. [Final CTA Section](#final-cta-section)
-10. [Footer](#footer)
-11. [Styles et Design System](#styles-et-design-system)
+7. [FAQ Section](#faq-section)
+8. [Final CTA Section](#final-cta-section)
+9. [Footer](#footer)
+10. [Styles et Design System](#styles-et-design-system)
 
 ---
 
@@ -88,14 +87,8 @@ Trois badges horizontaux:
   - Glow effect (blur-xl) apparaît
 - **Action**: Télécharge `/downloads/Zaplr.dmg`
 
-**Bouton Secondaire** - "Buy License →":
-- **Style**: Border blanc transparent (border-2 border-white/10)
-- **Background**: backdrop-blur-sm
-- **Hover**: bg-white/5, scale 1.05
-- **Action**: Lien vers Polar.sh
-
-#### Trial Info
-- **Text**: "macOS 13.0+ • 15-day free trial • No credit card"
+#### Info
+- **Text**: "macOS 14.0+ (Apple silicon) • Free"
 - **Style**: text-sm, text-gray-500
 - **Position**: En bas des boutons
 
@@ -443,117 +436,6 @@ Grid: md:grid-cols-3, gap-6
 
 ---
 
-## Pricing Section
-
-### Header
-- **Titre**: "Simple, Transparent Pricing"
-- **Taille**: text-5xl md:text-6xl
-- **Font**: Satoshi, font-bold
-- **Sous-titre**: "One-time payment. Lifetime access. No subscriptions."
-- **Style**: text-xl, text-gray-400, max-w-2xl
-
-### Main Pricing Card
-
-**Container**:
-- max-w-4xl, mx-auto
-- p-12 md:p-16, rounded-3xl
-- border-2 border-orange-500
-- shadow-2xl shadow-orange-500/30
-- bg-gradient-to-br from-gray-900 via-gray-800 to-black
-
-**Animated Effects**:
-- Glow animé: boxShadow orange pulse
-- Shine effect: diagonal gradient sliding
-- Grain texture: opacity-40
-
-**Badge "Most Popular"**:
-- uppercase, text-sm, font-bold
-- bg-orange-500/20, border-2 border-orange-500
-- Icon: Sparkles (orange-400)
-- Glow animé
-
-### Layout Grid (md:grid-cols-2)
-
-#### Colonne Gauche - Prix
-
-**Titre**: "Lifetime License"
-- text-4xl md:text-5xl, font-bold, Satoshi
-
-**Prix**:
-- **Montant**: "$29"
-- **Taille**: text-8xl md:text-9xl
-- **Gradient**: from-orange-400 via-orange-500 to-orange-600
-- **Font**: Satoshi, font-bold
-- **USD**: text-2xl, text-gray-500
-- **"one-time"**: text-sm, text-gray-600
-
-**Sous-texte**: "Pay once, use forever"
-- text-lg, text-gray-400
-
-**Bouton CTA** - "Buy Now":
-- w-full, px-10 py-6
-- text-2xl, font-bold, Satoshi
-- Gradient: from-orange-500 to-orange-600
-- Icon: Zap (w-7 h-7)
-- Arrow animée au hover (→)
-- Hover: scale 1.05, shadow glow
-- Lien: Polar.sh
-
-#### Colonne Droite - Features
-
-**6 Features incluses**:
-1. "Unlimited keyboard navigation"
-2. "Fuzzy search algorithm"
-3. "Spatial navigation"
-4. "Icon recognition"
-5. "All future updates"
-6. "Priority email support"
-
-**Style des cartes**:
-- p-4, rounded-xl
-- bg-white/5, border border-orange-500/20, backdrop-blur-sm
-- Icon: Check (w-5 h-5, text-orange-400) dans circle orange/20
-- Text: font-semibold, text-white, text-lg
-
-**Additional Benefits Box**:
-- p-4, rounded-xl
-- bg-gradient-to-br from-orange-500/10 to-orange-600/5
-- border border-orange-500/20
-- Badge: Star icon + "PLUS:"
-- 3 items:
-  - "✓ Works across all macOS apps"
-  - "✓ <10ms response time"
-  - "✓ Written in Rust"
-
-### Money-back Guarantee
-- Border-top: border-white/10
-- Icon: Shield (blue-400)
-- Text: "30-day money-back guarantee • No questions asked"
-- Style: text-sm, text-gray-400
-
-### Free Trial Card
-
-**Container**:
-- max-w-2xl, mx-auto
-- p-8, rounded-2xl
-- border bg-gray-900/50 border-gray-800
-- backdrop-blur-xl
-
-**Titre**: "Try It Free First"
-- text-2xl, font-bold, Satoshi
-
-**Sous-titre**: "Get 15 days of full access, no credit card required"
-- text-gray-400
-
-**Bouton** - "Download Free Trial":
-- px-8 py-4, text-lg, font-semibold
-- bg-gray-800
-- Icon: Download
-- Hover: bg-gray-700, scale 1.05
-- Action: Télécharge `/downloads/Zaplr.dmg`
-
----
-
 ## FAQ Section
 
 (Section importée via composant `<FAQ />`)
@@ -596,13 +478,8 @@ Grid: md:grid-cols-3, gap-6
 - Hover: bg-orange-600, shadow glow
 - Action: Télécharge `/downloads/Zaplr.dmg`
 
-**Lien secondaire** - "Buy a license":
-- text-gray-400, underline
-- Hover: text-orange-400, scale 1.05
-- Lien: Polar.sh
-
-### Trial Info
-"15-day free trial • macOS 13.0+ • No credit card required"
+### Info
+"macOS 14.0+ (Apple silicon) • Free"
 - text-sm, text-gray-500
 
 ---
@@ -808,7 +685,6 @@ Grid: md:grid-cols-3, gap-6
 
 ### Liens
 - Download: `/downloads/Zaplr.dmg`
-- Buy License: `https://buy.polar.sh/polar_cl_FGpXAKU9cWL9suVKwA4Tvl3VnpiZY76RfWegY4Ru7mW`
 - Email: `support@zaplr.com`
 
 ### Icons (Lucide React)
@@ -821,7 +697,7 @@ Grid: md:grid-cols-3, gap-6
 ### Testimonials
 - **Statut**: Complètement supprimée
 - **Raison**: Simplification du site
-- **Emplacement précédent**: Entre Performance Section et Pricing Section
+- **Emplacement précédent**: Entre Performance Section et FAQ Section
 
 ---
 

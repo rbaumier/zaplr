@@ -14,7 +14,7 @@ After launch, collect authentic user testimonials via email, Twitter, and testim
 ### Setup Steps
 1. Create testimonial.to account
 2. Create collection form: "Share your Zaplr experience"
-3. Add form link to thank-you email after purchase
+3. Add form link to the website
 4. Embed widget on website (optional)
 
 ## Collection Channels
@@ -33,7 +33,7 @@ When users tweet about Zaplr:
 3. Link to their Twitter profile
 
 ### 3. Testimonial.to Form
-1. Send form link in post-purchase email
+1. Share form link with users
 2. Review submissions weekly
 3. Select best testimonials
 4. Add to website

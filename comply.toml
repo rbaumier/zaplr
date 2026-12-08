@@ -1,0 +1,8 @@
+# comply.toml — Zaplr's comply configuration. Keep it short: only project-specific tuning.
+
+# Zaplr/Rust is a single-crate package with no [workspace]; there is nothing to inherit from.
+[rules.rust-workspace-deps-centralized]
+disabled = true
+
+[rules.rust-workspace-lints-shared]
+disabled = true

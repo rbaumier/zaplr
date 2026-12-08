@@ -8,14 +8,14 @@ macOS menu bar app to reach any on-screen element from the keyboard. Press ⌥Z,
 |---|---|
 | ⌥Z | Show the search panel over the focused window (press again to rescan, or to leave input-only mode) |
 | ⌥I | Show only text inputs |
-| type | Fuzzy-search titles, aria-labels, placeholders and values; a space searches around the selected element |
+| type | Fuzzy-search titles, aria-labels, placeholders and values; `a b` searches `b` near the best match for `a` |
 | ↑ ↓ ← → | Move the selection spatially |
-| Return / ⌘Return / ⌥Return | Click / ⌘-click / right-click the selection |
+| Return / ⌘Return / ⌥Return | Click (a text field gets focus instead) / ⌘-click / right-click the selection |
 | ⌘1 … ⌘5 | Click a numbered element |
-| Esc | Close and focus the selected element |
+| Esc | Close; if you moved the selection or typed a query, also focus the selected element |
 | ⌘, | Settings |
 
-Needs macOS 14+ on Apple silicon (arm64 only), and the Accessibility permission (System Settings > Privacy & Security > Accessibility).
+Needs macOS 14+ on Apple silicon (arm64 only), and the Accessibility permission (System Settings > Privacy & Security > Accessibility; on first launch Zaplr asks for it and appears in that list).
 
 ## Build
 
@@ -35,7 +35,7 @@ The project signs with the maintainer's development team. Outside that team, sig
 
 1. Bump `CURRENT_PROJECT_VERSION` (integer, compared by Sparkle; `build.sh` refuses a build number that doesn't exceed the one in `website/public/appcast.xml`) and `MARKETING_VERSION` (`build.sh` refuses a version whose `Zaplr-<version>.dmg` already exists) in the Xcode project.
 2. Once, export the Sparkle EdDSA private key: `build/SourcePackages/artifacts/sparkle/Sparkle/bin/generate_keys -x .sparkle-keys/sparkle_private_key` (the tools appear after a first `bash build.sh`; without `-x`, `generate_keys` creates the key in the Keychain and prints the `SUPublicEDKey`).
-3. `RELEASE=1 CODE_SIGN_IDENTITY="Developer ID Application: …" bash build.sh` re-signs with Developer ID, builds `website/public/download/Zaplr-<version>.dmg`, notarizes and staples it (notarytool keychain profile `Zaplr`), regenerates `website/public/appcast.xml` with Sparkle's `generate_appcast` and copies the DMG to `Zaplr.dmg`.
+3. `RELEASE=1 CODE_SIGN_IDENTITY="Developer ID Application: …" bash build.sh` re-signs with Developer ID, builds `build/Zaplr-<version>.dmg`, notarizes and staples it (notarytool keychain profile `Zaplr`), moves it to `website/public/download/`, regenerates `website/public/appcast.xml` with Sparkle's `generate_appcast` and then copies the DMG to `Zaplr.dmg`. A failed step leaves the download folder as it was, so the same version can be re-run.
 4. Deploy the website.
 
 Architecture notes live in `CLAUDE.md`.

@@ -31,9 +31,15 @@ nonisolated enum AX {
 
     /// Single IPC round-trip for several attributes; missing or failed attributes are absent from the result.
     static func attributes(_ element: AXUIElement, _ names: [String]) -> [String: AnyObject] {
+        (try? respondingAttributes(element, names)) ?? [:]
+    }
+
+    /// `attributes`, except that a read the app did not answer throws instead of reading as empty.
+    static func respondingAttributes(_ element: AXUIElement, _ names: [String]) throws(NotResponding) -> [String: AnyObject] {
         var values: CFArray?
-        guard AXUIElementCopyMultipleAttributeValues(element, names as CFArray, AXCopyMultipleAttributeOptions(rawValue: 0), &values) == .success,
-              let values = values as? [AnyObject] else { return [:] }
+        let status = AXUIElementCopyMultipleAttributeValues(element, names as CFArray, AXCopyMultipleAttributeOptions(rawValue: 0), &values)
+        if status == .cannotComplete { throw NotResponding() }
+        guard status == .success, let values = values as? [AnyObject] else { return [:] }
         var result: [String: AnyObject] = [:]
         for (name, value) in zip(names, values) where !isMissing(value) {
             result[name] = value

@@ -17,14 +17,18 @@ nonisolated enum WebAreaExtractor {
     ]
 
     /// `visibleFrame`: the web area's on-screen part; elements scrolled out of it are dropped.
-    static func extract(from webArea: AXUIElement, visibleFrame: CGRect?, deadline: Date) -> [UIElement] {
+    /// Throws when the page did not answer its first query and no query found anything.
+    static func extract(from webArea: AXUIElement, visibleFrame: CGRect?, deadline: Date) throws(AX.NotResponding) -> [UIElement] {
         // WebKit accepts all keys in one query; Chromium needs one query per key.
-        var elements = elements(in: webArea, searchKey: searchKeys as CFArray, visibleFrame: visibleFrame, deadline: deadline)
+        let allKeys = elements(in: webArea, searchKey: searchKeys as CFArray, visibleFrame: visibleFrame, deadline: deadline)
+        var elements = allKeys ?? []
         if elements.isEmpty {
             for key in searchKeys {
-                elements += self.elements(in: webArea, searchKey: key as CFString, visibleFrame: visibleFrame, deadline: deadline)
+                elements += self.elements(in: webArea, searchKey: key as CFString, visibleFrame: visibleFrame, deadline: deadline) ?? []
             }
         }
+        // A timed-out first query used up the time the others needed: an empty page would hide a busy one.
+        if allKeys == nil, elements.isEmpty { throw AX.NotResponding() }
         guard limitTimeout(of: webArea, to: deadline) else { return removingOverlaps(elements) }
         var budget = NodeBudget(nodes: 500, deadline: deadline)
         let pressable = pressableNodes(in: AX.children(webArea), visibleFrame: visibleFrame, depth: 0, budget: &budget)
@@ -40,7 +44,8 @@ nonisolated enum WebAreaExtractor {
         return true
     }
 
-    private static func elements(in webArea: AXUIElement, searchKey: CFTypeRef, visibleFrame: CGRect?, deadline: Date) -> [UIElement] {
+    /// Nil when the page did not answer the query in time.
+    private static func elements(in webArea: AXUIElement, searchKey: CFTypeRef, visibleFrame: CGRect?, deadline: Date) -> [UIElement]? {
         guard limitTimeout(of: webArea, to: deadline) else { return [] }
         let query: [String: Any] = [
             "AXSearchKey": searchKey,
@@ -50,8 +55,9 @@ nonisolated enum WebAreaExtractor {
             "AXVisibleOnly": true,
         ]
         var value: AnyObject?
-        guard AXUIElementCopyParameterizedAttributeValue(webArea, "AXUIElementsForSearchPredicate" as CFString, query as CFTypeRef, &value) == .success,
-              let nodes = value as? [AXUIElement] else { return [] }
+        let status = AXUIElementCopyParameterizedAttributeValue(webArea, "AXUIElementsForSearchPredicate" as CFString, query as CFTypeRef, &value)
+        if status == .cannotComplete { return nil }
+        guard status == .success, let nodes = value as? [AXUIElement] else { return [] }
         return targets(nodes, visibleFrame: visibleFrame, deadline: deadline)
     }
 
@@ -79,10 +85,11 @@ nonisolated enum WebAreaExtractor {
         case .failure(.excluded), .failure(.outOfTime):
             return nil
         case .failure(.tooSmall):
-            return AX.parent(node).flatMap { parent in
-                let attributes = AX.attributes(parent, ElementFactory.batchedAttributes)
-                return try? ElementFactory.make(from: parent, attributes: attributes, isWebContent: true, visibleFrame: visibleFrame, deadline: deadline).get()
-            }
+            // Each read checks the deadline first, like `ElementFactory.make`: a hung page costs one timeout past it.
+            guard !ElementExtractor.isOutOfTime(deadline), let parent = AX.parent(node),
+                  !ElementExtractor.isOutOfTime(deadline) else { return nil }
+            let attributes = AX.attributes(parent, ElementFactory.batchedAttributes)
+            return try? ElementFactory.make(from: parent, attributes: attributes, isWebContent: true, visibleFrame: visibleFrame, deadline: deadline).get()
         }
     }
 

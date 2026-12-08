@@ -42,14 +42,15 @@ nonisolated enum ElementExtractor {
         let bundleID = app.bundleIdentifier
         // One window: extracting the whole app would include every browser window and tab.
         let window: AXUIElement?
+        var elements: [UIElement]
         do {
             window = try respondingTargetWindow(of: appElement)
+            // A window without a readable frame prunes nothing (an empty rect intersects no frame).
+            let windowFrame = window.map { AX.frame($0) }.flatMap { $0.isEmpty ? nil : $0 }
+            elements = deduplicated(try traverse(window ?? appElement, visibleFrame: windowFrame, bundleID: bundleID, depth: 0, deadline: deadline))
         } catch {
             return .failure(.notResponding)
         }
-        // A window without a readable frame prunes nothing (an empty rect intersects no frame).
-        let windowFrame = window.map { AX.frame($0) }.flatMap { $0.isEmpty ? nil : $0 }
-        var elements = deduplicated(traverse(window ?? appElement, visibleFrame: windowFrame, bundleID: bundleID, depth: 0, deadline: deadline))
         if let window, Browsers.contains(bundleID), !isOutOfTime(deadline),
            GoogleSearchFilter.applies(to: Browsers.currentURL(in: window, deadline: deadline)) {
             elements = GoogleSearchFilter.apply(elements, deadline: deadline)
@@ -76,9 +77,12 @@ nonisolated enum ElementExtractor {
     }
 
     /// `visibleFrame`: the part of the window this subtree can show, narrowed by every enclosing scroll area.
-    private static func traverse(_ element: AXUIElement, visibleFrame: CGRect?, bundleID: String?, depth: Int, deadline: Date) -> [UIElement] {
+    /// Throws when the app does not answer the root read or a web area's queries; deeper silent nodes read as empty.
+    private static func traverse(_ element: AXUIElement, visibleFrame: CGRect?, bundleID: String?, depth: Int, deadline: Date) throws(AX.NotResponding) -> [UIElement] {
         guard depth <= maxDepth else { return [] }
-        let attributes = AX.attributes(element, ElementFactory.batchedAttributes)
+        let attributes = depth == 0
+            ? try AX.respondingAttributes(element, ElementFactory.batchedAttributes)
+            : AX.attributes(element, ElementFactory.batchedAttributes)
         guard let role = attributes[kAXRoleAttribute] as? String, !prunedRoles.contains(role) else { return [] }
 
         // Skip subtrees entirely outside the visible frame (empty frames are unknown, not off-screen).
@@ -92,7 +96,7 @@ nonisolated enum ElementExtractor {
 
         // Web content (the page's main content): search predicates beat recursion there.
         if role == "AXWebArea" {
-            return WebAreaExtractor.extract(from: element, visibleFrame: childVisibleFrame, deadline: deadline)
+            return try WebAreaExtractor.extract(from: element, visibleFrame: childVisibleFrame, deadline: deadline)
         }
 
         var children = attributes[kAXChildrenAttribute] as? [AXUIElement] ?? []
@@ -101,8 +105,8 @@ nonisolated enum ElementExtractor {
         }
         // Finder rows are containers: only their first cell (the file name) is a target.
         if bundleID == Finder.bundleIdentifier, role == "AXRow" {
-            let nameCell = children.first { AX.role($0) == "AXCell" }
-            return nameCell.map { traverse($0, visibleFrame: childVisibleFrame, bundleID: bundleID, depth: depth + 1, deadline: deadline) } ?? []
+            guard let nameCell = children.first(where: { AX.role($0) == "AXCell" }) else { return [] }
+            return try traverse(nameCell, visibleFrame: childVisibleFrame, bundleID: bundleID, depth: depth + 1, deadline: deadline)
         }
 
         var elements: [UIElement] = []
@@ -115,7 +119,7 @@ nonisolated enum ElementExtractor {
         }
         for child in children {
             guard !isOutOfTime(deadline) else { break }
-            elements += traverse(child, visibleFrame: childVisibleFrame, bundleID: bundleID, depth: depth + 1, deadline: deadline)
+            elements += try traverse(child, visibleFrame: childVisibleFrame, bundleID: bundleID, depth: depth + 1, deadline: deadline)
         }
         return elements
     }

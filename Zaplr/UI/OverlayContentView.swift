@@ -7,7 +7,7 @@ struct OverlayContentView: View {
 
     var body: some View {
         if let error = controller.error {
-            ErrorView(error: error, onRetry: controller.rescan)
+            ErrorView(error: error) { controller.rescan() }
         } else {
             HStack(spacing: 0) {
                 if controller.filterMode == .input {

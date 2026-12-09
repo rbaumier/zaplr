@@ -28,7 +28,7 @@ nonisolated enum GoogleSearchFilter {
     private static func heading(of link: UIElement, deadline: Date) -> UIElement? {
         guard let axElement = link.axElement,
               let heading = AX.children(axElement).first(where: { AX.role($0) == "AXHeading" }) else { return nil }
-        let attributes = AX.attributes(heading, ElementFactory.batchedAttributes)
+        let attributes = AX.attributes(heading, ElementFactory.targetAttributes)
         // The link's frame is already clipped to the web area, and the heading lies inside the link.
         return try? ElementFactory.make(from: heading, attributes: attributes, isWebContent: true, visibleFrame: link.frame, deadline: deadline).get()
     }

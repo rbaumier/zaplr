@@ -25,7 +25,7 @@ nonisolated enum ElementFactory {
         case outOfTime
     }
 
-    /// Every caller of `make` reads these in one IPC (`AX.attributes`).
+    /// What the tree walk reads on every node, in one IPC.
     static let batchedAttributes = [
         kAXRoleAttribute, kAXSubroleAttribute, kAXChildrenAttribute, kAXPositionAttribute, kAXSizeAttribute, kAXHiddenAttribute,
     ]
@@ -33,13 +33,16 @@ nonisolated enum ElementFactory {
     private static let nodeAttributes = [
         kAXRoleAttribute, kAXTitleAttribute, kAXDescriptionAttribute, kAXHelpAttribute, kAXValueAttribute, kAXSizeAttribute, kAXChildrenAttribute,
     ]
-    /// The target's own texts, in one IPC.
-    private static let ownAttributes = [
+    /// The target's own texts.
+    static let ownAttributes = [
         kAXTitleAttribute, kAXDescriptionAttribute, kAXHelpAttribute, kAXValueAttribute, kAXPlaceholderValueAttribute, kAXRoleDescriptionAttribute,
     ]
+    /// Everything `make` reads on the target itself, in one IPC. It includes a password field's value before `make`
+    /// excludes the field; AppKit, WebKit and Chromium never expose that value in clear.
+    static let targetAttributes = batchedAttributes + ownAttributes
     private static let contentAttributes = [kAXTitleAttribute, kAXDescriptionAttribute, kAXHelpAttribute, kAXValueAttribute]
 
-    /// `attributes` holds the `batchedAttributes` of `axElement`; `isWebContent` means inside an AXWebArea.
+    /// `attributes` holds the `targetAttributes` of `axElement`; `isWebContent` means inside an AXWebArea.
     /// `visibleFrame` (nil: unknown) clips the element's frame. Every AX read checks `deadline` first, so a hung
     /// target costs at most one messaging timeout past it.
     static func make(from axElement: AXUIElement, attributes: [String: AnyObject], isWebContent: Bool, visibleFrame: CGRect?, deadline: Date) -> Result<UIElement, Rejection> {
@@ -59,12 +62,11 @@ nonisolated enum ElementFactory {
             isValueSettable: budget.spend() && AX.isSettable(axElement, kAXValueAttribute),
             isInEditableContent: budget.spend() && AX.attribute(axElement, "AXEditableAncestor") != nil
         )
-        guard budget.spend() else { return .failure(.outOfTime) }
-        let own = AX.attributes(axElement, ownAttributes)
+        guard !ElementExtractor.isOutOfTime(deadline) else { return .failure(.outOfTime) }
         let children = attributes[kAXChildrenAttribute] as? [AXUIElement] ?? []
         var (title, aliases) = kind == .textInput
-            ? inputTitle(axElement, own: own, budget: &budget)
-            : contentTitle(own: own, children: children, budget: &budget)
+            ? inputTitle(axElement, own: attributes, budget: &budget)
+            : contentTitle(own: attributes, children: children, budget: &budget)
 
         if role == "AXStaticText", title.count == 1, let character = title.first, listMarkerCharacters.contains(character) {
             return .failure(.excluded)
@@ -73,7 +75,7 @@ nonisolated enum ElementFactory {
         if title.isEmpty {
             guard kindsKeptWithoutText.contains(kind) else { return .failure(.excluded) }
             // An input's placeholder is already its title fallback (`inputTitle`), so only the role is left.
-            title = AX.text(preloaded: own, kAXRoleDescriptionAttribute) ?? role.replacingOccurrences(of: "AX", with: "")
+            title = AX.text(preloaded: attributes, kAXRoleDescriptionAttribute) ?? role.replacingOccurrences(of: "AX", with: "")
         }
 
         let fullFrame = AX.frame(preloaded: attributes)

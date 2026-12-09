@@ -2,9 +2,6 @@ import AppKit
 import SwiftUI
 
 struct OverlayContentView: View {
-    /// Fits both the search row (298 pt wide) and `ErrorView`, so centering the panel centers its content.
-    static let panelSize = CGSize(width: 400, height: 500)
-
     let controller: OverlayController
     @FocusState private var isSearchFocused: Bool
 
@@ -12,41 +9,44 @@ struct OverlayContentView: View {
         if let error = controller.error {
             ErrorView(error: error, onRetry: controller.rescan)
         } else {
-            VStack(spacing: 0) {
-                HStack(spacing: 0) {
-                    if controller.filterMode == .input {
-                        Text("input")
-                            .font(.system(size: 14, weight: .medium))
-                            .foregroundStyle(.white)
-                            .padding(.leading, 10)
-                            .padding(.trailing, 6)
-                            .padding(.vertical, 6)
-                            .background {
-                                ZStack {
-                                    HUDBackground()
-                                    Color(red: 10 / 255, green: 17 / 255, blue: 32 / 255).opacity(0.6)
-                                }
-                                .clipShape(.rect(cornerRadius: 4))
+            HStack(spacing: 0) {
+                if controller.filterMode == .input {
+                    Text("input")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(.white)
+                        .padding(.leading, 10)
+                        .padding(.trailing, 6)
+                        .padding(.vertical, 6)
+                        .background {
+                            ZStack {
+                                HUDBackground()
+                                Color(red: 10 / 255, green: 17 / 255, blue: 32 / 255).opacity(0.6)
                             }
-                            .fixedSize()
-                            .accessibilityLabel("Filter: Inputs")
-                            .padding(.leading, 8)
-                    }
-                    SearchField(text: Binding(get: { controller.searchQuery }, set: controller.search))
-                        .padding(.horizontal, 7)
-                        .frame(width: controller.filterMode == .all ? 258 : 200)
-                        .focused($isSearchFocused)
-                        .accessibilityLabel("Search field")
+                            .clipShape(.rect(cornerRadius: 4))
+                        }
+                        .fixedSize()
+                        .accessibilityLabel("Filter: Inputs")
+                        .padding(.leading, 8)
                 }
-                .frame(height: 44)
-                .background(HUDBackground())
-                .clipShape(.rect(cornerRadius: 8))
-                .padding(.horizontal, 20)
-                .padding(.vertical, 12)
-                .onAppear { isSearchFocused = true }
-                Spacer()
+                SearchField(text: Binding(get: { controller.searchQuery }, set: controller.search),
+                            placeholder: controller.scan == nil ? "Search elements..." : "Scanning…")
+                    // Typed text hides the placeholder: the scan stays visible, without resizing the panel.
+                    .overlay(alignment: .trailing) {
+                        if controller.scan != nil {
+                            ProgressView()
+                                .controlSize(.small)
+                                .accessibilityLabel("Scanning")
+                        }
+                    }
+                    .padding(.horizontal, 7)
+                    .frame(width: controller.filterMode == .all ? 258 : 200)
+                    .focused($isSearchFocused)
+                    .accessibilityLabel("Search field")
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .frame(height: 44)
+            .background(HUDBackground())
+            .clipShape(.rect(cornerRadius: 8))
+            .onAppear { isSearchFocused = true }
         }
     }
 }
@@ -74,14 +74,16 @@ private struct ErrorView: View {
                     }
                     .buttonStyle(.borderedProminent)
                 }
-                Button("Retry", action: onRetry)
-                    .buttonStyle(.bordered)
+                // Without a target app a retry fails the same way.
+                if error != .noFocusedApp {
+                    Button("Retry", action: onRetry)
+                        .buttonStyle(.bordered)
+                }
             }
         }
-        .frame(width: OverlayContentView.panelSize.width, height: 300)
+        .frame(width: 400, height: 300)
         .background(HUDBackground())
         .clipShape(.rect(cornerRadius: 16))
-        .shadow(radius: 20)
     }
 }
 
@@ -101,10 +103,10 @@ private struct HUDBackground: NSViewRepresentable {
 /// bare arrows must not move the caret.
 private struct SearchField: NSViewRepresentable {
     @Binding var text: String
+    let placeholder: String
 
     func makeNSView(context: Context) -> NSTextField {
         let field = NSTextField()
-        field.placeholderString = "Search elements..."
         field.isBordered = false
         field.backgroundColor = .clear
         field.font = .systemFont(ofSize: 18)
@@ -116,6 +118,7 @@ private struct SearchField: NSViewRepresentable {
     func updateNSView(_ field: NSTextField, context: Context) {
         context.coordinator.parent = self
         if field.stringValue != text { field.stringValue = text }
+        field.placeholderString = placeholder
     }
 
     func makeCoordinator() -> Coordinator { Coordinator(parent: self) }

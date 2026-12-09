@@ -5,22 +5,28 @@ import CoreGraphics
 enum Rust {
     private static let frameFields: [KeyPath<CGRect, CGFloat>] = [\.minX, \.minY, \.width, \.height]
 
-    /// Indices of the elements matching `query` (titles and aliases), best first; every index when the query is empty.
-    /// A query with a space searches around `focusedIndex`, and finds nothing without it.
-    static func search(_ query: String, in elements: [UIElement], focusedIndex: Int?) -> [Int] {
-        guard !query.isEmpty else { return Array(elements.indices) }
-        let titles = RustVec<RustString>()
-        let aliases = RustVec<RustString>()
-        let aliasCounts = RustVec<UInt>()
-        for element in elements {
-            titles.push(value: RustString(element.title))
-            for alias in element.searchAliases { aliases.push(value: RustString(alias)) }
-            aliasCounts.push(value: UInt(element.searchAliases.count))
+    /// Search over one element list: texts are normalized once here, not on every keystroke.
+    final class SearchIndex {
+        private let index: RustSearchIndex
+
+        init(_ elements: [UIElement]) {
+            let titles = RustVec<RustString>()
+            let aliases = RustVec<RustString>()
+            let aliasCounts = RustVec<UInt>()
+            for element in elements {
+                titles.push(value: RustString(element.title))
+                for alias in element.searchAliases { aliases.push(value: RustString(alias)) }
+                aliasCounts.push(value: UInt(element.searchAliases.count))
+            }
+            let frames = Rust.columns(elements.map(\.frame), Rust.frameFields)
+            index = RustSearchIndex(titles, aliases, aliasCounts, frames[0], frames[1], frames[2], frames[3])
         }
-        let frames = columns(elements.map(\.frame), frameFields)
-        let focused = focusedIndex.flatMap(UInt.init(exactly:))
-        let indices = search_with_context_bridge(RustString(query), titles, aliases, aliasCounts, frames[0], frames[1], frames[2], frames[3], focused)
-        return indices.map { Int($0) }
+
+        /// Indices of the elements matching `query` (titles and aliases), best first; every index, in order, for a whitespace-only query.
+        /// "parent child" first looks for `child` next to the best match for `parent`, then ranks the whole query.
+        func search(_ query: String) -> [Int] {
+            index.search(query).map { Int($0) }
+        }
     }
 
     /// Index of the nearest element from `current` in `direction`, or nil when there is none.

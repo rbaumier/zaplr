@@ -9,6 +9,10 @@ final class HighlightLabelsTests: XCTestCase {
         XCTAssertEqual(labels.suffix(2), [nil, nil], "readable titles need no label")
     }
 
+    func testShortcutKeysAreTheDigitRowOneToFive() {
+        XCTAssertEqual(HighlightLabels.shortcutKeyCodes, [18, 19, 20, 21, 23])
+    }
+
     func testElementWithoutVisibleTextNeedsLabel() {
         XCTAssertTrue(HighlightLabels.needsLabel(element("Upvote", x: 0, y: 0, width: 200, height: 30, hasVisibleText: false)))
     }

@@ -1,22 +1,45 @@
 import ApplicationServices
 
 /// Thin, typed access to the Accessibility C API. Every AX read in the app goes through here.
-enum AX {
+/// Nonisolated: extraction and clicks call it off the main thread.
+nonisolated enum AX {
     /// A hung target app would otherwise block each AX call for the ~6 s default. Call once at launch.
     static func configureMessagingTimeout() {
         AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 1.5)
     }
 
+    /// The app did not answer in time (AX reports a messaging timeout as `.cannotComplete`): it is hung or busy.
+    struct NotResponding: Error {}
+
     static func attribute(_ element: AXUIElement, _ name: String) -> AnyObject? {
+        try? respondingAttribute(element, name)
+    }
+
+    /// `attribute`, except that a read the app did not answer throws instead of reading as absent.
+    static func respondingAttribute(_ element: AXUIElement, _ name: String) throws(NotResponding) -> AnyObject? {
         var value: AnyObject?
-        return AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success ? value : nil
+        switch AXUIElementCopyAttributeValue(element, name as CFString, &value) {
+        case .success: return value
+        case .cannotComplete: throw NotResponding()
+        default: return nil
+        }
+    }
+
+    static func respondingElement(_ element: AXUIElement, _ name: String) throws(NotResponding) -> AXUIElement? {
+        try asElement(respondingAttribute(element, name))
     }
 
     /// Single IPC round-trip for several attributes; missing or failed attributes are absent from the result.
     static func attributes(_ element: AXUIElement, _ names: [String]) -> [String: AnyObject] {
+        (try? respondingAttributes(element, names)) ?? [:]
+    }
+
+    /// `attributes`, except that a read the app did not answer throws instead of reading as empty.
+    static func respondingAttributes(_ element: AXUIElement, _ names: [String]) throws(NotResponding) -> [String: AnyObject] {
         var values: CFArray?
-        guard AXUIElementCopyMultipleAttributeValues(element, names as CFArray, AXCopyMultipleAttributeOptions(rawValue: 0), &values) == .success,
-              let values = values as? [AnyObject] else { return [:] }
+        let status = AXUIElementCopyMultipleAttributeValues(element, names as CFArray, AXCopyMultipleAttributeOptions(rawValue: 0), &values)
+        if status == .cannotComplete { throw NotResponding() }
+        guard status == .success, let values = values as? [AnyObject] else { return [:] }
         var result: [String: AnyObject] = [:]
         for (name, value) in zip(names, values) where !isMissing(value) {
             result[name] = value
@@ -35,7 +58,16 @@ enum AX {
 
     /// Trimmed, non-empty string attribute.
     static func text(_ element: AXUIElement, _ name: String) -> String? {
-        guard let value = string(element, name)?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else { return nil }
+        trimmedText(attribute(element, name))
+    }
+
+    /// `text` from attributes already fetched by `attributes`.
+    static func text(preloaded attributes: [String: AnyObject], _ name: String) -> String? {
+        trimmedText(attributes[name])
+    }
+
+    private static func trimmedText(_ object: AnyObject?) -> String? {
+        guard let value = (object as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else { return nil }
         return value
     }
 
@@ -48,8 +80,7 @@ enum AX {
     }
 
     static func element(_ element: AXUIElement, _ name: String) -> AXUIElement? {
-        guard let value = attribute(element, name), CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
-        return (value as! AXUIElement)
+        asElement(attribute(element, name))
     }
 
     static func parent(_ element: AXUIElement) -> AXUIElement? {
@@ -80,6 +111,11 @@ enum AX {
     static func isSettable(_ element: AXUIElement, _ name: String) -> Bool {
         var settable: DarwinBoolean = false
         return AXUIElementIsAttributeSettable(element, name as CFString, &settable) == .success && settable.boolValue
+    }
+
+    private static func asElement(_ object: AnyObject?) -> AXUIElement? {
+        guard let object, CFGetTypeID(object) == AXUIElementGetTypeID() else { return nil }
+        return (object as! AXUIElement)
     }
 
     private static func axValue(_ object: AnyObject?) -> AXValue? {

@@ -4,11 +4,13 @@ import ApplicationServices
 enum AccessibilityError: Error, Equatable {
     case permissionDenied
     case noFocusedApp
+    case notResponding
 
     var title: String {
         switch self {
         case .permissionDenied: "Accessibility Permission Required"
         case .noFocusedApp: "No Application Focused"
+        case .notResponding: "Application Not Responding"
         }
     }
 
@@ -16,37 +18,57 @@ enum AccessibilityError: Error, Equatable {
         switch self {
         case .permissionDenied: "Accessibility permission denied. Please grant Zaplr permission in System Settings > Privacy & Security > Accessibility."
         case .noFocusedApp: "No focused application detected. Please activate an application window and try again."
+        case .notResponding: "The application did not answer in time. Try again once it responds."
         }
     }
 }
 
-/// Walks the focused window of an app and returns the elements the user can target.
-/// Runs off the main thread; stops early when its task is cancelled or after `timeout`.
-enum ElementExtractor {
+/// Walks the target window of an app and returns the elements the user can target.
+/// Runs off the main thread (synchronous AX IPC for up to `timeout`); stops early when its task is cancelled.
+nonisolated enum ElementExtractor {
     private static let maxDepth = 20
     private static let timeout: TimeInterval = 5
+    /// Subtrees never walked. About the tree's structure, not what a target is (that is `ElementKind`).
     private static let prunedRoles: Set<String> = ["AXMenuBar", "AXMenu", "AXMenuItem", "AXMenuBarItem", "AXScrollBar", "AXSplitter", "AXToolbar"]
-    private static let clickableRoles: Set<String> = [
-        "AXButton", "AXLink", "AXMenuItem", "AXPopUpButton", "AXCheckBox", "AXRadioButton", "AXTextField",
-        "AXTextArea", "AXComboBox", "AXSearchField", "AXRow", "AXTab", "AXRadioGroup", "AXCell",
-    ]
 
     static func extract(from app: NSRunningApplication) -> Result<[UIElement], AccessibilityError> {
+        #if DEBUG
+        dispatchPrecondition(condition: .notOnQueue(.main))
+        #endif
         guard AXIsProcessTrusted() else { return .failure(.permissionDenied) }
 
+        let deadline = Date().addingTimeInterval(timeout)
         let appElement = AXUIElementCreateApplication(app.processIdentifier)
         let bundleID = app.bundleIdentifier
-        // Only the focused window: extracting the whole app would include every browser window and tab.
-        let window = AX.element(appElement, kAXFocusedWindowAttribute) ?? (AX.attribute(appElement, kAXWindowsAttribute) as? [AXUIElement])?.first
-        let deadline = Date().addingTimeInterval(timeout)
-        // A window without a readable frame prunes nothing (an empty rect intersects no frame).
-        let windowFrame = window.map { AX.frame($0) }.flatMap { $0.isEmpty ? nil : $0 }
-        var elements = deduplicated(traverse(window ?? appElement, windowFrame: windowFrame, bundleID: bundleID, depth: 0, deadline: deadline))
-        if Browsers.contains(bundleID), GoogleSearchFilter.applies(to: window.flatMap(Browsers.currentURL)) {
-            elements = GoogleSearchFilter.apply(elements)
+        // One window: extracting the whole app would include every browser window and tab.
+        let window: AXUIElement?
+        var elements: [UIElement]
+        do {
+            window = try respondingTargetWindow(of: appElement)
+            // A window without a readable frame prunes nothing (an empty rect intersects no frame).
+            let windowFrame = window.map { AX.frame($0) }.flatMap { $0.isEmpty ? nil : $0 }
+            elements = deduplicated(try traverse(window ?? appElement, visibleFrame: windowFrame, bundleID: bundleID, depth: 0, deadline: deadline))
+        } catch {
+            return .failure(.notResponding)
+        }
+        if let window, Browsers.contains(bundleID), !isOutOfTime(deadline),
+           GoogleSearchFilter.applies(to: Browsers.currentURL(in: window, deadline: deadline)) {
+            elements = GoogleSearchFilter.apply(elements, deadline: deadline)
         }
         debugLog("Extracted \(elements.count) elements from \(bundleID ?? "unknown")")
         return .success(elements)
+    }
+
+    /// The window Zaplr targets: the focused one, else the main one, else the first. Extraction and panel placement
+    /// share this rule. Nil when the app has no window or does not answer.
+    static func targetWindow(of appElement: AXUIElement) -> AXUIElement? {
+        try? respondingTargetWindow(of: appElement)
+    }
+
+    private static func respondingTargetWindow(of appElement: AXUIElement) throws(AX.NotResponding) -> AXUIElement? {
+        if let focused = try AX.respondingElement(appElement, kAXFocusedWindowAttribute) { return focused }
+        if let main = try AX.respondingElement(appElement, kAXMainWindowAttribute) { return main }
+        return try (AX.respondingAttribute(appElement, kAXWindowsAttribute) as? [AXUIElement])?.first
     }
 
     /// The walk is past its deadline, or its scan was superseded.
@@ -54,41 +76,62 @@ enum ElementExtractor {
         Task.isCancelled || Date() >= deadline
     }
 
-    private static func traverse(_ element: AXUIElement, windowFrame: CGRect?, bundleID: String?, depth: Int, deadline: Date) -> [UIElement] {
+    /// `visibleFrame`: the part of the window this subtree can show, narrowed by every enclosing scroll area.
+    /// Throws when the app does not answer the root read or a web area's queries; deeper silent nodes read as empty.
+    private static func traverse(_ element: AXUIElement, visibleFrame: CGRect?, bundleID: String?, depth: Int, deadline: Date) throws(AX.NotResponding) -> [UIElement] {
         guard depth <= maxDepth else { return [] }
-        let attributes = AX.attributes(element, ElementFactory.batchedAttributes)
+        let attributes = depth == 0
+            ? try AX.respondingAttributes(element, ElementFactory.batchedAttributes)
+            : AX.attributes(element, ElementFactory.batchedAttributes)
         guard let role = attributes[kAXRoleAttribute] as? String, !prunedRoles.contains(role) else { return [] }
 
-        // Skip subtrees entirely outside the window (zero frames are unknown, not off-screen).
+        // Skip subtrees entirely outside the visible frame (empty frames are unknown, not off-screen).
         let frame = AX.frame(preloaded: attributes)
-        if let windowFrame, attributes[kAXPositionAttribute] != nil, attributes[kAXSizeAttribute] != nil,
-           frame != .zero, !windowFrame.intersects(frame) {
+        if let visibleFrame, !frame.isEmpty, !visibleFrame.intersects(frame) {
             return []
         }
+        // Content scrolled out of a scroll area keeps its coordinates outside the area.
+        let isClipping = !frame.isEmpty && (role == "AXScrollArea" || role == "AXWebArea")
+        let childVisibleFrame = isClipping ? visibleFrame?.intersection(frame) ?? frame : visibleFrame
 
         // Web content (the page's main content): search predicates beat recursion there.
         if role == "AXWebArea" {
-            return WebAreaExtractor.extract(from: element, deadline: deadline)
+            return try WebAreaExtractor.extract(from: element, visibleFrame: childVisibleFrame, deadline: deadline)
         }
 
-        let children = attributes[kAXChildrenAttribute] as? [AXUIElement] ?? []
+        var children = attributes[kAXChildrenAttribute] as? [AXUIElement] ?? []
+        if role == "AXTable" || role == "AXOutline" {
+            children = droppingHiddenRows(of: element, from: children)
+        }
         // Finder rows are containers: only their first cell (the file name) is a target.
         if bundleID == Finder.bundleIdentifier, role == "AXRow" {
-            let nameCell = children.first { AX.role($0) == "AXCell" }
-            return nameCell.map { traverse($0, windowFrame: windowFrame, bundleID: bundleID, depth: depth + 1, deadline: deadline) } ?? []
+            guard let nameCell = children.first(where: { AX.role($0) == "AXCell" }) else { return [] }
+            return try traverse(nameCell, visibleFrame: childVisibleFrame, bundleID: bundleID, depth: depth + 1, deadline: deadline)
         }
 
         var elements: [UIElement] = []
-        // Pressable leaves outside the whitelist count too (e.g. Messages conversations are AXStaticText with AXPress).
-        if clickableRoles.contains(role) || (children.isEmpty && AX.hasPressAction(element)),
-           case .success(let uiElement) = ElementFactory.make(from: element, attributes: attributes, isWebContent: false) {
+        // The role alone decides here: reading settability on every node would cost one IPC each.
+        let isControl = ElementKind(role: role, subrole: attributes[kAXSubroleAttribute] as? String, isValueSettable: false, isInEditableContent: false) != .other
+        // Pressable leaves count too (e.g. Messages conversations are AXStaticText with AXPress).
+        if isControl || (children.isEmpty && AX.hasPressAction(element)),
+           case .success(let uiElement) = ElementFactory.make(from: element, attributes: attributes, isWebContent: false, visibleFrame: visibleFrame, deadline: deadline) {
             elements.append(uiElement)
         }
         for child in children {
             guard !isOutOfTime(deadline) else { break }
-            elements += traverse(child, windowFrame: windowFrame, bundleID: bundleID, depth: depth + 1, deadline: deadline)
+            elements += try traverse(child, visibleFrame: childVisibleFrame, bundleID: bundleID, depth: depth + 1, deadline: deadline)
         }
         return elements
+    }
+
+    /// A table lists every row among its children (thousands in a big Finder folder): keep only the visible ones,
+    /// and the header and columns. Two reads instead of one per hidden row.
+    private static func droppingHiddenRows(of table: AXUIElement, from children: [AXUIElement]) -> [AXUIElement] {
+        guard let visibleRows = AX.attribute(table, kAXVisibleRowsAttribute) as? [AXUIElement],
+              let rows = AX.attribute(table, kAXRowsAttribute) as? [AXUIElement],
+              rows.count > visibleRows.count else { return children }
+        let hiddenRows = Set(rows).subtracting(visibleRows)
+        return children.filter { !hiddenRows.contains($0) }
     }
 
     /// Several AX nodes often describe the same visual element.
@@ -99,5 +142,23 @@ enum ElementExtractor {
             let rounded = [f.minX, f.minY, f.width, f.height].map { ($0 * 10).rounded() / 10 }
             return seen.insert("\(element.title)|\(element.role)|\(rounded)").inserted
         }
+    }
+}
+
+/// Bounds a descendant walk by node count and by the extraction deadline (which also ends a superseded scan).
+nonisolated struct NodeBudget {
+    private var nodesLeft: Int
+    private let deadline: Date
+
+    init(nodes: Int, deadline: Date) {
+        nodesLeft = nodes
+        self.deadline = deadline
+    }
+
+    /// Spends one node; false once the walk must stop.
+    mutating func spend() -> Bool {
+        guard nodesLeft > 0, !ElementExtractor.isOutOfTime(deadline) else { return false }
+        nodesLeft -= 1
+        return true
     }
 }

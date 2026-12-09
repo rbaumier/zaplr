@@ -5,7 +5,12 @@ import SwiftUI
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var menuBar = MenuBarManager(
         onPreferences: { [weak self] in self?.openPreferences() },
-        onCheckForUpdates: { [weak self] in self?.updater.checkForUpdates(nil) }
+        onCheckForUpdates: { [weak self] in
+            // Sparkle's window would open under the floating panel, and behind the target if hiding reactivated it.
+            self?.overlay.hide(reactivatingTarget: false)
+            NSApp.activate(ignoringOtherApps: true)
+            self?.updater.checkForUpdates(nil)
+        }
     )
     private lazy var hotkeys = HotkeyManager { [weak self] hotkey, frontmostApp in self?.handle(hotkey, frontmostApp: frontmostApp) }
     private let overlay = OverlayController()
@@ -15,6 +20,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         AX.configureMessagingTimeout()
+        // The prompt adds Zaplr to System Settings › Accessibility, so the user only has to switch it on.
+        // The unit tests run inside this app: they must not raise it.
+        let isTestHost = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+        if !isTestHost, !AXIsProcessTrusted() {
+            AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue(): true] as CFDictionary)
+        }
         UserDefaults.standard.register(defaults: [MenuBarManager.visibilityDefaultsKey: true])
         menuBar.setVisible(UserDefaults.standard.bool(forKey: MenuBarManager.visibilityDefaultsKey))
         hotkeys.registerAll()
@@ -40,14 +51,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func openPreferences() {
-        overlay.hide()
+        overlay.hide(reactivatingTarget: false)
         // Accessory apps need the forceful activation to come in front of the app that had focus.
         defer { NSApp.activate(ignoringOtherApps: true) }
         if let preferencesWindow {
             preferencesWindow.makeKeyAndOrderFront(nil)
             return
         }
-        let preferences = PreferencesWindow(onMenuBarVisibilityChanged: { [weak self] visible in self?.menuBar.setVisible(visible) })
+        let preferences = PreferencesWindow(updater: updater.updater, onMenuBarVisibilityChanged: { [weak self] visible in self?.menuBar.setVisible(visible) })
             .environment(hotkeys)
         let window = NSWindow(contentViewController: NSHostingController(rootView: preferences))
         window.title = "Settings"

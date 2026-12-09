@@ -54,15 +54,6 @@
     }
   }
 
-  @keyframes pulse-scale {
-    0%,
-    100% {
-      transform: scale(1);
-    }
-    50% {
-      transform: scale(1.05);
-    }
-  }
 
   /* Animation classes - only hide if JS is enabled */
   .js [data-animate="fade-up"] {
@@ -82,9 +73,6 @@
     animation: fade-in 0.1s ease-out forwards;
   }
 
-  .pulse-animate {
-    animation: pulse-scale 3s ease-in-out infinite;
-  }
 
   /* Progressive enhancement: only hide if JS will show */
   .js-fade-in {

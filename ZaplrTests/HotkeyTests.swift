@@ -18,11 +18,11 @@ final class HotkeyTests: XCTestCase {
     }
 
     // Letter names follow the keyboard layout, so only layout-independent keys are asserted.
-    func testFormatOrdersModifiersLikeMacOS() {
-        XCTAssertEqual(HotkeyRecorderView.format(KeyBinding(keyCode: UInt32(kVK_Space), modifiers: UInt32(optionKey))), "⌥ Space")
-        XCTAssertEqual(HotkeyRecorderView.format(KeyBinding(keyCode: UInt32(kVK_Return), modifiers: UInt32(cmdKey | shiftKey | optionKey | controlKey))), "⌃⌥⇧⌘ Return")
-        XCTAssertEqual(HotkeyRecorderView.format(KeyBinding(keyCode: UInt32(kVK_UpArrow), modifiers: UInt32(cmdKey))), "⌘ ↑")
-        XCTAssertEqual(HotkeyRecorderView.format(KeyBinding(keyCode: UInt32(kVK_F1), modifiers: UInt32(controlKey))), "⌃ F1")
+    func testKeysOrderModifiersLikeMacOS() {
+        XCTAssertEqual(HotkeyRecorderView.keys(KeyBinding(keyCode: UInt32(kVK_Space), modifiers: UInt32(optionKey))), ["⌥", "Space"])
+        XCTAssertEqual(HotkeyRecorderView.keys(KeyBinding(keyCode: UInt32(kVK_Return), modifiers: UInt32(cmdKey | shiftKey | optionKey | controlKey))), ["⌃", "⌥", "⇧", "⌘", "Return"])
+        XCTAssertEqual(HotkeyRecorderView.keys(KeyBinding(keyCode: UInt32(kVK_UpArrow), modifiers: UInt32(cmdKey))), ["⌘", "↑"])
+        XCTAssertEqual(HotkeyRecorderView.keys(KeyBinding(keyCode: UInt32(kVK_F1), modifiers: UInt32(controlKey))), ["⌃", "F1"])
     }
 
     /// An installed keyboard layout, enabled or not.

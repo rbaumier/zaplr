@@ -6,7 +6,7 @@ import AppKit
 final class HighlightOverlay {
     private static let selectedColor = NSColor(red: 0, green: 0.788, blue: 0.318, alpha: 1)
     private static let unselectedColor = NSColor(red: 0.941, green: 0.694, blue: 0, alpha: 1)
-    private static let labelFont = NSFont.boldSystemFont(ofSize: 12)
+    nonisolated(unsafe) private static let labelFont = NSFont.boldSystemFont(ofSize: 12)
 
     private let window: NSWindow
     private var boxes: [CAShapeLayer] = []
@@ -47,7 +47,7 @@ final class HighlightOverlay {
         }
         restyle(boxes.indices)
         window.orderFront(nil)
-        addLabels(HighlightLabels.labels(for: elements), screenSize: window.frame.size)
+        addLabels(for: elements, screenSize: window.frame.size)
     }
 
     func select(_ index: Int) {
@@ -95,19 +95,20 @@ final class HighlightOverlay {
         return rect.offsetBy(dx: -windowTopLeft.x, dy: -windowTopLeft.y)
     }
 
-    private func addLabels(_ labels: [String?], screenSize: CGSize) {
-        let requests: [(index: Int, text: String, size: CGSize)] = labels.enumerated().compactMap { index, text in
-            guard let text else { return nil }
-            let textSize = (text as NSString).size(withAttributes: [.font: Self.labelFont])
-            let size = CGSize(width: textSize.width + 12, height: textSize.height + 2)
-            let frame = frames[index]
-            guard frame.width > 0, frame.height > 0, frame.midX.isFinite, frame.midY.isFinite else { return nil }
-            return (index, text, size)
-        }
-        guard !requests.isEmpty else { return }
-        let inputs = requests.map { (anchor: CGPoint(x: frames[$0.index].midX, y: frames[$0.index].midY), iconSize: frames[$0.index].size, labelSize: $0.size) }
-        let currentGeneration = generation
+    /// Texts are chosen and measured with the placement, off the main thread: the boxes do not wait for them.
+    private func addLabels(for elements: [UIElement], screenSize: CGSize) {
+        let frames = frames, currentGeneration = generation
         Task.detached(priority: .userInitiated) {
+            let requests: [(index: Int, text: String, size: CGSize)] = HighlightLabels.labels(for: elements).enumerated().compactMap { index, text in
+                guard let text else { return nil }
+                let textSize = (text as NSString).size(withAttributes: [.font: Self.labelFont])
+                let size = CGSize(width: textSize.width + 12, height: textSize.height + 2)
+                let frame = frames[index]
+                guard frame.width > 0, frame.height > 0, frame.midX.isFinite, frame.midY.isFinite else { return nil }
+                return (index, text, size)
+            }
+            guard !requests.isEmpty else { return }
+            let inputs = requests.map { (anchor: CGPoint(x: frames[$0.index].midX, y: frames[$0.index].midY), iconSize: frames[$0.index].size, labelSize: $0.size) }
             let positions = Rust.placeLabels(screenSize: screenSize, labels: inputs)
             await MainActor.run {
                 guard self.generation == currentGeneration else { return }

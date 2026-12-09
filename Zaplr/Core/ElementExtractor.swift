@@ -30,6 +30,8 @@ nonisolated enum ElementExtractor {
     private static let timeout: TimeInterval = 5
     /// Subtrees never walked. About the tree's structure, not what a target is (that is `ElementKind`).
     private static let prunedRoles: Set<String> = ["AXMenuBar", "AXMenu", "AXMenuItem", "AXMenuBarItem", "AXScrollBar", "AXSplitter", "AXToolbar"]
+    /// The window's own buttons: never targets, and neither is the glyph inside them.
+    private static let prunedSubroles: Set<String> = ["AXCloseButton", "AXMinimizeButton", "AXZoomButton", "AXFullScreenButton"]
 
     static func extract(from app: NSRunningApplication) -> Result<[UIElement], AccessibilityError> {
         #if DEBUG
@@ -45,9 +47,7 @@ nonisolated enum ElementExtractor {
         var elements: [UIElement]
         do {
             window = try respondingTargetWindow(of: appElement)
-            // A window without a readable frame prunes nothing (an empty rect intersects no frame).
-            let windowFrame = window.map { AX.frame($0) }.flatMap { $0.isEmpty ? nil : $0 }
-            elements = deduplicated(try traverse(window ?? appElement, visibleFrame: windowFrame, bundleID: bundleID, depth: 0, deadline: deadline))
+            elements = deduplicated(try traverse(window ?? appElement, visibleFrame: nil, siblings: nil, bundleID: bundleID, depth: 0, deadline: deadline))
         } catch {
             return .failure(.notResponding)
         }
@@ -82,17 +82,22 @@ nonisolated enum ElementExtractor {
         Task.isCancelled || Date() >= deadline
     }
 
-    /// `visibleFrame`: the part of the window this subtree can show, narrowed by every enclosing scroll area.
+    /// `visibleFrame`: the part of the window this subtree can show, narrowed by every enclosing scroll area (the root's
+    /// own frame at depth 0). `siblings`: the parent's children, `element` included (nil at the root).
     /// Throws when the app does not answer the root read or a web area's queries; deeper silent nodes read as empty.
-    private static func traverse(_ element: AXUIElement, visibleFrame: CGRect?, bundleID: String?, depth: Int, deadline: Date) throws(AX.NotResponding) -> [UIElement] {
+    private static func traverse(_ element: AXUIElement, visibleFrame: CGRect?, siblings: [AXUIElement]?, bundleID: String?, depth: Int, deadline: Date) throws(AX.NotResponding) -> [UIElement] {
         guard depth <= maxDepth else { return [] }
         let attributes = depth == 0
             ? try AX.respondingAttributes(element, ElementFactory.batchedAttributes)
             : AX.attributes(element, ElementFactory.batchedAttributes)
         guard let role = attributes[kAXRoleAttribute] as? String, !prunedRoles.contains(role) else { return [] }
+        let subrole = attributes[kAXSubroleAttribute] as? String
+        if let subrole, prunedSubroles.contains(subrole) { return [] }
 
         // Skip subtrees entirely outside the visible frame (empty frames are unknown, not off-screen).
         let frame = AX.frame(preloaded: attributes)
+        // A window without a readable frame prunes nothing (an empty rect intersects no frame).
+        let visibleFrame = depth == 0 && !frame.isEmpty ? frame : visibleFrame
         if let visibleFrame, !frame.isEmpty, !visibleFrame.intersects(frame) {
             return []
         }
@@ -105,28 +110,29 @@ nonisolated enum ElementExtractor {
             return try WebAreaExtractor.extract(from: element, visibleFrame: childVisibleFrame, deadline: deadline)
         }
 
-        var children = attributes[kAXChildrenAttribute] as? [AXUIElement] ?? []
+        let allChildren = attributes[kAXChildrenAttribute] as? [AXUIElement] ?? []
+        var children = allChildren
         if role == "AXTable" || role == "AXOutline" {
             children = droppingHiddenRows(of: element, from: children)
         }
         // Finder rows are containers: only their first cell (the file name) is a target.
         if bundleID == Finder.bundleIdentifier, role == "AXRow" {
             guard let nameCell = children.first(where: { AX.role($0) == "AXCell" }) else { return [] }
-            return try traverse(nameCell, visibleFrame: childVisibleFrame, bundleID: bundleID, depth: depth + 1, deadline: deadline)
+            return try traverse(nameCell, visibleFrame: childVisibleFrame, siblings: allChildren, bundleID: bundleID, depth: depth + 1, deadline: deadline)
         }
 
         var elements: [UIElement] = []
         // The role alone decides here: reading settability on every node would cost one IPC each.
-        let isControl = ElementKind(role: role, subrole: attributes[kAXSubroleAttribute] as? String, isValueSettable: false, isInEditableContent: false) != .other
+        let isControl = ElementKind(role: role, subrole: subrole, isValueSettable: false, isInEditableContent: false) != .other
         // Pressable leaves count too (e.g. Messages conversations are AXStaticText with AXPress).
         if isControl || (children.isEmpty && AX.hasPressAction(element)),
            case .success(let uiElement) = ElementFactory.make(from: element, attributes: attributes.merging(AX.attributes(element, ElementFactory.ownAttributes)) { $1 },
-                                                              isWebContent: false, visibleFrame: visibleFrame, deadline: deadline) {
+                                                              isWebContent: false, visibleFrame: visibleFrame, siblings: siblings, deadline: deadline) {
             elements.append(uiElement)
         }
         for child in children {
             guard !isOutOfTime(deadline) else { break }
-            elements += try traverse(child, visibleFrame: childVisibleFrame, bundleID: bundleID, depth: depth + 1, deadline: deadline)
+            elements += try traverse(child, visibleFrame: childVisibleFrame, siblings: allChildren, bundleID: bundleID, depth: depth + 1, deadline: deadline)
         }
         return elements
     }

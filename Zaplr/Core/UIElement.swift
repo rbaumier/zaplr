@@ -26,8 +26,8 @@ enum ElementKind: Equatable {
     case tab
     case other
 
-    /// `isValueSettable` and `isInEditableContent` (the node has an `AXEditableAncestor`, itself included) are IPCs,
-    /// so they are only evaluated for roles whose kind depends on them.
+    /// `isValueSettable` is an IPC and `isInEditableContent` (the node has an `AXEditableAncestor`, itself included) may be
+    /// one, so they are only evaluated for roles whose kind depends on them, the cheaper one first.
     init(role: String, subrole: String?, isValueSettable: @autoclosure () -> Bool, isInEditableContent: @autoclosure () -> Bool) {
         switch role {
         case "AXTextField", "AXTextArea", "AXSearchField": self = .textInput
@@ -47,7 +47,7 @@ enum ElementKind: Equatable {
         // Any other role is a text input only inside editable content (Chromium's contenteditable is an AXGroup).
         // A settable value alone is not enough: Chromium reports one, and a text range, on every node, and
         // Google Docs' "Font" menu button is a pressable AXGroup with a settable value in WebKit too.
-        default: self = isValueSettable() && isInEditableContent() ? .textInput : .other
+        default: self = isInEditableContent() && isValueSettable() ? .textInput : .other
         }
     }
 }

@@ -98,12 +98,12 @@ final class OverlayController {
         // The hotkey can fire while Zaplr is frontmost: target the app the user was in before.
         targetApp = [app, lastExternalApp].compactMap { $0 }.first(where: Self.isExternal)
         isVisible = true
+        rescan(requestedAt: requestedAt)
         panelCenter = targetWindowCenter() ?? NSScreen.main.map { CGPoint(x: $0.visibleFrame.midX, y: $0.visibleFrame.midY) } ?? .zero
         placePanel()
         // Accessory apps need the forceful activation to take keyboard focus from the target app.
         NSApp.activate(ignoringOtherApps: true)
         panel.makeKeyAndOrderFront(nil)
-        rescan(requestedAt: requestedAt)
     }
 
     /// `reactivatingTarget`: give focus back to the target app; false when the user is leaving for another app or window.
@@ -155,8 +155,10 @@ final class OverlayController {
             error = .noFocusedApp
             return
         }
-        scan = Task { [extract] in
-            let result = await extract(app)
+        // Detached, the walk starts now: a main-actor task's first job would wait until the panel is shown.
+        let extraction = Task.detached { [extract] in await extract(app) }
+        scan = Task {
+            let result = await withTaskCancellationHandler { await extraction.value } onCancel: { extraction.cancel() }
             guard !Task.isCancelled else { return }
             scan = nil
             switch result {

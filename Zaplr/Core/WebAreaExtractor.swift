@@ -1,21 +1,12 @@
 import ApplicationServices
 import Foundation
 
-/// Web content: AX search predicates find standard controls, a bounded scan finds custom clickable divs.
+/// Web content: AX search predicates find the controls.
 nonisolated enum WebAreaExtractor {
     private static let searchKeys = [
         "AXButtonSearchKey", "AXCheckBoxSearchKey", "AXControlSearchKey", "AXGraphicSearchKey",
         "AXLinkSearchKey", "AXRadioGroupSearchKey", "AXTextFieldSearchKey",
     ]
-    private static let pressableScanAttributes = [kAXRoleAttribute, kAXPositionAttribute, kAXSizeAttribute, kAXChildrenAttribute]
-
-    /// Roles the predicate queries already return: the pressable scan skips them (and the images and texts inside
-    /// controls). About the queries, not what a target is (that is `ElementKind`).
-    private static let predicateRoles: Set<String> = [
-        "AXButton", "AXLink", "AXTextField", "AXTextArea", "AXComboBox", "AXSearchField",
-        "AXCheckBox", "AXRadioButton", "AXPopUpButton", "AXImage", "AXStaticText",
-    ]
-
     /// `visibleFrame`: the web area's on-screen part; elements scrolled out of it are dropped.
     /// Throws when the page did not answer its first query and no query found anything.
     static func extract(from webArea: AXUIElement, visibleFrame: CGRect?, deadline: Date) throws(AX.NotResponding) -> [UIElement] {
@@ -29,10 +20,6 @@ nonisolated enum WebAreaExtractor {
         }
         // A timed-out first query used up the time the others needed: an empty page would hide a busy one.
         if allKeys == nil, elements.isEmpty { throw AX.NotResponding() }
-        guard limitTimeout(of: webArea, to: deadline) else { return removingOverlaps(elements) }
-        var budget = NodeBudget(nodes: 500, deadline: deadline)
-        let pressable = pressableNodes(in: AX.children(webArea), visibleFrame: visibleFrame, depth: 0, budget: &budget)
-        elements += targets(pressable, visibleFrame: visibleFrame, deadline: deadline)
         return removingOverlaps(elements)
     }
 
@@ -76,7 +63,7 @@ nonisolated enum WebAreaExtractor {
     /// sr-only inputs (e.g. `<input type="file">` in a visible `<label>`) are too small: their parent stands in.
     /// Only for size: an excluded node (password field, hidden…) must not resurface as its parent.
     private static func makeWithParentFallback(_ node: AXUIElement, visibleFrame: CGRect?, deadline: Date) -> UIElement? {
-        let attributes = AX.attributes(node, ElementFactory.batchedAttributes)
+        let attributes = AX.attributes(node, ElementFactory.targetAttributes)
         // Some browsers return plain text nodes; they are never targets.
         guard attributes[kAXRoleAttribute] as? String != "AXStaticText" else { return nil }
         switch ElementFactory.make(from: node, attributes: attributes, isWebContent: true, visibleFrame: visibleFrame, deadline: deadline) {
@@ -88,39 +75,8 @@ nonisolated enum WebAreaExtractor {
             // Each read checks the deadline first, like `ElementFactory.make`: a hung page costs one timeout past it.
             guard !ElementExtractor.isOutOfTime(deadline), let parent = AX.parent(node),
                   !ElementExtractor.isOutOfTime(deadline) else { return nil }
-            let attributes = AX.attributes(parent, ElementFactory.batchedAttributes)
+            let attributes = AX.attributes(parent, ElementFactory.targetAttributes)
             return try? ElementFactory.make(from: parent, attributes: attributes, isWebContent: true, visibleFrame: visibleFrame, deadline: deadline).get()
-        }
-    }
-
-    /// Clickable nodes the predicates miss: AXPress on a non-standard role, or a button-like DOM class.
-    /// Subtrees outside `visibleFrame` are skipped (empty frames are unknown, not off-screen).
-    private static func pressableNodes(in nodes: [AXUIElement], visibleFrame: CGRect?, depth: Int, budget: inout NodeBudget) -> [AXUIElement] {
-        guard depth < 15 else { return [] }
-        var result: [AXUIElement] = []
-        for node in nodes {
-            guard budget.spend() else { break }
-            let attributes = AX.attributes(node, pressableScanAttributes)
-            let role = attributes[kAXRoleAttribute] as? String ?? ""
-            if predicateRoles.contains(role) { continue }
-            let frame = AX.frame(preloaded: attributes)
-            if let visibleFrame, !frame.isEmpty, !visibleFrame.intersects(frame) { continue }
-            if AX.hasPressAction(node) || hasButtonClass(node) {
-                result.append(node)
-            } else {
-                let children = attributes[kAXChildrenAttribute] as? [AXUIElement] ?? []
-                result += pressableNodes(in: children, visibleFrame: visibleFrame, depth: depth + 1, budget: &budget)
-            }
-        }
-        return result
-    }
-
-    /// "anysphere-button", "btn-primary", "MuiButton-root"…
-    private static func hasButtonClass(_ element: AXUIElement) -> Bool {
-        let classes = AX.attribute(element, "AXDOMClassList") as? [String] ?? []
-        return classes.contains { name in
-            let lower = name.lowercased()
-            return lower.contains("button") || lower.contains("-btn") || lower.hasPrefix("btn")
         }
     }
 

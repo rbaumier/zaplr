@@ -74,8 +74,10 @@ final class OverlayController {
         }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] notification in
             guard let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication, Self.isExternal(app) else { return }
+            Self.warmUp(app)
             MainActor.assumeIsolated { self?.lastExternalApp = app }
         }
+        lastExternalApp.map(Self.warmUp)
         // The hosting view resizes the panel to its content (search row or error view), keeping the top-left corner.
         NotificationCenter.default.addObserver(forName: NSWindow.didResizeNotification, object: panel, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.placePanel() }
@@ -85,11 +87,12 @@ final class OverlayController {
     // MARK: - Lifecycle
 
     func show(targetApp app: NSRunningApplication?, filterMode mode: FilterMode = .all) {
+        let requestedAt = ContinuousClock.now
         filterMode = mode
         outsideClickFollowUp?.cancel()
         outsideClickFollowUp = nil
         if isVisible {
-            rescan()
+            rescan(requestedAt: requestedAt)
             return
         }
         // The hotkey can fire while Zaplr is frontmost: target the app the user was in before.
@@ -100,7 +103,7 @@ final class OverlayController {
         // Accessory apps need the forceful activation to take keyboard focus from the target app.
         NSApp.activate(ignoringOtherApps: true)
         panel.makeKeyAndOrderFront(nil)
-        rescan()
+        rescan(requestedAt: requestedAt)
     }
 
     /// `reactivatingTarget`: give focus back to the target app; false when the user is leaving for another app or window.
@@ -141,8 +144,8 @@ final class OverlayController {
         }
     }
 
-    /// Drops the previous scan, then extracts the target window again.
-    func rescan() {
+    /// Drops the previous scan, then extracts the target window again. `requestedAt`: the hotkey press, for the timing log.
+    func rescan(requestedAt: ContinuousClock.Instant = .now) {
         guard isVisible else { return }
         scan?.cancel()
         scan = nil
@@ -160,6 +163,7 @@ final class OverlayController {
             case .success(let found):
                 extracted = onOverlayScreen(found)
                 refreshResults()
+                debugLog("Boxes for \(extracted.count) elements \(ContinuousClock.now - requestedAt) after the request")
             case .failure(let failure):
                 error = failure
             }
@@ -228,6 +232,11 @@ final class OverlayController {
         guard let screen = panel.screen, let primaryScreenHeight = NSScreen.screens.first?.frame.height else { return [] }
         let screenBounds = AX.flipped(screen.visibleFrame, primaryScreenHeight: primaryScreenHeight)
         return found.filter { $0.frame.intersects(screenBounds) }
+    }
+
+    private nonisolated static func warmUp(_ app: NSRunningApplication) {
+        let pid = app.processIdentifier
+        Task.detached(priority: .utility) { ElementExtractor.warmUp(pid) }
     }
 
     private nonisolated static func isExternal(_ app: NSRunningApplication) -> Bool {

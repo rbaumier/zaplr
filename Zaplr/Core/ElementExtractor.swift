@@ -71,6 +71,12 @@ nonisolated enum ElementExtractor {
         return try (AX.respondingAttribute(appElement, kAXWindowsAttribute) as? [AXUIElement])?.first
     }
 
+    /// Zaplr's first AX message to an app costs up to ~100 ms more than the next ones (measured: Zed 75–119 ms, Safari
+    /// 41–48 ms, then 0.1 ms). Sending one when the app activates keeps that cost off the hotkey's path.
+    static func warmUp(_ pid: pid_t) {
+        _ = targetWindow(of: AXUIElementCreateApplication(pid))
+    }
+
     /// The walk is past its deadline, or its scan was superseded.
     static func isOutOfTime(_ deadline: Date) -> Bool {
         Task.isCancelled || Date() >= deadline
@@ -114,7 +120,8 @@ nonisolated enum ElementExtractor {
         let isControl = ElementKind(role: role, subrole: attributes[kAXSubroleAttribute] as? String, isValueSettable: false, isInEditableContent: false) != .other
         // Pressable leaves count too (e.g. Messages conversations are AXStaticText with AXPress).
         if isControl || (children.isEmpty && AX.hasPressAction(element)),
-           case .success(let uiElement) = ElementFactory.make(from: element, attributes: attributes, isWebContent: false, visibleFrame: visibleFrame, deadline: deadline) {
+           case .success(let uiElement) = ElementFactory.make(from: element, attributes: attributes.merging(AX.attributes(element, ElementFactory.ownAttributes)) { $1 },
+                                                              isWebContent: false, visibleFrame: visibleFrame, deadline: deadline) {
             elements.append(uiElement)
         }
         for child in children {

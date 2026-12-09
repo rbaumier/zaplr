@@ -1,0 +1,104 @@
+/* Hero demo: mock macOS Mail window + Zaplr overlay (driven by src/demo.ts). Dark, like the site. */
+.mac {
+  --mac-bg: #17191f; --mac-bar: #1f2229; --mac-side: #1a1c22; --mac-line: rgba(255,255,255,.06);
+  --mac-text: #e4e4e7; --mac-strong: #fafafa; --mac-muted: #a1a1aa; --mac-faint: #71717a; --mac-body: #c4c4cc;
+  --mac-folder-on: rgba(255,255,255,.08); --mac-ring: rgba(255,255,255,.09);
+  --hud-bg: rgb(40 40 44 / .62); --hud-edge: rgb(255 255 255 / .14); --hud-placeholder: rgb(255 255 255 / .35); --zp-panel-ring: rgba(255,255,255,.1); --zp-text: #fff;
+  --prompt-scrim: rgba(10,17,32,.45); --prompt-bg: rgba(20,22,28,.92);
+}
+.mac {
+  position: relative; overflow: hidden; aspect-ratio: 16 / 9; display: flex; flex-direction: column;
+  border-radius: 12px; background: var(--mac-bg); color: var(--mac-text);
+  box-shadow: 0 0 0 1px var(--mac-ring), 0 30px 80px -20px rgba(0,0,0,.45);
+  font: 13px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+  user-select: none; -webkit-user-select: none; text-align: left;
+}
+.mac-bar { flex: none; height: 50px; display: flex; align-items: center; gap: 14px; padding: 0 14px; background: var(--mac-bar); border-bottom: 1px solid var(--mac-line); }
+.mac-dots { display: flex; gap: 8px; }
+.mac-dots i { width: 12px; height: 12px; border-radius: 50%; }
+.mac-dots i:nth-child(1) { background: #ff5f57; }
+.mac-dots i:nth-child(2) { background: #febc2e; }
+.mac-dots i:nth-child(3) { background: #28c840; }
+.mac-title { font-weight: 600; color: var(--mac-strong); }
+.mac-title small { display: block; font-weight: 400; font-size: 11px; color: var(--mac-faint); }
+.mac-tools { margin-left: auto; display: flex; gap: 4px; }
+.mac-tool { width: 34px; height: 28px; border-radius: 6px; display: grid; place-items: center; color: var(--mac-muted); }
+.mac-tool svg { width: 16px; height: 16px; }
+.mac-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 22% 34% 1fr; }
+.mac-side { padding: 12px 8px; background: var(--mac-side); border-right: 1px solid var(--mac-line); }
+.mac-side h6 { margin: 4px 8px 6px; font-size: 11px; font-weight: 600; color: var(--mac-faint); }
+.mac-folder { display: flex; justify-content: space-between; padding: 5px 8px; border-radius: 6px; color: var(--mac-text); }
+.mac-folder[data-on] { background: var(--mac-folder-on); }
+.mac-folder span:last-child { color: var(--mac-faint); }
+.mac-list { margin: 0; padding: 6px; list-style: none; overflow: hidden; border-right: 1px solid var(--mac-line); }
+.mac-msg { padding: 8px 10px; border-radius: 8px; transition: opacity 150ms ease-out, transform 150ms cubic-bezier(.23,1,.32,1); }
+.mac-msg[data-on] { background: #2563eb; color: #fff; }
+.mac-msg[data-on] .mac-prev, .mac-msg[data-on] .mac-time { color: rgba(255,255,255,.75); }
+.mac-msg.leaving { opacity: 0; transform: translateX(14px); }
+.mac-msg b { display: flex; justify-content: space-between; gap: 8px; font-weight: 600; }
+.mac-time { font-weight: 400; font-size: 11px; color: var(--mac-faint); }
+.mac-subj, .mac-prev { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mac-prev { color: var(--mac-faint); font-size: 12px; }
+.mac-flag { color: #f59e0b; }
+.mac-read { padding: 20px 24px; overflow: hidden; }
+.mac-read h4 { margin: 0; font-size: 17px; font-weight: 600; color: var(--mac-strong); }
+.mac-from { margin-top: 6px; color: var(--mac-muted); font-size: 12px; }
+.mac-read p { margin: 16px 0 0; color: var(--mac-body); max-width: 46ch; }
+.mac-empty { height: 100%; display: grid; place-items: center; color: var(--mac-faint); }
+@media (max-width: 720px) {
+  .mac { aspect-ratio: 4 / 3; }
+  .mac-body { grid-template-columns: 28% 1fr; }
+  .mac-read { display: none; }
+}
+
+/* Zaplr overlay, as the app draws it (Rendering/HighlightOverlay.swift, UI/OverlayContentView.swift). It appears at once, no fade. */
+.zp { position: absolute; inset: 0; pointer-events: none; visibility: hidden; }
+.zp[data-open] { visibility: visible; pointer-events: auto; }
+.zp-boxes, .zp-labels, .zp-arrows { position: absolute; inset: 0; }
+.zp-arrows { width: 100%; height: 100%; overflow: visible; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.zp-box { position: absolute; border: 1px solid #f0b100; background: rgb(240 177 0 / .3); }
+.zp-box.sel { border-color: #00c951; background: rgb(0 201 81 / .3); }
+.zp-label {
+  position: absolute; height: 17px; padding: 0 6px; white-space: nowrap;
+  background: rgb(240 177 0 / .8); color: #000; font: 700 12px/17px -apple-system, BlinkMacSystemFont, sans-serif;
+}
+.zp-label.sel { background: rgb(0 201 81 / .8); }
+/* The search panel: 272 × 44, 8 px corners, macOS HUD material, centered on the window, 18 pt system font. */
+.zp-panel {
+  position: absolute; top: 50%; left: 50%; width: 272px; height: 44px; padding: 0 7px; display: flex; align-items: center;
+  transform: translate(-50%, -50%); border-radius: 8px;
+  background: var(--hud-bg); -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8);
+  box-shadow: 0 0 0 .5px var(--hud-edge), 0 10px 30px rgb(0 0 0 / .25), 0 2px 6px rgb(0 0 0 / .12);
+}
+.zp-panel input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--zp-text); font: 18px -apple-system, BlinkMacSystemFont, sans-serif; caret-color: #007aff; }
+.zp-panel input::placeholder { color: var(--hud-placeholder); }
+
+/* Reply / forward draft in the reading pane. */
+.mac-compose { display: flex; flex-direction: column; height: 100%; }
+.mac-field { display: flex; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--mac-line); color: var(--mac-strong); }
+.mac-field span { color: var(--mac-faint); }
+.mac-compose p { margin: 16px 0 0; color: var(--mac-strong); }
+.mac-compose blockquote { margin: 14px 0 0; padding-left: 10px; border-left: 2px solid var(--mac-line); color: var(--mac-faint); font-size: 12px; }
+.mac-compose-actions { margin-top: auto; display: flex; justify-content: flex-end; gap: 8px; }
+.mac-button { padding: 4px 12px; border-radius: 6px; background: var(--mac-folder-on); color: var(--mac-strong); }
+.mac-button.primary { background: #007aff; color: #fff; }
+.mac-caret { display: inline-block; width: 1.5px; height: 1.1em; margin-left: 1px; vertical-align: text-bottom; background: #007aff; animation: mac-caret 1s steps(1) infinite; }
+@keyframes mac-caret { 50% { opacity: 0; } }
+
+.mac-prompt { position: absolute; inset: 0; display: grid; place-items: center; border: 0; background: var(--prompt-scrim); font: inherit; color: inherit; cursor: pointer; transition: opacity 100ms ease-out; }
+.mac-prompt > span { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-radius: 12px; background: var(--prompt-bg); box-shadow: 0 0 0 1px var(--zp-panel-ring), 0 8px 24px rgba(0,0,0,.15); color: var(--mac-text); font-weight: 500; }
+.mac-prompt[hidden] { display: grid; opacity: 0; pointer-events: none; }
+
+kbd.cap {
+  display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0 7px; border-radius: 6px;
+  background: #fafafa; color: #18181b; box-shadow: inset 0 -2px 0 #a1a1aa; font: 600 13px/1 "Geist Mono", ui-monospace, Menlo, monospace;
+}
+kbd.cap.dark { background: rgba(255,255,255,.06); color: #e5e7eb; box-shadow: inset 0 -2px 0 rgba(255,255,255,.1), 0 0 0 1px rgba(255,255,255,.1); }
+.try-chip { padding: 4px 8px; border: 0; background: rgba(255,255,255,.06); color: #e5e7eb; font: 13px "Geist Mono", ui-monospace, Menlo, monospace; cursor: pointer; box-shadow: 0 0 0 1px rgba(255,255,255,.1); transition: background-color 120ms ease-out; }
+.try-chip:hover { background: rgba(255,255,255,.12); }
+.try-chip:active { transform: scale(.97); }
+
+@media (prefers-reduced-motion: reduce) {
+  .mac-msg, .mac-prompt { transition: none !important; }
+  .mac-caret { animation: none; }
+}

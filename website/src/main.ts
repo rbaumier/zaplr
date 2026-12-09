@@ -1,4 +1,5 @@
 import "./index.css";
+import "./demo";
 
 // Add 'js' class to enable JavaScript-dependent animations
 document.documentElement.classList.add('js');
@@ -147,8 +148,3 @@ if (header) {
   }, 50);
 }
 
-// Play icon pulse animation
-const playIcon = document.getElementById("play-icon");
-if (playIcon) {
-  playIcon.classList.add("pulse-animate");
-}

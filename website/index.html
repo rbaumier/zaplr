@@ -21,7 +21,7 @@
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://zaplr.app/" />
     <meta property="og:title" content="Zaplr - Browse macOS at the Speed of Thought" />
-    <meta property="og:description" content="Keyboard-first navigation for macOS. Fuzzy search, spatial navigation, icon recognition. Try free for 15 days." />
+    <meta property="og:description" content="Keyboard-first navigation for macOS. Fuzzy search, spatial navigation, icon recognition. Free." />
     <meta property="og:image" content="https://zaplr.app/og-image.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
@@ -55,15 +55,8 @@
         "availability": "https://schema.org/InStock",
         "description": "Free"
       },
-      "aggregateRating": {
-        "@type": "AggregateRating",
-        "ratingValue": "4.8",
-        "ratingCount": "247",
-        "bestRating": "5",
-        "worstRating": "1"
-      },
       "screenshot": "https://zaplr.app/og-image.png",
-      "downloadUrl": "https://zaplr.app/downloads/Zaplr.dmg",
+      "downloadUrl": "https://zaplr.app/download/Zaplr.dmg",
       "softwareVersion": "1.0",
       "datePublished": "2025-01-01"
     }
@@ -135,7 +128,7 @@
 
           <div class="mt-10 flex items-center justify-center gap-x-6" data-animate="fade-up" data-delay="0.2">
             <a
-              href="/Download/Zaplr.dmg"
+              href="/download/Zaplr.dmg"
               download
               class="inline-flex items-center gap-2 bg-white px-3 py-2 text-sm font-semibold text-black hover:bg-gray-200 transition-all duration-150 border-b-[3px] border-gray-400 active:border-b-0 active:translate-y-[3px] active:pb-[calc(0.5rem+3px)]"
             >
@@ -151,22 +144,15 @@
           </div>
         </div>
 
-        <!-- Video Mockup -->
-        <div class="mx-auto mt-16 max-w-5xl sm:mt-24" data-animate="fade-up" data-delay="0.4">
-          <div class="relative bg-white/[0.02] p-2 ring-1 ring-white/10 backdrop-blur-sm">
-            <div class="aspect-[16/10] w-full overflow-hidden bg-slate-925/50 ring-1 ring-white/5">
-              <div class="flex items-center justify-center h-full">
-                <div class="text-center space-y-6">
-                  <div class="mx-auto w-20 h-20 bg-white/5 ring-1 ring-white/10 flex items-center justify-center backdrop-blur-sm" id="play-icon">
-                    <svg class="w-10 h-10 text-white/80" width="40" height="40" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/>
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                    </svg>
-                  </div>
-                  <div class="text-sm text-gray-400">Watch Demo</div>
-                </div>
-              </div>
-            </div>
+        <!-- Interactive demo (src/demo.ts) -->
+        <div id="demo" class="mx-auto mt-16 max-w-5xl sm:mt-24" data-animate="fade-up" data-delay="0.4">
+          <div class="bg-white/[0.02] p-2 ring-1 ring-white/10">
+            <div class="mac" data-demo-window></div>
+          </div>
+          <div class="mt-4 flex flex-wrap items-center justify-center gap-x-6 gap-y-3 text-sm text-gray-400">
+            <span class="flex items-center gap-2">Try <button type="button" class="try-chip" data-try="arhc">arhc</button><button type="button" class="try-chip" data-try="camile">camile</button><button type="button" class="try-chip" data-try="flg">flg</button></span>
+            <span class="text-gray-500"><kbd class="cap dark">←</kbd> <kbd class="cap dark">→</kbd> move · <kbd class="cap dark">↵</kbd> click · <kbd class="cap dark">esc</kbd> close</span>
+            <span class="text-gray-500" data-demo-count>0 actions · 0 mouse clicks</span>
           </div>
         </div>
       </div>
@@ -324,11 +310,11 @@
 
           <div class="bg-white/[0.02] ring-1 ring-white/10 overflow-hidden" data-animate="fade-up" data-delay="0">
             <button class="faq-button w-full p-6 text-left flex items-center justify-between transition-colors cursor-pointer group">
-              <h3 class="text-base font-semibold text-white group-hover:underline underline-offset-4 decoration-white/40">Does it work on Intel and Apple Silicon Macs? What about multiple displays?</h3>
+              <h3 class="text-base font-semibold text-white group-hover:underline underline-offset-4 decoration-white/40">Which Macs does it run on? What about multiple displays?</h3>
               <svg class="h-5 w-5 text-gray-400 transition-transform -rotate-90" width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="m6 9 6 6 6-6"/></svg>
             </button>
             <div class="faq-content overflow-hidden" style="max-height: 0; opacity: 0;">
-              <p class="px-6 pb-6 text-sm text-gray-400">Yes. Zaplr is a universal binary, optimized for performance on both architectures. It also seamlessly handles multiple display setups.</p>
+              <p class="px-6 pb-6 text-sm text-gray-400">Macs with Apple silicon (M1 and later), on macOS 14 or later. Intel Macs are not supported. Multiple displays work: Zaplr appears on the screen of the window you are using.</p>
             </div>
           </div>
 
@@ -361,7 +347,7 @@
 
           <div class="mt-10 flex items-center justify-center gap-x-6" data-animate="fade-up" data-delay="0.2">
             <a
-              href="/Download/Zaplr.dmg"
+              href="/download/Zaplr.dmg"
               download
               class="inline-flex items-center gap-2 bg-white px-3 py-2 text-sm font-semibold text-black hover:bg-gray-200 transition-all duration-150 border-b-[3px] border-gray-400 active:border-b-0 active:translate-y-[3px] active:pb-[calc(0.5rem+3px)]"
             >

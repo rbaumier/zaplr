@@ -58,15 +58,16 @@ final class ElementTests: XCTestCase {
     func testAXReadsHappenOnlyWhenTheRoleNeedsThem() {
         var reads: [String] = []
         func settable(_ value: Bool) -> Bool { reads.append("settable"); return value }
-        func editable() -> Bool { reads.append("editable"); return true }
+        func editable(_ value: Bool = true) -> Bool { reads.append("editable"); return value }
         _ = ElementKind(role: "AXLink", subrole: nil, isValueSettable: settable(true), isInEditableContent: editable())
         _ = ElementKind(role: "AXTextField", subrole: nil, isValueSettable: settable(true), isInEditableContent: editable())
         XCTAssertEqual(reads, [], "each read is an IPC to the target app")
         _ = ElementKind(role: "AXComboBox", subrole: nil, isValueSettable: settable(true), isInEditableContent: editable())
         XCTAssertEqual(reads, ["settable"])
         reads = []
-        _ = ElementKind(role: "AXGroup", subrole: nil, isValueSettable: settable(false), isInEditableContent: editable())
-        XCTAssertEqual(reads, ["settable"], "a read-only value settles it without the second read")
+        // Editable content comes with the target's batched read; settability costs its own IPC.
+        _ = ElementKind(role: "AXGroup", subrole: nil, isValueSettable: settable(true), isInEditableContent: editable(false))
+        XCTAssertEqual(reads, ["editable"], "outside editable content the settability read is skipped")
     }
 
     func testMakeReadsNothingPastTheDeadline() {

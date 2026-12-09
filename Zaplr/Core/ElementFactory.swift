@@ -2,7 +2,6 @@ import ApplicationServices
 
 /// Turns an AX node into a targetable `UIElement`, or rejects it.
 nonisolated enum ElementFactory {
-    private static let windowControlSubroles: Set<String> = ["AXCloseButton", "AXMinimizeButton", "AXZoomButton", "AXFullScreenButton"]
     private static let listMarkerCharacters: Set<Character> = ["•", "◦", "▪", "▫", "▸", "▹", "‣", "⁃", "◾", "◽", "■", "□", "●", "○"]
     /// Controls worth a target even without any text: they get their role description as title.
     private static let kindsKeptWithoutText: Set<ElementKind> = [.link, .button, .textInput, .toggle, .popUp]
@@ -33,9 +32,10 @@ nonisolated enum ElementFactory {
     private static let nodeAttributes = [
         kAXRoleAttribute, kAXTitleAttribute, kAXDescriptionAttribute, kAXHelpAttribute, kAXValueAttribute, kAXSizeAttribute, kAXChildrenAttribute,
     ]
-    /// The target's own texts.
+    /// The target's own texts, and whether it sits in editable content.
     static let ownAttributes = [
         kAXTitleAttribute, kAXDescriptionAttribute, kAXHelpAttribute, kAXValueAttribute, kAXPlaceholderValueAttribute, kAXRoleDescriptionAttribute,
+        "AXEditableAncestor",
     ]
     /// Everything `make` reads on the target itself, in one IPC. It includes a password field's value before `make`
     /// excludes the field; AppKit, WebKit and Chromium never expose that value in clear.
@@ -43,30 +43,29 @@ nonisolated enum ElementFactory {
     private static let contentAttributes = [kAXTitleAttribute, kAXDescriptionAttribute, kAXHelpAttribute, kAXValueAttribute]
 
     /// `attributes` holds the `targetAttributes` of `axElement`; `isWebContent` means inside an AXWebArea.
-    /// `visibleFrame` (nil: unknown) clips the element's frame. Every AX read checks `deadline` first, so a hung
-    /// target costs at most one messaging timeout past it.
-    static func make(from axElement: AXUIElement, attributes: [String: AnyObject], isWebContent: Bool, visibleFrame: CGRect?, deadline: Date) -> Result<UIElement, Rejection> {
+    /// `visibleFrame` (nil: unknown) clips the element's frame. `siblings`: its parent's children when the caller
+    /// has them (nil: read). Every AX read checks `deadline` first, so a hung target costs at most one messaging timeout past it.
+    static func make(from axElement: AXUIElement, attributes: [String: AnyObject], isWebContent: Bool, visibleFrame: CGRect?, siblings: [AXUIElement]? = nil, deadline: Date) -> Result<UIElement, Rejection> {
         guard let role = attributes[kAXRoleAttribute] as? String else { return .failure(.excluded) }
         let subrole = attributes[kAXSubroleAttribute] as? String
 
         // SECURITY: never expose password fields.
         if subrole == "AXSecureTextField" { return .failure(.excluded) }
-        if let subrole, windowControlSubroles.contains(subrole) { return .failure(.excluded) }
         if role == "AXListMarker" { return .failure(.excluded) }
         if attributes[kAXHiddenAttribute] as? Bool == true { return .failure(.excluded) }
 
-        var budget = NodeBudget(nodes: readBudget, deadline: deadline)
+        var walk = Walk(budget: NodeBudget(nodes: readBudget, deadline: deadline))
         let kind = ElementKind(
             role: role,
             subrole: subrole,
-            isValueSettable: budget.spend() && AX.isSettable(axElement, kAXValueAttribute),
-            isInEditableContent: budget.spend() && AX.attribute(axElement, "AXEditableAncestor") != nil
+            isValueSettable: walk.budget.spend() && AX.isSettable(axElement, kAXValueAttribute),
+            isInEditableContent: attributes["AXEditableAncestor"] != nil
         )
         guard !ElementExtractor.isOutOfTime(deadline) else { return .failure(.outOfTime) }
         let children = attributes[kAXChildrenAttribute] as? [AXUIElement] ?? []
         var (title, aliases) = kind == .textInput
-            ? inputTitle(axElement, own: attributes, budget: &budget)
-            : contentTitle(own: attributes, children: children, budget: &budget)
+            ? inputTitle(axElement, own: attributes, siblings: siblings, walk: &walk)
+            : contentTitle(own: attributes, children: children, walk: &walk)
 
         if role == "AXStaticText", title.count == 1, let character = title.first, listMarkerCharacters.contains(character) {
             return .failure(.excluded)
@@ -84,11 +83,12 @@ nonisolated enum ElementFactory {
         let frame = visibleFrame.map(fullFrame.intersection) ?? fullFrame
         guard frame.width >= minimumSide, frame.height >= minimumSide else { return .failure(.excluded) }
 
-        var textBudget = NodeBudget(nodes: readBudget, deadline: deadline)
+        // A fresh budget, but the nodes the title walk read are not read again.
+        walk.budget = NodeBudget(nodes: readBudget, deadline: deadline)
         let hasVisibleText = children.isEmpty
             // Web buttons/links without AX children are icon-only.
             ? !isWebContent || selfLabelledKinds.contains(kind)
-            : containsVisibleText(children, depth: 3, budget: &textBudget)
+            : containsVisibleText(children, depth: 3, walk: &walk)
         // A read skipped past the deadline reads as absent: the element may be misclassified or mislabelled.
         guard !ElementExtractor.isOutOfTime(deadline) else { return .failure(.outOfTime) }
         return .success(UIElement(
@@ -103,9 +103,19 @@ nonisolated enum ElementFactory {
         ))
     }
 
-    /// `nodeAttributes` of `element`, or nil once the walk must stop.
-    private static func read(_ element: AXUIElement, budget: inout NodeBudget) -> [String: AnyObject]? {
-        budget.spend() ? AX.attributes(element, nodeAttributes) : nil
+    /// One element's walks: their read budget, and the nodes already read (the title and visible-text walks visit the same children).
+    private struct Walk {
+        var budget: NodeBudget
+        var nodes: [AXUIElement: [String: AnyObject]] = [:]
+    }
+
+    /// `nodeAttributes` of `element`, or nil once the walk must stop. A node already read costs budget but no IPC.
+    private static func read(_ element: AXUIElement, walk: inout Walk) -> [String: AnyObject]? {
+        guard walk.budget.spend() else { return nil }
+        if let node = walk.nodes[element] { return node }
+        let node = AX.attributes(element, nodeAttributes)
+        walk.nodes[element] = node
+        return node
     }
 
     private static func children(of node: [String: AnyObject]) -> [AXUIElement] {
@@ -113,10 +123,10 @@ nonisolated enum ElementFactory {
     }
 
     /// Static text larger than 2×2 (sr-only text is 0×0 or 1×1), or a text input with a value.
-    private static func containsVisibleText(_ elements: [AXUIElement], depth: Int, budget: inout NodeBudget) -> Bool {
+    private static func containsVisibleText(_ elements: [AXUIElement], depth: Int, walk: inout Walk) -> Bool {
         guard depth > 0 else { return false }
         for element in elements {
-            guard let node = read(element, budget: &budget) else { return false }
+            guard let node = read(element, walk: &walk) else { return false }
             let role = node[kAXRoleAttribute] as? String ?? ""
             if role == "AXStaticText" {
                 let size = AX.frame(preloaded: node).size
@@ -126,15 +136,15 @@ nonisolated enum ElementFactory {
                (node[kAXValueAttribute] as? String)?.isEmpty == false {
                 return true
             }
-            if containsVisibleText(children(of: node), depth: depth - 1, budget: &budget) { return true }
+            if containsVisibleText(children(of: node), depth: depth - 1, walk: &walk) { return true }
         }
         return false
     }
 
     /// Inputs: label sibling → title → aria-label → placeholder. Aliases: unused placeholder + current value.
-    private static func inputTitle(_ element: AXUIElement, own: [String: AnyObject], budget: inout NodeBudget) -> (String, [String]) {
+    private static func inputTitle(_ element: AXUIElement, own: [String: AnyObject], siblings: [AXUIElement]?, walk: inout Walk) -> (String, [String]) {
         let placeholder = AX.text(preloaded: own, kAXPlaceholderValueAttribute)
-        let title = labelSibling(of: element, budget: &budget)
+        let title = labelSibling(of: element, siblings: siblings, walk: &walk)
             ?? AX.text(preloaded: own, kAXTitleAttribute)
             ?? AX.text(preloaded: own, kAXDescriptionAttribute)
             ?? placeholder
@@ -146,34 +156,34 @@ nonisolated enum ElementFactory {
     }
 
     /// Non-inputs: title → desc → help → value, then the same on children, then descendant static texts.
-    private static func contentTitle(own: [String: AnyObject], children: [AXUIElement], budget: inout NodeBudget) -> (String, [String]) {
+    private static func contentTitle(own: [String: AnyObject], children: [AXUIElement], walk: inout Walk) -> (String, [String]) {
         if let (title, attribute) = firstText(of: own) {
             // aria-label/help/value can differ from the visible text: make the visible text searchable too.
-            let aliases = attribute == kAXTitleAttribute ? [] : staticTexts(in: children, depth: 10, budget: &budget).filter { $0 != title }
+            let aliases = attribute == kAXTitleAttribute ? [] : staticTexts(in: children, depth: 10, walk: &walk).filter { $0 != title }
             return (title, aliases)
         }
         // Icon links (e.g. HN upvote) carry their text on a child.
         for child in children {
-            guard let node = read(child, budget: &budget) else { return ("", []) }
+            guard let node = read(child, walk: &walk) else { return ("", []) }
             if let (title, _) = firstText(of: node) { return (title, []) }
         }
         // <div> buttons with nested <span> text nodes.
-        return (staticTexts(in: children, depth: 5, budget: &budget).joined(separator: " "), [])
+        return (staticTexts(in: children, depth: 5, walk: &walk).joined(separator: " "), [])
     }
 
     private static func firstText(of node: [String: AnyObject]) -> (String, String)? {
         contentAttributes.lazy.compactMap { attribute in AX.text(preloaded: node, attribute).map { ($0, attribute) } }.first
     }
 
-    private static func staticTexts(in elements: [AXUIElement], depth: Int, budget: inout NodeBudget) -> [String] {
+    private static func staticTexts(in elements: [AXUIElement], depth: Int, walk: inout Walk) -> [String] {
         guard depth > 0 else { return [] }
         var texts: [String] = []
         for element in elements {
-            guard let node = read(element, budget: &budget) else { break }
+            guard let node = read(element, walk: &walk) else { break }
             if let text = staticText(node) {
                 texts.append(text)
             } else {
-                texts += staticTexts(in: children(of: node), depth: depth - 1, budget: &budget)
+                texts += staticTexts(in: children(of: node), depth: depth - 1, walk: &walk)
             }
         }
         return texts
@@ -185,21 +195,25 @@ nonisolated enum ElementFactory {
     }
 
     /// `<label>Text</label><input>`: the previous sibling's text (or a group's first text), else any sibling text.
-    private static func labelSibling(of element: AXUIElement, budget: inout NodeBudget) -> String? {
-        guard budget.spend(), let parent = AX.parent(element), let parentNode = read(parent, budget: &budget) else { return nil }
-        let siblings = children(of: parentNode)
+    private static func labelSibling(of element: AXUIElement, siblings: [AXUIElement]?, walk: inout Walk) -> String? {
+        guard let siblings = siblings ?? parentChildren(of: element, walk: &walk) else { return nil }
         guard let index = siblings.firstIndex(where: { CFEqual($0, element) }) else { return nil }
 
-        if index > 0, let previous = read(siblings[index - 1], budget: &budget) {
+        if index > 0, let previous = read(siblings[index - 1], walk: &walk) {
             if let text = staticText(previous) { return text }
-            if previous[kAXRoleAttribute] as? String == "AXGroup", let text = firstStaticText(in: children(of: previous), budget: &budget) { return text }
+            if previous[kAXRoleAttribute] as? String == "AXGroup", let text = firstStaticText(in: children(of: previous), walk: &walk) { return text }
         }
-        return firstStaticText(in: siblings.filter { !CFEqual($0, element) }, budget: &budget)
+        return firstStaticText(in: siblings.filter { !CFEqual($0, element) }, walk: &walk)
     }
 
-    private static func firstStaticText(in elements: [AXUIElement], budget: inout NodeBudget) -> String? {
+    private static func parentChildren(of element: AXUIElement, walk: inout Walk) -> [AXUIElement]? {
+        guard walk.budget.spend(), let parent = AX.parent(element), let parentNode = read(parent, walk: &walk) else { return nil }
+        return children(of: parentNode)
+    }
+
+    private static func firstStaticText(in elements: [AXUIElement], walk: inout Walk) -> String? {
         for element in elements {
-            guard let node = read(element, budget: &budget) else { return nil }
+            guard let node = read(element, walk: &walk) else { return nil }
             if let text = staticText(node) { return text }
         }
         return nil

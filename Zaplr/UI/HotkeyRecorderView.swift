@@ -1,7 +1,7 @@
 import Carbon
 import SwiftUI
 
-/// Click, then press a key with ⌃ or ⌥. Escape cancels; the cross resets to the default.
+/// Click, then press a key with ⌃ or ⌥. Escape or a second click cancels; Reset restores the default.
 struct HotkeyRecorderView: View {
     let hotkey: Hotkey
     let label: String
@@ -21,43 +21,36 @@ struct HotkeyRecorderView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text("\(label):").frame(width: 160, alignment: .leading)
-                HStack(spacing: 8) {
-                    Button { if !isRecording { startRecording() } } label: {
-                        Text(isRecording ? "Press keys…" : Self.format(binding))
-                            .font(.system(size: 16, design: .monospaced))
-                            .tracking(isRecording ? 0 : 2)
-                            .frame(minWidth: 150, alignment: .leading)
-                            .padding(8)
-                            .background(Color.gray.opacity(0.1), in: .rect(cornerRadius: 6))
-                    }
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(label)
+                if let problem {
+                    Text(problem)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                }
+            }
+            Spacer()
+            if !isRecording, hotkey.storedBinding() != nil {
+                Button("Reset") { rejection = hotkeys.rebind(hotkey, to: nil) }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("\(label) shortcut")
-                    .accessibilityValue(isRecording ? "Recording" : Self.format(binding))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .help("Reset to default")
+            }
+            // A second click cancels, like Escape.
+            Button { isRecording ? stopRecording() : startRecording() } label: {
+                HStack(spacing: 4) {
                     if isRecording {
-                        Button("⎋", action: stopRecording)
-                            .buttonStyle(.plain)
-                            .foregroundStyle(.secondary)
-                            .help("Cancel (ESC)")
-                            .accessibilityLabel("Cancel recording")
-                    } else if hotkey.storedBinding() != nil {
-                        Button { rejection = hotkeys.rebind(hotkey, to: nil) } label: {
-                            Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
-                        }
-                        .buttonStyle(.plain)
-                        .help("Reset to default")
-                        .accessibilityLabel("Reset to default")
+                        Keycap(text: "Press keys…", isRecording: true)
+                    } else {
+                        ForEach(Self.keys(binding), id: \.self) { Keycap(text: $0, isRecording: false) }
                     }
                 }
             }
-            if let problem {
-                Text(problem)
-                    .font(.caption)
-                    .foregroundStyle(.red)
-                    .padding(.leading, 168)
-            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(label) shortcut")
+            .accessibilityValue(isRecording ? "Recording" : Self.keys(binding).joined())
         }
         .onChange(of: recording) { _, current in
             if current != hotkey { removeMonitor() }
@@ -101,14 +94,14 @@ struct HotkeyRecorderView: View {
         monitor = nil
     }
 
+    /// One keycap each: the modifiers in macOS order, then the key.
     @MainActor
-    static func format(_ binding: KeyBinding) -> String {
-        let symbols = [(controlKey, "⌃"), (optionKey, "⌥"), (shiftKey, "⇧"), (cmdKey, "⌘")]
+    static func keys(_ binding: KeyBinding) -> [String] {
+        let modifiers = [(controlKey, "⌃"), (optionKey, "⌥"), (shiftKey, "⇧"), (cmdKey, "⌘")]
             .filter { binding.modifiers & UInt32($0.0) != 0 }
             .map(\.1)
-            .joined()
         let key = specialKeyNames[binding.keyCode] ?? KeyboardLayout.character(for: binding.keyCode) ?? "Key\(binding.keyCode)"
-        return "\(symbols) \(key)"
+        return modifiers + [key]
     }
 
     /// Keys whose layout translation is invisible or a control character.
@@ -118,6 +111,22 @@ struct HotkeyRecorderView: View {
         kVK_F1: "F1", kVK_F2: "F2", kVK_F3: "F3", kVK_F4: "F4", kVK_F5: "F5", kVK_F6: "F6",
         kVK_F7: "F7", kVK_F8: "F8", kVK_F9: "F9", kVK_F10: "F10", kVK_F11: "F11", kVK_F12: "F12",
     ].reduce(into: [:]) { $0[UInt32($1.key)] = $1.value }
+}
+
+private struct Keycap: View {
+    let text: String
+    let isRecording: Bool
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: isRecording ? 13 : 15, weight: .medium))
+            .foregroundStyle(isRecording ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+            .padding(.horizontal, 8)
+            .frame(minWidth: 32, minHeight: 32)
+            .background(Color(nsColor: .controlBackgroundColor), in: .rect(cornerRadius: 7))
+            .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(isRecording ? AnyShapeStyle(.tint) : AnyShapeStyle(.separator), lineWidth: isRecording ? 1.5 : 0.5))
+            .shadow(color: .black.opacity(0.12), radius: 0, y: 2)
+    }
 }
 
 extension NSEvent.ModifierFlags {

@@ -7,41 +7,11 @@ struct PreferencesWindow: View {
     let updater: SPUUpdater
     var onMenuBarVisibilityChanged: (Bool) -> Void
 
-    var body: some View {
-        // The window lives for the whole session, so the selected tab persists without storage.
-        TabView {
-            GeneralPreferencesView(updater: updater, onMenuBarVisibilityChanged: onMenuBarVisibilityChanged)
-                .tabItem { Label("General", systemImage: "gearshape.fill") }
-            ShortcutsPreferencesView()
-                .tabItem { Label("Shortcuts", systemImage: "keyboard.fill") }
-            AboutPreferencesView()
-                .tabItem { Label("About", systemImage: "info.circle.fill") }
-        }
-        .frame(width: 500, height: 400)
-    }
-}
+    private static let websiteURL = URL(string: "https://zaplr.app")!
+    private static let issuesURL = URL(string: "https://github.com/rbaumier/zaplr/issues")!
+    private static func info(_ key: String) -> String { Bundle.main.object(forInfoDictionaryKey: key) as? String ?? "?" }
 
-private struct PreferencesPane<Content: View>: View {
-    let title: String
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 24) {
-            Text(title)
-                .font(.title2)
-                .fontWeight(.semibold)
-            content
-            Spacer()
-        }
-        .padding()
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    }
-}
-
-private struct GeneralPreferencesView: View {
-    let updater: SPUUpdater
-    var onMenuBarVisibilityChanged: (Bool) -> Void
-
+    @State private var recordingHotkey: Hotkey?
     @State private var loginItemStatus = SMAppService.mainApp.status
     @State private var loginItemError: String?
     @AppStorage(MenuBarManager.visibilityDefaultsKey) private var showsMenuBarIcon = true
@@ -49,22 +19,23 @@ private struct GeneralPreferencesView: View {
     @State private var checksForUpdates = false
 
     var body: some View {
-        PreferencesPane(title: "General") {
-            VStack(alignment: .leading, spacing: 16) {
-                VStack(alignment: .leading, spacing: 4) {
-                    // A login item waiting for approval reads as on, so it can be withdrawn here.
-                    Toggle("Start at login", isOn: Binding(get: { [.enabled, .requiresApproval].contains(loginItemStatus) }, set: setStartsAtLogin))
-                    loginItemNotice
-                }
-                Toggle("Show menu bar icon", isOn: $showsMenuBarIcon)
-                    .onChange(of: showsMenuBarIcon) { _, visible in onMenuBarVisibilityChanged(visible) }
-                // Only the updater's setter reschedules Sparkle's timer; writing its user default does not.
-                Toggle("Automatically check for updates", isOn: Binding(get: { checksForUpdates }, set: { checks in
-                    updater.automaticallyChecksForUpdates = checks
-                    checksForUpdates = checks
-                }))
+        VStack(alignment: .leading, spacing: 0) {
+            header.padding(.bottom, 20)
+            Text("Shortcuts")
+                .font(.caption.weight(.semibold))
+                .textCase(.uppercase)
+                .foregroundStyle(.secondary)
+                .padding(.bottom, 8)
+            VStack(spacing: 10) {
+                HotkeyRecorderView(hotkey: .trigger, label: "Search clickable elements", recording: $recordingHotkey)
+                HotkeyRecorderView(hotkey: .inputFilter, label: "Search input fields only", recording: $recordingHotkey)
             }
+            Divider().padding(.vertical, 18)
+            options
         }
+        .padding(24)
+        .frame(width: 500)
+        .fixedSize(horizontal: false, vertical: true)
         .onAppear { checksForUpdates = updater.automaticallyChecksForUpdates }
         // The user can change the login item in System Settings, and Sparkle the update setting (its permission
         // prompt), while this window stays open.
@@ -72,6 +43,43 @@ private struct GeneralPreferencesView: View {
             loginItemStatus = SMAppService.mainApp.status
             checksForUpdates = updater.automaticallyChecksForUpdates
         }
+    }
+
+    private var header: some View {
+        HStack(spacing: 12) {
+            Image(nsImage: NSApp.applicationIconImage)
+                .resizable()
+                .frame(width: 44, height: 44)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Zaplr").font(.headline)
+                // Two builds can share a marketing version; the build number tells them apart.
+                Text("Version \(Self.info("CFBundleShortVersionString")) (\(Self.info("CFBundleVersion")))")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            VStack(alignment: .trailing, spacing: 2) {
+                Link("zaplr.app", destination: Self.websiteURL)
+                Link("Report an issue…", destination: Self.issuesURL)
+            }
+            .font(.caption)
+        }
+    }
+
+    private var options: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            // A login item waiting for approval reads as on, so it can be withdrawn here.
+            Toggle("Launch Zaplr at login", isOn: Binding(get: { [.enabled, .requiresApproval].contains(loginItemStatus) }, set: setStartsAtLogin))
+            loginItemNotice
+            Toggle("Show Zaplr in the menu bar", isOn: $showsMenuBarIcon)
+                .onChange(of: showsMenuBarIcon) { _, visible in onMenuBarVisibilityChanged(visible) }
+            // Only the updater's setter reschedules Sparkle's timer; writing its user default does not.
+            Toggle("Check for updates automatically", isOn: Binding(get: { checksForUpdates }, set: { checks in
+                updater.automaticallyChecksForUpdates = checks
+                checksForUpdates = checks
+            }))
+        }
+        .toggleStyle(.checkbox)
     }
 
     @ViewBuilder private var loginItemNotice: some View {
@@ -98,53 +106,5 @@ private struct GeneralPreferencesView: View {
         }
         // The toggle shows what macOS actually did, so a failed change reverts it.
         loginItemStatus = SMAppService.mainApp.status
-    }
-}
-
-private struct ShortcutsPreferencesView: View {
-    @State private var recordingHotkey: Hotkey?
-
-    var body: some View {
-        PreferencesPane(title: "Keyboard Shortcuts") {
-            VStack(alignment: .leading, spacing: 16) {
-                HotkeyRecorderView(hotkey: .trigger, label: "Show search input", recording: $recordingHotkey)
-                HotkeyRecorderView(hotkey: .inputFilter, label: "Show input fields only", recording: $recordingHotkey)
-            }
-            .padding()
-            .background(Color.gray.opacity(0.05), in: .rect(cornerRadius: 8))
-        }
-    }
-}
-
-private struct AboutPreferencesView: View {
-    private static let issuesURL = URL(string: "https://github.com/rbaumier/zaplr/issues")!
-    private static func info(_ key: String) -> String { Bundle.main.object(forInfoDictionaryKey: key) as? String ?? "?" }
-
-    var body: some View {
-        VStack(spacing: 24) {
-            Spacer()
-            VStack(spacing: 16) {
-                Image(nsImage: NSApp.applicationIconImage)
-                    .resizable()
-                    .aspectRatio(contentMode: .fit)
-                    .frame(width: 80, height: 80)
-                Text("Zaplr")
-                    .font(.title)
-                    .fontWeight(.bold)
-                // Two builds can share a marketing version; the build number tells them apart.
-                Text("Version \(Self.info("CFBundleShortVersionString")) (\(Self.info("CFBundleVersion")))")
-                    .foregroundStyle(.secondary)
-            }
-            Divider().padding(.horizontal, 60)
-            VStack(spacing: 12) {
-                Text("Support").font(.headline)
-                Link(destination: Self.issuesURL) {
-                    Label("Report an issue on GitHub", systemImage: "exclamationmark.bubble.fill")
-                }
-            }
-            Spacer()
-        }
-        .padding()
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

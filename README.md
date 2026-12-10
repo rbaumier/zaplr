@@ -24,7 +24,7 @@ Press <kbd>⌥</kbd><kbd>Z</kbd>, type a few letters of a button, link or field,
 
 ## Why
 
-I wanted to drive my whole Mac from the keyboard. Vimium is great, but it stops at the browser. Homerow, Shortcat and Wooshy go further, yet none of them was all three things at once:
+I wanted to drive my whole Mac from the keyboard. There are some good alternatives (Homerow, Shortcat, Wooshy, Vimium...), yet none of them had what I wanted:
 
 - **Simple.** One workflow, no modes to learn: hotkey, type what you see, Return.
 - **Everywhere.** Native apps, browsers, Electron, Catalyst. If macOS Accessibility can see it, Zaplr can click it.

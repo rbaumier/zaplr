@@ -24,7 +24,13 @@ Press <kbd>⌥</kbd><kbd>Z</kbd>, type a few letters of a button, link or field,
 
 ## Why
 
-Vimium gives you keyboard hints in the browser. Zaplr does it everywhere: Safari, Chrome, Slack, Messages, Finder, System Settings, Electron apps. Instead of memorising two-letter hints, you type what you read on screen.
+I wanted to drive my whole Mac from the keyboard. Vimium is great, but it stops at the browser. Homerow, Shortcat and Wooshy go further, yet none of them was all three things at once:
+
+- **Simple.** One workflow, no modes to learn: hotkey, type what you see, Return.
+- **Everywhere.** Native apps, browsers, Electron, Catalyst. If macOS Accessibility can see it, Zaplr can click it.
+- **Instant.** Boxes have to be on screen before you finish reaching for the next key.
+
+I couldn't find it, so I built Zaplr.
 
 ## Features
 
